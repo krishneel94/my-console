@@ -22,6 +22,8 @@ It runs Ansible over SSH from Linux or WSL.
 | **Console-style sign-in** | The desktop user signs in automatically with no password. Playnite replaces Explorer as that user's shell; other accounts keep Explorer. Blank passwords only work at the PC, never over the network. |
 | **SSH admin** | `bootstrap-newpc.ps1` creates a dedicated local admin (default `krish`, hidden from the sign-in screen). It has a random, never-shown password and is used only with your key. |
 | **RustDesk** | Latest release, installed as a service. The new PC's ID is printed at the end. The permanent password comes from `RUSTDESK_PASSWORD` at run time. RustDesk config is never copied, because it holds a per-PC ID and keys. |
+| **Boot intro** | A 5-second waving red-on-black Straw Hat flag (`files/apps/intro.frames`, plain JPEG frames, so no codecs are needed) plays before Playnite. Any button skips it. `ConsoleIntro` is the user's shell and starts Playnite. |
+| **Boot logo** (opt-in) | HackBGRT replaces the Windows boot logo with `files/apps/bootlogo.png`. It changes boot entries, so it is off by default (`-e enable_boot_logo=true`) and refuses to run with Secure Boot or BitLocker on. Undo with `C:\ProgramData\HackBGRT\setup.exe batch uninstall`. |
 | **Sleep / wake** | Sleeps after 30 min idle (`sleep_after_minutes`), even with the encoder holding an audio stream open; playing video still keeps it awake. Wake-on-LAN (magic packet only); the MAC address is printed at the end for a phone WoL app. |
 | **Surround sound** | VB-CABLE (5.1, set as the default device). Then [virtual-ac3-encoder](https://github.com/strepto42/virtual-ac3-encoder) turns everything into Dolby Digital 5.1 for a TV that passes it over (e)ARC to a soundbar/AVR. Stereo is upmixed. "Surround Guard" falls back to the real output if the encoder stops. |
 
@@ -49,7 +51,7 @@ RUSTDESK_PASSWORD='...' ./rollout.sh <new-pc-ip> krish <desktop-user>   # passwo
 ./rollout.sh 192.168.1.80 admin player -e force_settings=true        # re-restore settings
 ```
 
-Toggles: `enable_playnite`, `enable_nuviodeck`, `enable_surround`, `enable_rustdesk`, `enable_sleep`, `kiosk_autologon`, `kiosk_passwordless`, `kiosk_playnite_shell`, `capture_playnite` (on `./capture.sh`).
+Toggles: `enable_playnite`, `enable_nuviodeck`, `enable_surround`, `enable_rustdesk`, `enable_sleep`, `enable_intro`, `enable_boot_logo`, `kiosk_autologon`, `kiosk_passwordless`, `kiosk_playnite_shell`, `capture_playnite` (on `./capture.sh`).
 Pinned versions and URLs are in `group_vars/all.yml`.
 
 ## Secrets
