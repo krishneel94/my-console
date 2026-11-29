@@ -67,7 +67,7 @@ Nothing secret lives in this repo.
 
 - **Surround needs a Dolby Digital output.** It is skipped (and Windows audio left alone) if no output accepts Dolby Digital, for example when the TV is off. Re-run, or pick one with `-e audio_output_match=SAMSUNG`.
 - **Driver reboots.** HidHide, ViGEmBus and some drivers ask for a reboot. The run reboots once (`allow_reboot`) and finishes.
-- **Check what an app really outputs.** Run `C:\ProgramData\SurroundKeeper\ChannelMeter.exe "CABLE Input" 15` while it plays. It prints live per-channel levels (FL/FR/C/LFE/RL/RR), so you can see real 5.1 versus stereo. Build it from `files/apps/ChannelMeter.cs` with `csc`.
+- **Check what an app really outputs.** Run `C:\ProgramData\SurroundKeeper\ChannelMeter.exe "CABLE Input" 15` while it plays. It prints live per-channel levels (FL/FR/C/LFE/RL/RR), so you can see real 5.1 versus stereo. Build it from `files/apps/ChannelMeter.cs` with `csc`. `EncoderMeter.exe 15` shows the encoder's own levels **after** the upmix: run it in the signed-in session, because it reads the `Local\VirtualAc3EncoderMeters` shared memory.
 - **Keyboard-fix diagnostics.** Build with `GATE_LOG=1 ./setup.sh` to get `C:\Users\Public\nuvio-gate.log` on the PC.
 - **Updates and the keyboard fix.** NuvioDeck updates keep the stand-in DLLs. After a big Windows update, re-run the rollout to refresh `winmm_sys.dll`.
 - **Not handled.** Windows sound-output settings on the TV side (eARC mode, passthrough) and the TV's own EDID.
