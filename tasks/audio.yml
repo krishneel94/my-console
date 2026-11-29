@@ -156,3 +156,38 @@
           }
           "encoder -> $OutName, guard falls back to '$guardMatch'"
       register: audio_out
+
+- name: Sound meters - sources
+  ansible.windows.win_copy:
+    src: "files/apps/{{ item }}"
+    dest: 'C:\ProgramData\SurroundKeeper\'
+  loop: [ChannelMeter.cs, EncoderMeter.cs]
+  register: meter_src
+
+- name: Sound meters - build (ChannelMeter = what apps send; EncoderMeter = speakers after the upmix)
+  ansible.windows.win_powershell:
+    parameters:
+      Force: "{{ meter_src is changed }}"
+    script: |
+      param([bool]$Force)
+      $Ansible.Changed = $false
+      $k = 'C:\ProgramData\SurroundKeeper'
+      foreach ($n in 'ChannelMeter', 'EncoderMeter') {
+          if ($Force -or -not (Test-Path "$k\$n.exe")) {
+              $o = & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /optimize /platform:x64 "/out:$k\$n.exe" "$k\$n.cs" 2>&1 | Out-String
+              if ($LASTEXITCODE -ne 0) { throw "compile failed: $o" }
+              $Ansible.Changed = $true
+          }
+      }
+
+- name: MPC-HC (if installed) outputs all 6 channels instead of mixing down to stereo
+  ansible.windows.win_powershell:
+    parameters:
+      Sid: "{{ target_sid }}"
+    script: |
+      param($Sid)
+      $Ansible.Changed = $false
+      $k = "Registry::HKEY_USERS\$Sid\Software\MPC-HC\MPC-HC\Settings"
+      if ((Test-Path $k) -and (Get-ItemProperty $k -ErrorAction SilentlyContinue).SpeakerChannels -ne 6) {
+          Set-ItemProperty $k -Name SpeakerChannels -Value 6 -Type DWord; $Ansible.Changed = $true
+      }
