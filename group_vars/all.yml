@@ -23,6 +23,17 @@ enable_playnite: true      # needs a capture made with Playnite on the source PC
 enable_nuviodeck: true
 enable_surround: true      # VB-CABLE + Dolby Digital encoder; skipped automatically if no output takes Dolby Digital
 
+enable_rustdesk: true
+
+# ---- console-style sign-in for target_user (local accounts only)
+kiosk_autologon: true          # sign in automatically at boot
+kiosk_passwordless: true       # blank password (usable only at the PC itself, never over the network)
+kiosk_playnite_shell: true     # Playnite replaces Explorer for this user (other accounts keep Explorer)
+
+# ---- RustDesk permanent password: never stored here. Pass it at run time:
+#        RUSTDESK_PASSWORD='...' ./rollout.sh ...      (empty = leave RustDesk on one-time passwords)
+rustdesk_password: "{{ lookup('ansible.builtin.env', 'RUSTDESK_PASSWORD') }}"
+
 # ---- NuvioDeck: latest release of this repo (pin with nuviodeck_msi_url / nuviodeck_msi_sha256)
 nuviodeck_repo: kllakm/NuvioDeck
 

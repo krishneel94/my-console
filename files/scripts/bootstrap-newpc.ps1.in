@@ -1,6 +1,9 @@
 # Run ONCE on the new PC in an *elevated* PowerShell (Win+X -> Terminal (Admin)):
-#   powershell -ExecutionPolicy Bypass -File .\bootstrap-newpc.ps1
-# Turns on the built-in OpenSSH server and authorizes the laptop's key for admin accounts.
+#   powershell -ExecutionPolicy Bypass -File .\bootstrap-newpc.ps1 [-SshUser krish]
+# - turns on the built-in OpenSSH server (Private/Domain networks only)
+# - creates a dedicated local admin account for SSH (key login only; its password is random and never shown)
+# - authorizes this laptop's SSH key for admin accounts
+param([string]$SshUser = 'krish')
 $ErrorActionPreference = 'Stop'
 $key = '__PUBKEY__'
 
@@ -15,6 +18,19 @@ if (-not (Get-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -ErrorAction Silentl
         -Direction Inbound -Protocol TCP -Action Allow -LocalPort 22 -Profile Private, Domain | Out-Null
 }
 
+# Dedicated SSH admin. Nobody needs its password: SSH uses the key below.
+if (-not (Get-LocalUser -Name $SshUser -ErrorAction SilentlyContinue)) {
+    $bytes = New-Object byte[] 24; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+    $pw = ConvertTo-SecureString ([Convert]::ToBase64String($bytes) + 'aA1!') -AsPlainText -Force
+    New-LocalUser -Name $SshUser -Password $pw -PasswordNeverExpires -AccountNeverExpires -Description 'SSH admin for controller-pc (key login only)' | Out-Null
+    Write-Host "Created local admin '$SshUser' for SSH."
+}
+$admins = (Get-LocalGroupMember -SID 'S-1-5-32-544').Name
+if (-not ($admins -match "\\$([regex]::Escape($SshUser))$")) { Add-LocalGroupMember -SID 'S-1-5-32-544' -Member $SshUser }
+# keep the SSH account off the sign-in screen
+$hide = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon\SpecialAccounts\UserList'
+$null = New-Item $hide -Force; Set-ItemProperty $hide -Name $SshUser -Value 0 -Type DWord
+
 $f = "$env:ProgramData\ssh\administrators_authorized_keys"
 if (-not (Test-Path $f) -or -not (Select-String -Path $f -SimpleMatch $key -Quiet)) {
     Add-Content -Path $f -Value $key -Encoding ascii
@@ -27,4 +43,4 @@ $ip = Get-NetIPAddress -AddressFamily IPv4 |
 $net = (Get-NetConnectionProfile | Select-Object -First 1).NetworkCategory
 Write-Host "`nSSH is ready on $ip (network profile: $net)."
 if ($net -eq 'Public') { Write-Host "Network is set to Public - switch it to Private or SSH will be blocked by the firewall." -ForegroundColor Yellow }
-Write-Host "From the laptop:  ./rollout.sh $ip $env:USERNAME <desktop-user>"
+Write-Host "From the laptop:  ./rollout.sh $ip $SshUser <desktop-user>"
