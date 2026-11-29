@@ -203,7 +203,10 @@ if (Test-Path 'C:\Program Files\NuvioDeck\NuvioDeck.exe') {
 
 # ---------- surround sound (encoder settings only; the software is downloaded fresh) ----------
 $m.audio = $null
-$encConf = "$env:ProgramData\SurroundEncoder\enc\virtual-ac3-encoder.conf"
+# read the settings of whichever encoder the logon task actually runs
+$encTask = Get-ScheduledTask -TaskName 'Surround Encoder' -ErrorAction SilentlyContinue
+$encDir = if ($encTask) { Split-Path $encTask.Actions[0].Execute } else { "$env:ProgramData\SurroundEncoder\enc" }
+$encConf = Join-Path $encDir 'virtual-ac3-encoder.conf'
 if (Test-Path $encConf) {
     $kv = @{}; Get-Content $encConf | Where-Object { $_ -match '^\s*([a-z_]+)\s*=\s*(.*)$' } | ForEach-Object { $kv[$Matches[1]] = $Matches[2].Trim() }
     $m.audio = [ordered]@{ bitrate = $kv['bitrate']; upmix = $kv['upmix']; output = $kv['out'] }
