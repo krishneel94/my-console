@@ -430,6 +430,9 @@
       when: m.startup | default([]) | length > 0
       ansible.builtin.include_tasks: tasks/startup.yml
 
+    - name: Media apps (Spotify)
+      ansible.builtin.include_tasks: tasks/apps.yml
+
     - name: Game preferences (PlayStation button prompts etc.)
       ansible.builtin.include_tasks: tasks/gameprefs.yml
 

@@ -1,0 +1,33 @@
+---
+# Extra media apps launched from Playnite. Their Playnite entries/art travel with the captured Playnite data
+# (extensions AddSpotify, MediaArt, ...); these tasks only install the apps themselves.
+- name: Spotify (per-user install; its installer refuses to run elevated)
+  when: enable_spotify | bool
+  ansible.windows.win_powershell:
+    parameters:
+      User: "{{ target_user }}"
+      ProfileDir: "{{ target_profile }}"
+      Sid: "{{ target_sid }}"
+    script: |
+      param($User, $ProfileDir, $Sid)
+      $Ansible.Changed = $false
+      $exe = "$ProfileDir\AppData\Roaming\Spotify\Spotify.exe"
+      if (Test-Path $exe) { return "already installed" }
+      [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+      $setup = 'C:\Users\Public\SpotifySetup.exe'
+      (New-Object Net.WebClient).DownloadFile('https://download.scdn.co/SpotifySetup.exe', $setup)
+      $sig = Get-AuthenticodeSignature $setup
+      if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Spotify') { throw 'SpotifySetup.exe is not validly signed by Spotify' }
+      $a = New-ScheduledTaskAction -Execute $setup -Argument '/silent'
+      $p = New-ScheduledTaskPrincipal -UserId "$env:COMPUTERNAME\$User" -LogonType Interactive
+      Register-ScheduledTask -TaskName SpotifyInstallOnce -Action $a -Principal $p -Force | Out-Null
+      Start-ScheduledTask SpotifyInstallOnce
+      $t = 0; while (-not (Test-Path $exe) -and $t -lt 300) { Start-Sleep 5; $t += 5 }
+      Start-Sleep 10; Unregister-ScheduledTask SpotifyInstallOnce -Confirm:$false; Remove-Item $setup -ErrorAction SilentlyContinue
+      if (-not (Test-Path $exe)) { throw 'Spotify install did not finish (the user must be signed in for a per-user install)' }
+      # console-style: launched from Playnite, not at login
+      Get-Process Spotify -ErrorAction SilentlyContinue | Stop-Process -Force
+      $run = "Registry::HKEY_USERS\$Sid\Software\Microsoft\Windows\CurrentVersion\Run"
+      if ((Get-ItemProperty $run -ErrorAction SilentlyContinue).Spotify) { Remove-ItemProperty $run -Name Spotify }
+      $Ansible.Changed = $true
+      "installed"
