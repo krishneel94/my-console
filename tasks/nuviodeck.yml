@@ -1,0 +1,62 @@
+---
+# NuvioDeck (controller-first Nuvio fork) from its latest GitHub release, plus the JoyXoff keyboard fix:
+# stand-in xinput1_4.dll / winmm.dll in the NuvioDeck folder (built by setup.sh from files/apps/nuviodeck-gate)
+# that hide the controller from NuvioDeck while the JoyXoff keyboard is open, and hide Select from it.
+- name: Look up the latest NuvioDeck release
+  delegate_to: localhost
+  vars: { ansible_connection: local, ansible_shell_type: sh, ansible_python_interpreter: '{{ ansible_playbook_python }}' }
+  run_once: true
+  when: nuviodeck_msi_url is not defined
+  ansible.builtin.uri:
+    url: "https://api.github.com/repos/{{ nuviodeck_repo }}/releases/latest"
+    headers:
+      Accept: application/vnd.github+json
+  register: nd_release
+
+- name: Pick the Windows installer
+  when: nuviodeck_msi_url is not defined
+  vars:
+    asset: "{{ nd_release.json.assets | selectattr('name', 'search', '(?i)windows.*\\.msi$') | first }}"
+  ansible.builtin.set_fact:
+    nuviodeck_msi_url: "{{ asset.browser_download_url }}"
+    nuviodeck_msi_sha256: "{{ (asset.digest | default('')) | regex_replace('^sha256:', '') }}"
+
+- name: Download NuvioDeck
+  ansible.windows.win_get_url:
+    url: "{{ nuviodeck_msi_url }}"
+    dest: "{{ bundle_dir }}\\{{ nuviodeck_msi_url | basename }}"
+    checksum: "{{ nuviodeck_msi_sha256 | default(omit, true) }}"
+    checksum_algorithm: sha256
+
+- name: Install NuvioDeck
+  ansible.windows.win_package:
+    path: "{{ bundle_dir }}\\{{ nuviodeck_msi_url | basename }}"
+    arguments: /qn /norestart
+    creates_path: 'C:\Program Files\NuvioDeck\NuvioDeck.exe'
+    state: present
+
+- name: Close NuvioDeck before swapping files
+  ansible.windows.win_powershell:
+    script: |
+      $Ansible.Changed = $false
+      $p = Get-Process NuvioDeck -ErrorAction SilentlyContinue
+      if ($p) { $p | Stop-Process -Force; Start-Sleep 2; $Ansible.Changed = $true }
+
+- name: Keyboard fix - stand-in controller DLLs
+  ansible.windows.win_copy:
+    src: "files/build/{{ item }}"
+    dest: 'C:\Program Files\NuvioDeck\{{ item }}'
+  loop: [xinput1_4.dll, winmm.dll]
+
+- name: Keyboard fix - the real winmm.dll the stand-in forwards to (this PC's own copy)
+  ansible.windows.win_copy:
+    src: 'C:\Windows\System32\winmm.dll'
+    dest: 'C:\Program Files\NuvioDeck\winmm_sys.dll'
+    remote_src: true
+
+- name: Restore NuvioDeck settings and sign-in
+  when: restore_settings and (m.nuviodeck | default(none)) and m.nuviodeck.hasAppData
+  community.windows.win_robocopy:
+    src: "{{ B }}\\NuvioDeck\\appdata"
+    dest: "{{ target_profile }}\\AppData\\Roaming\\NuvioDeck"
+    flags: /E /R:1 /W:1 /NP

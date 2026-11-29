@@ -1,0 +1,27 @@
+---
+# Re-create the user's Startup-folder shortcuts (Playnite, DS4Windows, ...) with paths remapped to this PC.
+- name: Startup shortcuts for {{ target_user }}
+  ansible.windows.win_powershell:
+    parameters:
+      Items: "{{ m.startup | to_json }}"
+      SourceProfile: "{{ m.profileDir }}"
+      TargetProfile: "{{ target_profile }}"
+    script: |
+      param($Items, $SourceProfile, $TargetProfile)
+      $Ansible.Changed = $false
+      $dir = "$TargetProfile\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup"
+      $null = New-Item -ItemType Directory $dir -Force
+      $sh = New-Object -ComObject WScript.Shell
+      $made = @()
+      foreach ($i in @($Items | ConvertFrom-Json)) {
+          $target = $i.target.Replace($SourceProfile, $TargetProfile)
+          if (-not (Test-Path $target)) { $made += "skipped $($i.name): $target not on this PC"; continue }
+          $lnk = Join-Path $dir $i.name
+          $k = $sh.CreateShortcut($lnk)
+          $want = @($target, $i.arguments, $i.workingDir.Replace($SourceProfile, $TargetProfile))
+          if (-not (Test-Path $lnk) -or $k.TargetPath -ne $want[0] -or $k.Arguments -ne $want[1]) {
+              $k.TargetPath = $want[0]; $k.Arguments = $want[1]; $k.WorkingDirectory = $want[2]; $k.Save()
+              $Ansible.Changed = $true; $made += $i.name
+          }
+      }
+      $made
