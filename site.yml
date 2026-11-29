@@ -438,6 +438,10 @@
       when: enable_rustdesk | bool
       ansible.builtin.include_tasks: tasks/rustdesk.yml
 
+    - name: Sleep and Wake-on-LAN
+      when: enable_sleep | bool
+      ansible.builtin.include_tasks: tasks/power.yml
+
     - name: Console-style sign-in (autologon, no password, Playnite as shell)
       ansible.builtin.include_tasks: tasks/kiosk.yml
 
@@ -487,6 +491,7 @@
           - "Playnite: {{ ('restored ' ~ m.playnite.version) if (enable_playnite | bool and (m.playnite | default(none))) else 'skipped' }}"
           - "NuvioDeck: {{ (nuviodeck_msi_url | default('') | basename) if (enable_nuviodeck | bool) else 'skipped' }}"
           - "Surround: {{ audio_out.output[-1] | default('skipped / no Dolby Digital output found') }}"
+          - "Wake-on-LAN (send a magic packet to): {{ wol_out.output | default(['skipped']) | join(', ') }}"
           - "RustDesk ID: {{ rd_id.output[-1] | default('skipped') }}{{ '' if (rustdesk_password | length > 0) else '  (no RUSTDESK_PASSWORD given: permanent password not set)' }}"
           - "Sign-in: {{ 'auto, ' if kiosk_autologon | bool else '' }}{{ 'no password, ' if kiosk_passwordless | bool else '' }}{{ kiosk_out.output[-1] | default('Explorer shell') }}"
           - "Settings restored this run: {{ restore_settings }}"

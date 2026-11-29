@@ -24,6 +24,8 @@ enable_nuviodeck: true
 enable_surround: true      # VB-CABLE + Dolby Digital encoder; skipped automatically if no output takes Dolby Digital
 
 enable_rustdesk: true
+enable_sleep: true
+sleep_after_minutes: 30
 
 # ---- console-style sign-in for target_user (local accounts only)
 kiosk_autologon: true          # sign in automatically at boot
