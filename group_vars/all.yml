@@ -31,6 +31,14 @@ sleep_after_minutes: 30
 kiosk_autologon: true          # sign in automatically at boot
 kiosk_passwordless: true       # blank password (usable only at the PC itself, never over the network)
 kiosk_playnite_shell: true     # Playnite replaces Explorer for this user (other accounts keep Explorer)
+enable_intro: true             # waving-flag intro (files/apps/intro.frames) before Playnite; any button skips
+
+# ---- custom boot logo (HackBGRT) - changes boot entries, so opt-in; needs Secure Boot + BitLocker off
+enable_boot_logo: false
+boot_logo_width: 640           # px; the logo is centred on black
+hackbgrt_version: 2.6.0
+hackbgrt_url: https://github.com/Metabolix/HackBGRT/releases/download/v2.6.0/HackBGRT-2.6.0.zip
+hackbgrt_sha256: 6204911d777ac03e514b90126568ef6faa1d477779b31c536b142dba92f4a2c0
 
 # ---- RustDesk permanent password: never stored here. Pass it at run time:
 #        RUSTDESK_PASSWORD='...' ./rollout.sh ...      (empty = leave RustDesk on one-time passwords)

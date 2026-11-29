@@ -43,17 +43,45 @@
           $null = New-Item $pl -Force; Set-ItemProperty $pl -Name DevicePasswordLessBuildVersion -Value 0 -Type DWord; $Ansible.Changed = $true
       }
 
+- name: Boot intro (waving flag) - files
+  when: kiosk_playnite_shell | bool and enable_intro | bool and enable_playnite | bool and (m.playnite | default(none))
+  ansible.windows.win_copy:
+    src: "files/apps/{{ item }}"
+    dest: 'C:\ProgramData\ConsoleIntro\'
+  loop: [ConsoleIntro.cs, intro.frames]
+  register: intro_files
+
+- name: Boot intro - build the launcher
+  when: kiosk_playnite_shell | bool and enable_intro | bool and enable_playnite | bool and (m.playnite | default(none))
+  ansible.windows.win_powershell:
+    parameters:
+      Force: "{{ intro_files is changed }}"
+    script: |
+      param([bool]$Force)
+      $Ansible.Changed = $false
+      $d = 'C:\ProgramData\ConsoleIntro'
+      & icacls $d /reset /T /C /Q | Out-Null     # files must be readable by the signed-in user
+      if ($Force -or -not (Test-Path "$d\ConsoleIntro.exe")) {
+          $fw = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
+          $o = & "$fw\csc.exe" /nologo /optimize /target:winexe "/out:$d\ConsoleIntro.exe" "/lib:$fw\WPF" /r:PresentationFramework.dll /r:PresentationCore.dll /r:WindowsBase.dll /r:System.Xaml.dll "$d\ConsoleIntro.cs" 2>&1 | Out-String
+          if ($LASTEXITCODE -ne 0) { throw "compile failed: $o" }
+          $Ansible.Changed = $true
+      }
+
 - name: Playnite as the Windows shell for {{ target_user }}
   when: kiosk_playnite_shell | bool and enable_playnite | bool and (m.playnite | default(none))
   ansible.windows.win_powershell:
     parameters:
       Sid: "{{ target_sid }}"
       ProfileDir: "{{ target_profile }}"
+      Intro: "{{ enable_intro | bool }}"
     script: |
-      param($Sid, $ProfileDir)
+      param($Sid, $ProfileDir, [bool]$Intro)
       $Ansible.Changed = $false
-      $shell = "$ProfileDir\AppData\Local\Playnite\Playnite.DesktopApp.exe"
-      if (-not (Test-Path $shell)) { throw "Playnite isn't installed for this user yet ($shell)" }
+      $playnite = "$ProfileDir\AppData\Local\Playnite\Playnite.DesktopApp.exe"
+      if (-not (Test-Path $playnite)) { throw "Playnite isn't installed for this user yet ($playnite)" }
+      $launcher = 'C:\ProgramData\ConsoleIntro\ConsoleIntro.exe'
+      $shell = if ($Intro -and (Test-Path $launcher)) { "`"$launcher`" `"$playnite`"" } else { $playnite }
       $loaded = Test-Path "Registry::HKEY_USERS\$Sid"
       $root = "HKEY_USERS\$Sid"
       if (-not $loaded) {

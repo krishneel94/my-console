@@ -1,0 +1,48 @@
+---
+# Custom boot logo with HackBGRT (replaces the logo shown while Windows boots). Opt-in: enable_boot_logo=true.
+# It changes the PC's boot entries, so it only runs when Secure Boot and BitLocker are off; HackBGRT's own
+# installer refuses otherwise. Undo: C:\ProgramData\HackBGRT\setup.exe batch uninstall
+# If the PC ever fails to boot, pick "Windows Boot Manager" in the firmware boot menu (F8/F11/F12).
+- name: Download HackBGRT {{ hackbgrt_version }}
+  ansible.windows.win_get_url:
+    url: "{{ hackbgrt_url }}"
+    dest: "{{ bundle_dir }}\\HackBGRT.zip"
+    checksum: "{{ hackbgrt_sha256 }}"
+    checksum_algorithm: sha256
+
+- name: Boot logo image
+  ansible.windows.win_copy:
+    src: files/apps/bootlogo.png
+    dest: "{{ bundle_dir }}\\bootlogo.png"
+
+- name: Unpack HackBGRT and make the 24-bit BMP it needs
+  ansible.windows.win_powershell:
+    parameters:
+      Zip: "{{ bundle_dir }}\\HackBGRT.zip"
+      Png: "{{ bundle_dir }}\\bootlogo.png"
+      Width: "{{ boot_logo_width }}"
+    script: |
+      param($Zip, $Png, [int]$Width)
+      Add-Type -AssemblyName System.Drawing
+      $d = 'C:\ProgramData\HackBGRT'
+      if (Test-Path $d) { Remove-Item $d -Recurse -Force }
+      $tmp = Join-Path (Split-Path $Zip) 'hackbgrt-x'; if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }
+      Expand-Archive $Zip $tmp -Force
+      Move-Item (Get-ChildItem $tmp -Directory | Select-Object -First 1).FullName $d
+      $src = [Drawing.Image]::FromFile($Png)
+      $h = [int]($src.Height * $Width / $src.Width)
+      $bmp = New-Object Drawing.Bitmap $Width, $h, ([Drawing.Imaging.PixelFormat]::Format24bppRgb)
+      $g = [Drawing.Graphics]::FromImage($bmp); $g.Clear([Drawing.Color]::Black); $g.InterpolationMode = 'HighQualityBicubic'
+      $g.DrawImage($src, 0, 0, $Width, $h); $g.Dispose(); $src.Dispose()
+      $bmp.Save("$d\splash.bmp", [Drawing.Imaging.ImageFormat]::Bmp); $bmp.Dispose()
+
+- name: Install HackBGRT (Secure Boot and BitLocker must be off)
+  ansible.windows.win_powershell:
+    script: |
+      if (Confirm-SecureBootUEFI -ErrorAction SilentlyContinue) { throw 'Secure Boot is on - not installing the boot logo' }
+      if ((Get-BitLockerVolume -MountPoint C: -ErrorAction SilentlyContinue).ProtectionStatus -eq 'On') { throw 'BitLocker is on - not installing the boot logo' }
+      Push-Location 'C:\ProgramData\HackBGRT'
+      try { $o = & .\setup.exe batch install skip-shim enable-bcdedit 2>&1 | Out-String } finally { Pop-Location }
+      if ($o -notmatch "Completed action 'enable-bcdedit' successfully") { throw "HackBGRT install failed:`n$o" }
+      ($o -split "`r?`n" | Where-Object { $_ -match 'Installed image|enabled correctly' }) -join '; '
+  register: bootlogo_out
