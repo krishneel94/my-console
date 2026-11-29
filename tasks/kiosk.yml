@@ -43,23 +43,25 @@
           $null = New-Item $pl -Force; Set-ItemProperty $pl -Name DevicePasswordLessBuildVersion -Value 0 -Type DWord; $Ansible.Changed = $true
       }
 
-- name: Boot intro (waving flag) - files
-  when: kiosk_playnite_shell | bool and enable_intro | bool and enable_playnite | bool and (m.playnite | default(none))
+- name: Boot launcher (waving-flag intro, Playnite layout) - files
+  when: kiosk_playnite_shell | bool and (enable_intro | bool or playnite_horizontal_layout | bool) and enable_playnite | bool and (m.playnite | default(none))
   ansible.windows.win_copy:
     src: "files/apps/{{ item }}"
     dest: 'C:\ProgramData\ConsoleIntro\'
-  loop: [ConsoleIntro.cs, intro.frames]
+  loop: "{{ ['ConsoleIntro.cs'] + (['intro.frames'] if enable_intro | bool else []) }}"
   register: intro_files
 
-- name: Boot intro - build the launcher
-  when: kiosk_playnite_shell | bool and enable_intro | bool and enable_playnite | bool and (m.playnite | default(none))
+- name: Boot launcher - build it
+  when: kiosk_playnite_shell | bool and (enable_intro | bool or playnite_horizontal_layout | bool) and enable_playnite | bool and (m.playnite | default(none))
   ansible.windows.win_powershell:
     parameters:
       Force: "{{ intro_files is changed }}"
+      Intro: "{{ enable_intro | bool }}"
     script: |
-      param([bool]$Force)
+      param([bool]$Force, [bool]$Intro)
       $Ansible.Changed = $false
       $d = 'C:\ProgramData\ConsoleIntro'
+      if (-not $Intro) { Remove-Item "$d\intro.frames" -ErrorAction SilentlyContinue }   # no frames = no intro
       & icacls $d /reset /T /C /Q | Out-Null     # files must be readable by the signed-in user
       if ($Force -or -not (Test-Path "$d\ConsoleIntro.exe")) {
           $fw = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
@@ -75,13 +77,17 @@
       Sid: "{{ target_sid }}"
       ProfileDir: "{{ target_profile }}"
       Intro: "{{ enable_intro | bool }}"
+      Horizontal: "{{ playnite_horizontal_layout | bool }}"
     script: |
-      param($Sid, $ProfileDir, [bool]$Intro)
+      param($Sid, $ProfileDir, [bool]$Intro, [bool]$Horizontal)
       $Ansible.Changed = $false
       $playnite = "$ProfileDir\AppData\Local\Playnite\Playnite.DesktopApp.exe"
       if (-not (Test-Path $playnite)) { throw "Playnite isn't installed for this user yet ($playnite)" }
       $launcher = 'C:\ProgramData\ConsoleIntro\ConsoleIntro.exe'
-      $shell = if ($Intro -and (Test-Path $launcher)) { "`"$launcher`" `"$playnite`"" } else { $playnite }
+      # The launcher always fronts Playnite when it is built: it plays the intro (if intro.frames is there) and
+      # resets Playnite to the horizontal layout before starting it.
+      $flag = if ($Horizontal) { '--playnite-horizontal ' } else { '' }
+      $shell = if (Test-Path $launcher) { "`"$launcher`" $flag`"$playnite`"" } else { $playnite }
       $loaded = Test-Path "Registry::HKEY_USERS\$Sid"
       $root = "HKEY_USERS\$Sid"
       if (-not $loaded) {
