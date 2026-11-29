@@ -1,0 +1,21 @@
+---
+# Per-game preferences for the couch setup (only applied when the game is present on the PC).
+# The controller shows up to games as an Xbox 360 pad (DS4Windows), so games that auto-detect show Xbox icons.
+- name: Longshot (Ocarina of Time port) - PlayStation 5 button prompts
+  ansible.windows.win_powershell:
+    parameters:
+      ProfileDir: "{{ target_profile }}"
+      Value: "{{ longshot_button_prompts }}"
+    script: |
+      param($ProfileDir, [int]$Value)
+      $Ansible.Changed = $false
+      # 0=Auto 1=Switch 2=Xbox 3=PS4 4=PS5 5=Steam Deck 6=Keyboard
+      $files = @(Get-ChildItem "$ProfileDir\LongshotLauncher" -Recurse -Filter longshot_options.ini -ErrorAction SilentlyContinue)
+      foreach ($f in $files) {
+          $s = [IO.File]::ReadAllText($f.FullName)
+          if ($s -match '(?m)^button_prompts=(\d+)' -and $Matches[1] -ne "$Value") {
+              [IO.File]::WriteAllText($f.FullName, ($s -replace '(?m)^button_prompts=\d+', "button_prompts=$Value"))
+              $Ansible.Changed = $true
+          }
+      }
+      "$($files.Count) Longshot options file(s)"

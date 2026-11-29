@@ -24,6 +24,7 @@ enable_nuviodeck: true
 enable_surround: true      # VB-CABLE + Dolby Digital encoder; skipped automatically if no output takes Dolby Digital
 
 enable_rustdesk: true
+longshot_button_prompts: 4     # Longshot icons: 0 Auto, 2 Xbox, 3 PS4, 4 PS5
 enable_sleep: true
 sleep_after_minutes: 30
 
