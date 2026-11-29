@@ -1,0 +1,42 @@
+---
+# Snapshot the controller setup on the source PC into files/captured.tgz (+ unpacked copy in files/captured/).
+- name: Capture controller setup from the source PC
+  hosts: source
+  gather_facts: false
+  tasks:
+    - name: Stage DS4Windows, HidHide config, drivers, JoyXoff and logon tasks
+      ansible.windows.win_powershell:
+        script: "{{ lookup('ansible.builtin.file', 'files/scripts/capture.ps1') }}"
+        parameters:
+          DesktopUser: "{{ target_user }}"
+          IncludePlaynite: "{{ capture_playnite | default(true) | bool }}"
+      register: capture
+
+    - name: Download the bundle
+      ansible.builtin.fetch:
+        src: 'C:\ProgramData\ControllerCapture.tgz'
+        dest: "{{ playbook_dir }}/files/captured.tgz"
+        flat: true
+
+    - name: Unpack locally (the rollout reads manifest.json from here); the bundle holds sign-ins, keep it private
+      delegate_to: localhost
+      vars: { ansible_connection: local, ansible_shell_type: sh, ansible_python_interpreter: '{{ ansible_playbook_python }}' }
+      ansible.builtin.shell: |
+        chmod 600 files/captured.tgz
+        rm -rf files/captured && mkdir -p -m 700 files/captured
+        tar -xzf files/captured.tgz -C files/captured
+      args:
+        chdir: "{{ playbook_dir }}"
+      changed_when: true
+
+    - name: Remove staging files from the source PC
+      ansible.windows.win_file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - 'C:\ProgramData\ControllerCapture'
+        - 'C:\ProgramData\ControllerCapture.tgz'
+
+    - name: What was captured
+      ansible.builtin.debug:
+        var: capture.output[-1]

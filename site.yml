@@ -1,0 +1,485 @@
+---
+# Roll the captured living-room PC setup out to a Windows PC:
+#   controllers - ViGEmBus + HidHide (latest from GitHub), .NET desktop runtime, exported Xbox/controller
+#                 drivers, DS4Windows (+ settings), HidHide whitelist/hidden controllers, JoyXoff (+ profiles)
+#   apps        - Playnite (+ library/extensions), NuvioDeck (+ JoyXoff keyboard fix), logon/startup items
+#   extras      - Nuvio mouse auto-hide, Google Photos album screensaver
+#   sound       - VB-CABLE + real-time Dolby Digital encoder for 5.1 through a TV's (e)ARC
+- name: Living-room PC rollout
+  hosts: all
+  gather_facts: false
+  vars:
+    captured: "{{ playbook_dir }}/files/captured/ControllerCapture"
+    B: "{{ bundle_dir }}\\ControllerCapture"
+    hidhide_cli: 'C:\Program Files\Nefarius Software Solutions\HidHide\x64\HidHideCLI.exe'
+
+  pre_tasks:
+    - name: Load capture manifest
+      ansible.builtin.set_fact:
+        m: "{{ lookup('ansible.builtin.file', captured + '/manifest.json') | from_json }}"
+
+    - name: target_user is set
+      ansible.builtin.assert:
+        that: target_user is defined and target_user | length > 0
+        fail_msg: "Set target_user (the account that signs in and uses the controller)."
+
+    - name: Resolve the desktop user's profile on this PC
+      ansible.windows.win_powershell:
+        parameters:
+          User: "{{ target_user }}"
+        script: |
+          param($User)
+          $Ansible.Changed = $false
+          $p = Get-CimInstance Win32_UserProfile | Where-Object { $_.LocalPath -like "*\$User" } | Select-Object -First 1
+          if (-not $p) { throw "User '$User' has no profile on $env:COMPUTERNAME yet. Sign in as them once, then re-run." }
+          $marker = Test-Path 'C:\ProgramData\ControllerSetup\settings-restored.txt'
+          [pscustomobject]@{ profileDir = $p.LocalPath; sid = $p.SID; computer = $env:COMPUTERNAME; settingsRestored = $marker }
+      register: tu
+
+    - name: Set target facts
+      ansible.builtin.set_fact:
+        target_profile: "{{ tu.output[0].profileDir }}"
+        target_sid: "{{ tu.output[0].sid }}"
+        restore_settings: "{{ force_settings | bool or not tu.output[0].settingsRestored }}"
+        ds4_dir: "{{ (m.ds4.installDir | replace(m.profileDir, tu.output[0].profileDir)) if m.ds4 else '' }}"
+        reboot_needed: false
+
+  tasks:
+    # ---------------------------------------------------------------- bundle
+    - name: Bundle folder
+      ansible.windows.win_file:
+        path: "{{ bundle_dir }}"
+        state: directory
+
+    - name: Copy captured bundle
+      ansible.windows.win_copy:
+        src: files/captured.tgz
+        dest: "{{ bundle_dir }}\\captured.tgz"
+      register: bundle_copy
+
+    - name: Unpack bundle
+      ansible.windows.win_powershell:
+        parameters:
+          Dir: "{{ bundle_dir }}"
+          Force: "{{ bundle_copy is changed }}"
+        script: |
+          param($Dir, [bool]$Force)
+          $Ansible.Changed = $false
+          if ($Force -or -not (Test-Path "$Dir\ControllerCapture\manifest.json")) {
+              Remove-Item "$Dir\ControllerCapture" -Recurse -Force -ErrorAction SilentlyContinue
+              & tar.exe -xzf "$Dir\captured.tgz" -C $Dir
+              if ($LASTEXITCODE -ne 0) { throw "tar failed ($LASTEXITCODE)" }
+              $Ansible.Changed = $true
+          }
+
+    # ---------------------------------------------------------------- prerequisites
+    - name: .NET Desktop Runtime for DS4Windows
+      when: m.ds4 and m.ds4.dotnetDesktop
+      vars:
+        dotnet_major: "{{ m.ds4.dotnetDesktop.split('.')[0] }}"
+      block:
+        - name: Check .NET Desktop Runtime {{ dotnet_major }}
+          ansible.windows.win_powershell:
+            parameters:
+              Major: "{{ dotnet_major }}"
+            script: |
+              param($Major)
+              $Ansible.Changed = $false
+              [bool](Get-ChildItem 'C:\Program Files\dotnet\shared\Microsoft.WindowsDesktop.App' -Directory -Filter "$Major.*" -ErrorAction SilentlyContinue)
+          register: dotnet_check
+
+        - name: Install .NET Desktop Runtime {{ dotnet_major }}
+          when: not dotnet_check.output[0]
+          ansible.windows.win_package:
+            path: "https://aka.ms/dotnet/{{ dotnet_major }}.0/windowsdesktop-runtime-win-x64.exe"
+            arguments: /install /quiet /norestart
+            state: present
+          register: dotnet_install
+
+    - name: Look up latest ViGEmBus / HidHide releases
+      delegate_to: localhost
+      vars: { ansible_connection: local, ansible_shell_type: sh, ansible_python_interpreter: '{{ ansible_playbook_python }}' }
+      run_once: true
+      ansible.builtin.uri:
+        url: "https://api.github.com/repos/{{ item }}/releases/latest"
+        headers:
+          Accept: application/vnd.github+json
+      loop:
+        - "{{ vigembus_repo }}"
+        - "{{ hidhide_repo }}"
+      register: releases
+      when: vigembus_url is not defined or hidhide_url is not defined
+
+    - name: Pick installer assets
+      ansible.builtin.set_fact:
+        vigembus_url: "{{ vigembus_url | default(releases.results[0].json.assets | selectattr('name', 'search', '(?i)x64.*\\.exe$') | map(attribute='browser_download_url') | first) }}"
+        hidhide_url: "{{ hidhide_url | default(releases.results[1].json.assets | selectattr('name', 'search', '(?i)x64.*\\.exe$') | map(attribute='browser_download_url') | first) }}"
+
+    - name: ViGEmBus (virtual controller driver DS4Windows uses)
+      ansible.windows.win_package:
+        path: "{{ vigembus_url }}"
+        arguments: "{{ nefarius_installer_args }}"
+        creates_path: 'C:\Windows\System32\drivers\ViGEmBus.sys'
+        state: present
+      register: vigem
+
+    - name: HidHide (hides the real controller from games)
+      ansible.windows.win_package:
+        path: "{{ hidhide_url }}"
+        arguments: "{{ nefarius_installer_args }}"
+        creates_path: "{{ hidhide_cli }}"
+        state: present
+      register: hidhide
+
+    # ---------------------------------------------------------------- xbox / controller drivers
+    - name: Add exported controller drivers (Xbox etc.)
+      when: m.drivers | length > 0
+      ansible.windows.win_powershell:
+        parameters:
+          B: "{{ B }}"
+        script: |
+          param($B)
+          $Ansible.Changed = $false
+          $m = Get-Content "$B\manifest.json" -Raw | ConvertFrom-Json
+          $reboot = $false; $added = @()
+          foreach ($d in @($m.drivers)) {
+              foreach ($inf in Get-ChildItem "$B\drivers\$($d.folder)" -Filter *.inf) {
+                  $o = & pnputil /add-driver $inf.FullName /install 2>&1 | Out-String
+                  $rc = $LASTEXITCODE
+                  if ($rc -eq 3010) { $reboot = $true }
+                  elseif ($rc -notin 0, 259) { throw "pnputil failed for $($inf.Name) ($rc): $o" }
+                  if ($o -match 'Added driver packages:\s*[1-9]|added successfully') { $Ansible.Changed = $true; $added += $d.folder }
+              }
+          }
+          [pscustomobject]@{ reboot = $reboot; added = $added }
+      register: drivers
+
+    # ---------------------------------------------------------------- DS4Windows
+    - name: DS4Windows
+      when: m.ds4
+      block:
+        - name: Is DS4Windows already installed here?
+          ansible.windows.win_stat:
+            path: "{{ ds4_dir }}\\DS4Windows.exe"
+          register: ds4_stat
+
+        - name: Close DS4Windows before replacing files
+          when: restore_settings or not ds4_stat.stat.exists
+          ansible.windows.win_powershell:
+            script: |
+              $Ansible.Changed = $false
+              $p = Get-Process DS4Windows -ErrorAction SilentlyContinue
+              if ($p) { $p | Stop-Process -Force; Start-Sleep 2; $Ansible.Changed = $true }
+
+        - name: Copy DS4Windows to {{ ds4_dir }}
+          when: restore_settings or not ds4_stat.stat.exists
+          community.windows.win_robocopy:
+            src: "{{ B }}\\DS4Windows\\program"
+            dest: "{{ ds4_dir }}"
+            flags: /E /R:1 /W:1 /NP /XD Logs
+
+        - name: Restore DS4Windows profiles/settings (AppData)
+          when: m.ds4.hasAppData and restore_settings
+          community.windows.win_robocopy:
+            src: "{{ B }}\\DS4Windows\\appdata"
+            dest: "{{ target_profile }}\\AppData\\Roaming\\DS4Windows"
+            flags: /E /R:1 /W:1 /NP /XD Logs
+
+    # ---------------------------------------------------------------- HidHide config
+    - name: HidHide - allow DS4Windows etc. and hide the real controllers
+      when: m.hidhide or m.ds4
+      ansible.windows.win_powershell:
+        parameters:
+          Cli: "{{ hidhide_cli }}"
+          B: "{{ B }}"
+          SourceProfile: "{{ m.profileDir }}"
+          TargetProfile: "{{ target_profile }}"
+          Ds4Exe: "{{ (ds4_dir ~ '\\DS4Windows.exe') if m.ds4 else '' }}"
+        script: |
+          param($Cli, $B, $SourceProfile, $TargetProfile, $Ds4Exe)
+          $Ansible.Changed = $false
+          if (-not (Test-Path $Cli)) { throw "HidHideCLI not found at $Cli (HidHide install may need a reboot)" }
+          $m = Get-Content "$B\manifest.json" -Raw | ConvertFrom-Json
+          $hh = $m.hidhide
+
+          # Apps allowed to see hidden devices (paths under the old profile are remapped)
+          $apps = @(@($hh.apps) + $Ds4Exe | Where-Object { $_ } | ForEach-Object { $_.Replace($SourceProfile, $TargetProfile) } | Select-Object -Unique)
+          $have = (& $Cli --app-list) -join "`n"
+          $registered = @(); $missingApps = @()
+          foreach ($a in $apps) {
+              if (-not (Test-Path $a)) { $missingApps += $a; continue }
+              if ($have -notmatch [regex]::Escape($a)) { & $Cli --app-reg $a | Out-Null; $registered += $a; $Ansible.Changed = $true }
+          }
+
+          # Hide every connected device matching the controller models hidden on the source PC
+          $enums = @(@($hh.devices) | ForEach-Object { ($_ -split '\\')[0] } | Select-Object -Unique)
+          if (-not $enums) { $enums = @('HID') }
+          $haveDev = (& $Cli --dev-list) -join "`n"
+          $present = @(Get-PnpDevice -PresentOnly -ErrorAction SilentlyContinue | Where-Object { ($_.InstanceId -split '\\')[0] -in $enums })
+          $hidden = @(); $notConnected = @()
+          foreach ($vp in @($hh.vidPids)) {
+              $vid, $prod = $vp -split ':'
+              $hits = @($present | Where-Object { $_.InstanceId -match "VID[_&](0002)?$vid" -and $_.InstanceId -match "PID[_&]$prod" })
+              if (-not $hits) { $notConnected += $vp; continue }
+              foreach ($h in $hits) {
+                  if ($haveDev -notmatch [regex]::Escape($h.InstanceId)) { & $Cli --dev-hide $h.InstanceId | Out-Null; $hidden += $h.InstanceId; $Ansible.Changed = $true }
+              }
+          }
+          if ($null -eq $hh -or $hh.cloaked) { & $Cli --cloak-on | Out-Null }
+          [pscustomobject]@{ appsRegistered = $registered; appsMissing = $missingApps; devicesHidden = $hidden; controllersNotConnected = $notConnected }
+      register: hidhide_cfg
+
+    # ---------------------------------------------------------------- JoyXoff
+    - name: JoyXoff
+      when: m.joyxoff
+      block:
+        - name: Check JoyXoff service
+          ansible.windows.win_service_info:
+            name: JoyXoffSvc
+          register: jx_svc
+
+        - name: Install JoyXoff from captured installer
+          when: not jx_svc.exists and m.joyxoff.installer and m.joyxoff.installerArgs
+          ansible.windows.win_package:
+            path: "{{ B }}\\installers\\{{ m.joyxoff.installer }}"
+            arguments: "{{ m.joyxoff.installerArgs }}"
+            creates_path: "{{ m.joyxoff.programDir }}\\Joyxoff.exe"
+            state: present
+          register: jx_install
+
+        - name: Install JoyXoff by copying the program folder (no silent installer available)
+          when: not jx_svc.exists and not (m.joyxoff.installer and m.joyxoff.installerArgs)
+          block:
+            - name: Copy JoyXoff program files
+              community.windows.win_robocopy:
+                src: "{{ B }}\\Joyxoff\\program"
+                dest: "{{ m.joyxoff.programDir }}"
+                flags: /E /R:1 /W:1 /NP
+
+            - name: Import JoyXoff registry settings
+              ansible.windows.win_powershell:
+                parameters:
+                  B: "{{ B }}"
+                script: |
+                  param($B)
+                  foreach ($r in Get-ChildItem "$B\reg" -Filter *.reg -ErrorAction SilentlyContinue) { & reg import $r.FullName 2>&1 | Out-Null }
+
+            - name: Register JoyXoff service
+              when: m.joyxoff.service
+              ansible.windows.win_service:
+                name: "{{ m.joyxoff.service.name }}"
+                display_name: "{{ m.joyxoff.service.displayName }}"
+                path: "{{ m.joyxoff.service.pathName }}"
+                start_mode: auto
+
+        - name: Restore JoyXoff profiles (bindings.bin, pfslist.bin, ...)
+          when: restore_settings
+          ansible.windows.win_powershell:
+            parameters:
+              B: "{{ B }}"
+            script: |
+              param($B)
+              Stop-Service JoyXoffSvc -Force -ErrorAction SilentlyContinue
+              Get-Process Joyxoff -ErrorAction SilentlyContinue | Stop-Process -Force
+              Start-Sleep 2
+              $dst = "$env:ProgramData\Joyxoff"
+              if (Test-Path $dst) {
+                  $bak = "$dst\backup-before-rollout-$(Get-Date -Format yyyyMMdd-HHmmss)"
+                  $null = New-Item -ItemType Directory $bak
+                  Get-ChildItem $dst -File | Copy-Item -Destination $bak
+              } else { $null = New-Item -ItemType Directory $dst }
+              Copy-Item "$B\Joyxoff\data\*" $dst -Force
+
+        - name: JoyXoff service running
+          ansible.windows.win_service:
+            name: JoyXoffSvc
+            start_mode: auto
+            state: started
+
+    # ---------------------------------------------------------------- logon tasks
+    - name: Recreate logon tasks (e.g. "Start Controller Support") for {{ target_user }}
+      when: m.tasks | length > 0
+      ansible.windows.win_powershell:
+        parameters:
+          B: "{{ B }}"
+          SourceProfile: "{{ m.profileDir }}"
+          TargetProfile: "{{ target_profile }}"
+          User: "{{ target_user }}"
+          Sid: "{{ target_sid }}"
+        script: |
+          param($B, $SourceProfile, $TargetProfile, $User, $Sid)
+          $Ansible.Changed = $false
+          $m = Get-Content "$B\manifest.json" -Raw | ConvertFrom-Json
+          $out = @()
+          foreach ($t in @($m.tasks)) {
+              foreach ($s in @($t.scripts)) {
+                  $dest = $s.path.Replace($SourceProfile, $TargetProfile)
+                  $src = "$B\tasks\scripts\$($s.stored)"
+                  $null = New-Item -ItemType Directory (Split-Path $dest) -Force
+                  $orig = (Get-Content $src -Raw).Replace($SourceProfile, $TargetProfile)
+                  if (-not (Test-Path $dest) -or (Get-Content $dest -Raw) -ne $orig) {
+                      [IO.File]::WriteAllText($dest, $orig); $Ansible.Changed = $true
+                  }
+              }
+              $raw = (Get-Content "$B\tasks\$($t.file)" -Raw).Replace($SourceProfile, $TargetProfile)
+              [xml]$x = $raw
+              $ns = New-Object Xml.XmlNamespaceManager $x.NameTable
+              $ns.AddNamespace('t', $x.DocumentElement.NamespaceURI)
+              foreach ($n in $x.SelectNodes('//t:Principals/t:Principal/t:UserId', $ns)) { $n.InnerText = $Sid }
+              foreach ($n in $x.SelectNodes('//t:Triggers/*/t:UserId', $ns)) { $n.InnerText = "$env:COMPUTERNAME\$User" }
+              foreach ($n in @($x.SelectNodes('//t:RegistrationInfo/t:Author', $ns))) { $n.InnerText = "$env:COMPUTERNAME\$User" }
+              $existed = [bool](Get-ScheduledTask -TaskName $t.name -TaskPath $t.path -ErrorAction SilentlyContinue)
+              Register-ScheduledTask -Xml $x.OuterXml -TaskName $t.name -TaskPath $t.path -Force | Out-Null
+              if (-not $existed) { $Ansible.Changed = $true }
+              $out += $t.name
+          }
+          $out
+      register: tasks_out
+
+    # ---------------------------------------------------------------- couch extras (built from files/apps)
+    - name: Copy extras source
+      ansible.windows.win_copy:
+        src: "files/apps/{{ item.src }}"
+        dest: "{{ item.dir }}\\"
+      loop: "{{ extras }}"
+      register: extras_src
+
+    - name: Build extras with the .NET Framework compiler that ships with Windows
+      ansible.windows.win_powershell:
+        parameters:
+          Src: "{{ item.item.dir }}\\{{ item.item.src }}"
+          Out: "{{ item.item.dir }}\\{{ item.item.out }}"
+          Refs: "{{ item.item.refs }}"
+          Force: "{{ item is changed }}"
+        script: |
+          param($Src, $Out, [string[]]$Refs, [bool]$Force)
+          $Ansible.Changed = $false
+          if ($Force -or -not (Test-Path $Out)) {
+              Get-Process ([IO.Path]::GetFileNameWithoutExtension($Out)) -ErrorAction SilentlyContinue | Stop-Process -Force
+              $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+              $o = & $csc /nologo /target:winexe /optimize "/out:$Out" ($Refs | ForEach-Object { "/r:$_" }) $Src 2>&1 | Out-String
+              if ($LASTEXITCODE -ne 0) { throw "compile failed: $o" }
+              $Ansible.Changed = $true
+          }
+      loop: "{{ extras_src.results }}"
+      loop_control:
+        label: "{{ item.item.out }}"
+
+    - name: Mouse pointer auto-hide in Nuvio - logon task
+      ansible.windows.win_powershell:
+        parameters:
+          User: "{{ target_user }}"
+          Exe: 'C:\ProgramData\NuvioCursorHide\NuvioCursorHide.exe'
+        script: |
+          param($User, $Exe)
+          $Ansible.Changed = $false
+          $user = "$env:COMPUTERNAME\$User"
+          if (-not (Get-ScheduledTask -TaskName 'Nuvio Cursor Hide' -ErrorAction SilentlyContinue)) {
+              $a = New-ScheduledTaskAction -Execute $Exe -Argument '3000'
+              $t = New-ScheduledTaskTrigger -AtLogOn -User $user
+              $p = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive
+              $s = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+              Register-ScheduledTask -TaskName 'Nuvio Cursor Hide' -Action $a -Trigger $t -Principal $p -Settings $s | Out-Null
+              $Ansible.Changed = $true
+          }
+          Start-ScheduledTask -TaskName 'Nuvio Cursor Hide' -ErrorAction SilentlyContinue
+
+    - name: Album screensaver - settings and make it the Windows screensaver
+      ansible.windows.win_powershell:
+        parameters:
+          B: "{{ B }}"
+          Sid: "{{ target_sid }}"
+          Restore: "{{ restore_settings }}"
+          AlbumLink: "{{ album_link | default('') }}"
+        script: |
+          param($B, $Sid, [bool]$Restore, $AlbumLink)
+          $Ansible.Changed = $false
+          $dir = 'C:\ProgramData\AlbumScreensaver'
+          icacls $dir /grant '*S-1-5-32-545:(OI)(CI)M' | Out-Null     # desktop user writes hidden.txt
+          if ($Restore -and (Test-Path "$B\AlbumScreensaver\config.ini")) {
+              Copy-Item "$B\AlbumScreensaver\*" $dir -Force; $Ansible.Changed = $true
+          }
+          if ($AlbumLink) {
+              $cfg = if (Test-Path "$dir\config.ini") { @(Get-Content "$dir\config.ini" | Where-Object { $_ -notmatch '^album=' }) } else { @('hidealbum=', 'seconds=10') }
+              Set-Content "$dir\config.ini" (@("album=$AlbumLink") + $cfg) -Encoding Ascii
+          }
+          if (-not (Test-Path "$dir\hidden.txt")) { New-Item "$dir\hidden.txt" -ItemType File | Out-Null }
+          if (-not (Select-String -Path "$dir\config.ini" -Pattern '^album=http' -Quiet -ErrorAction SilentlyContinue)) {
+              return 'No album link yet (capture had none and album_link not set) - screensaver left unchanged'
+          }
+          $k = "Registry::HKEY_USERS\$Sid\Control Panel\Desktop"
+          if (-not (Test-Path $k)) { return 'User hive not loaded (user not signed in) - sign in and re-run to switch the screensaver' }
+          if ((Get-ItemProperty $k).'SCRNSAVE.EXE' -ne "$dir\AlbumScreensaver.scr") {
+              Set-ItemProperty $k -Name 'SCRNSAVE.EXE' -Value "$dir\AlbumScreensaver.scr"
+              Set-ItemProperty $k -Name 'ScreenSaveActive' -Value '1'
+              $Ansible.Changed = $true
+          }
+          'Album screensaver active'
+      register: album_out
+
+    # ---------------------------------------------------------------- living-room apps and sound
+    - name: Playnite
+      when: enable_playnite | bool and (m.playnite | default(none))
+      ansible.builtin.include_tasks: tasks/playnite.yml
+
+    - name: NuvioDeck
+      when: enable_nuviodeck | bool
+      ansible.builtin.include_tasks: tasks/nuviodeck.yml
+
+    - name: Startup shortcuts
+      when: m.startup | default([]) | length > 0
+      ansible.builtin.include_tasks: tasks/startup.yml
+
+    - name: Surround sound
+      when: enable_surround | bool
+      ansible.builtin.include_tasks: tasks/audio.yml
+
+    # ---------------------------------------------------------------- finish
+    - name: Remember that settings were restored on this PC
+      when: restore_settings
+      ansible.windows.win_copy:
+        content: "Restored from {{ m.computer }} capture {{ m.capturedAt }}\r\n"
+        dest: "{{ bundle_dir }}\\settings-restored.txt"
+
+    - name: Work out whether a reboot is needed
+      ansible.builtin.set_fact:
+        reboot_needed: >-
+          {{ (vigem.reboot_required | default(false)) or (hidhide.reboot_required | default(false))
+             or (dotnet_install.reboot_required | default(false))
+             or (jx_install.reboot_required | default(false))
+             or (drivers.output[0].reboot | default(false)) }}
+
+    - name: Reboot (drivers asked for it)
+      when: reboot_needed | bool and allow_reboot | bool
+      ansible.windows.win_reboot:
+        reboot_timeout: 900
+
+    - name: Re-apply HidHide after reboot (filter driver is only live after a restart)
+      when: reboot_needed | bool and allow_reboot | bool and (hidhide is changed)
+      ansible.windows.win_command: '"{{ hidhide_cli }}" --cloak-on'
+
+    - name: Start controller apps now if {{ target_user }} is signed in
+      when: m.tasks | length > 0 and not (reboot_needed | bool and allow_reboot | bool)
+      ansible.windows.win_powershell:
+        parameters:
+          Names: "{{ m.tasks | map(attribute='name') | list }}"
+        script: |
+          param([string[]]$Names)
+          $Ansible.Changed = $false
+          foreach ($n in $Names) { Start-ScheduledTask -TaskName $n -ErrorAction SilentlyContinue }
+
+    - name: Summary
+      ansible.builtin.debug:
+        msg:
+          - "PC: {{ tu.output[0].computer }}  user: {{ target_user }}  (capture from {{ m.computer }}, {{ m.capturedAt }})"
+          - "DS4Windows: {{ ds4_dir if m.ds4 else 'not in capture' }}"
+          - "Drivers added: {{ drivers.output[0].added | default([]) | join(', ') or 'none new' }}"
+          - "HidHide: {{ hidhide_cfg.output[0] | default({}) }}"
+          - "Logon tasks: {{ tasks_out.output | default([]) | join(', ') }}"
+          - "Album screensaver: {{ album_out.output[-1] | default('?') }}"
+          - "Playnite: {{ ('restored ' ~ m.playnite.version) if (enable_playnite | bool and (m.playnite | default(none))) else 'skipped' }}"
+          - "NuvioDeck: {{ (nuviodeck_msi_url | default('') | basename) if (enable_nuviodeck | bool) else 'skipped' }}"
+          - "Surround: {{ audio_out.output[-1] | default('skipped / no Dolby Digital output found') }}"
+          - "Settings restored this run: {{ restore_settings }}"
+          - "Rebooted: {{ reboot_needed | bool and allow_reboot | bool }}"
+          - "{{ 'NOTE: some controllers were not plugged in, so HidHide could not hide them yet. Plug them in and re-run.' if (hidhide_cfg.output[0].controllersNotConnected | default([]) | length > 0) else '' }}"

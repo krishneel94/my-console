@@ -1,0 +1,46 @@
+# Windows over the built-in OpenSSH server (default shell is cmd).
+ansible_connection: ssh
+ansible_shell_type: cmd
+
+# Where the captured bundle is unpacked on the target.
+bundle_dir: 'C:\ProgramData\ControllerSetup'
+
+# ViGEmBus + HidHide come straight from Nefarius' GitHub releases (latest).
+# Pin a version by setting vigembus_url / hidhide_url to a specific asset URL.
+vigembus_repo: nefarius/ViGEmBus
+hidhide_repo: nefarius/HidHide
+nefarius_installer_args: '/quiet /norestart'
+
+# Settings (DS4Windows profiles, JoyXoff profiles) are restored once per PC so a
+# re-run never clobbers changes made on that PC. -e force_settings=true to redo it.
+force_settings: false
+
+# Reboot automatically when a driver install asks for it.
+allow_reboot: true
+
+# ---- what to install (all on by default; turn off per run with -e enable_x=false)
+enable_playnite: true      # needs a capture made with Playnite on the source PC
+enable_nuviodeck: true
+enable_surround: true      # VB-CABLE + Dolby Digital encoder; skipped automatically if no output takes Dolby Digital
+
+# ---- NuvioDeck: latest release of this repo (pin with nuviodeck_msi_url / nuviodeck_msi_sha256)
+nuviodeck_repo: kllakm/NuvioDeck
+
+# ---- surround sound (pinned versions; bump deliberately)
+vbcable_url: https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack45.zip
+vbcable_signer: BUREL VINCENT            # VB-Audio's code-signing certificate subject
+ac3enc_version: 0.1.5
+ac3enc_url: https://github.com/strepto42/virtual-ac3-encoder/releases/download/v0.1.5/virtual-ac3-encoder-0.1.5-win64.zip
+ac3enc_sha256: 6c85775c1e0da88b81d93d85afadd7db0bf423bb754bd07759289779b9e440a1
+ac3enc_bitrate: 640000
+ac3enc_upmix: surround
+# audio_output_match: SAMSUNG            # optional: pick the Dolby Digital output by name if several qualify
+
+# Small helpers compiled on the target from files/apps (C#, .NET Framework 4 compiler built into Windows).
+#   NuvioCursorHide  - hides the mouse pointer in Nuvio after 3 s still
+#   AlbumScreensaver - streams a shared Google Photos album as the screensaver (nothing saved to disk);
+#                      LB+RB hides a photo. Album link + hide list come from the capture, or set
+#                      album_link (-e album_link=https://photos.app.goo.gl/...) for a PC with no capture.
+extras:
+  - { src: NuvioCursorHide.cs,  out: NuvioCursorHide.exe,  dir: 'C:\ProgramData\NuvioCursorHide',  refs: [] }
+  - { src: AlbumScreensaver.cs, out: AlbumScreensaver.scr, dir: 'C:\ProgramData\AlbumScreensaver', refs: [System.Windows.Forms.dll, System.Drawing.dll, System.Web.Extensions.dll] }

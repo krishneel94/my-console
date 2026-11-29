@@ -1,1 +1,66 @@
-# my-console
+# controller-pc
+
+Copy a living-room Windows PC to any new Windows PC with one command: controller stack, apps, couch tweaks and surround sound.
+It runs Ansible over SSH from Linux or WSL.
+
+## What it sets up
+
+| Piece | How |
+|---|---|
+| **ViGEmBus, HidHide** | Latest release from Nefarius' GitHub, installed silently. |
+| **.NET Desktop Runtime** | The version DS4Windows needs (read from its runtimeconfig). |
+| **Xbox / other controller drivers** | Exported from the source PC with `pnputil /export-driver`, then re-added. |
+| **DS4Windows** | Exact program folder plus profiles. |
+| **HidHide config** | The same whitelisted apps. The same controller models are hidden (matched by VID/PID). Cloak is turned on. |
+| **JoyXoff** | Captured installer, or a folder copy plus the service. Then your profiles (`bindings.bin`, `pfslist.bin`, ...). |
+| **Logon tasks** | For example "Start Controller Support". Re-created for the new user, along with any scripts they call. |
+| **Playnite** | Program, library, themes and extensions (AddNuvio / AddNuvioDeck / AddLongshot / AddOnePace). Startup shortcut. |
+| **NuvioDeck** | Latest MSI from GitHub, checksum-verified. Settings and sign-in are restored. |
+| **NuvioDeck keyboard fix** | Stand-in `xinput1_4.dll` / `winmm.dll` (`files/apps/nuviodeck-gate`) in the NuvioDeck folder. They hide the controller from NuvioDeck while the JoyXoff on-screen keyboard is open, and always hide Select, so typing doesn't move the UI underneath. |
+| **Mouse auto-hide** | `NuvioCursorHide` hides the pointer in Nuvio / NuvioDeck after 3 s still. |
+| **Album screensaver** | Streams a shared Google Photos album with nothing saved to disk. LB+RB hides the current photo. |
+| **Surround sound** | VB-CABLE (5.1, set as the default device). Then [virtual-ac3-encoder](https://github.com/strepto42/virtual-ac3-encoder) turns everything into Dolby Digital 5.1 for a TV that passes it over (e)ARC to a soundbar/AVR. Stereo is upmixed. "Surround Guard" falls back to the real output if the encoder stops. |
+
+Everything is idempotent. Settings (DS4Windows/JoyXoff profiles, Playnite library, NuvioDeck sign-in, screensaver hide list) are restored **once per PC**, so re-runs never clobber changes made on that PC. Use `-e force_settings=true` to redo them.
+
+## Use
+
+```bash
+./setup.sh                 # venv + Ansible + zig, builds the keyboard-fix DLLs, writes files/bootstrap-newpc.ps1
+$EDITOR inventory.ini      # your source PC (created from inventory.example.ini)
+./capture.sh               # snapshot the source PC -> files/captured.tgz (read-only on the source)
+```
+
+On the **new PC**, signed in once as the person who'll use it, in an elevated PowerShell:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File bootstrap-newpc.ps1   # enables OpenSSH + authorizes your key
+```
+
+Then from here:
+
+```bash
+./rollout.sh <new-pc-ip> <ssh-admin-user> <desktop-user>
+./rollout.sh 192.168.1.80 admin player -e enable_surround=false      # skip a part
+./rollout.sh 192.168.1.80 admin player -e force_settings=true        # re-restore settings
+```
+
+Toggles: `enable_playnite`, `enable_nuviodeck`, `enable_surround`, `capture_playnite` (on `./capture.sh`).
+Pinned versions and URLs are in `group_vars/all.yml`.
+
+## Secrets
+
+Nothing secret lives in this repo.
+
+- **The capture can contain secrets.** `files/captured*` includes the Nuvio/NuvioDeck sign-in, debrid API keys, the screensaver album link and Playnite's library. It is git-ignored, written `chmod 600`, and only ever copied to the PCs you roll out to.
+- **Machine details stay local.** `inventory.ini` (IPs, user names) is git-ignored. Commit `inventory.example.ini` only.
+- **The SSH key is injected, not committed.** `files/bootstrap-newpc.ps1` is generated from your public key and is git-ignored.
+- **The album link has two sources.** It comes from the capture, or from `-e album_link=...` at run time.
+
+## Notes and troubleshooting
+
+- **Surround needs a Dolby Digital output.** It is skipped (and Windows audio left alone) if no output accepts Dolby Digital, for example when the TV is off. Re-run, or pick one with `-e audio_output_match=SAMSUNG`.
+- **Driver reboots.** HidHide, ViGEmBus and some drivers ask for a reboot. The run reboots once (`allow_reboot`) and finishes.
+- **Keyboard-fix diagnostics.** Build with `GATE_LOG=1 ./setup.sh` to get `C:\Users\Public\nuvio-gate.log` on the PC.
+- **Updates and the keyboard fix.** NuvioDeck updates keep the stand-in DLLs. After a big Windows update, re-run the rollout to refresh `winmm_sys.dll`.
+- **Not handled.** Windows sound-output settings on the TV side (eARC mode, passthrough) and the TV's own EDID.
