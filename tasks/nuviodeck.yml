@@ -2,6 +2,35 @@
 # NuvioDeck (controller-first Nuvio fork) from its latest GitHub release, plus the JoyXoff keyboard fix:
 # stand-in xinput1_4.dll / winmm.dll in the NuvioDeck folder (built by setup.sh from files/apps/nuviodeck-gate)
 # that hide the controller from NuvioDeck while the JoyXoff keyboard is open, and hide Select from it.
+# With nuviodeck_ps_glyphs the MSI is pinned to nuviodeck_ps_version and the app jar is swapped for the
+# PlayStation-glyph build from ./build-nuviodeck-ps.sh (files/apps/nuviodeck-ps-glyphs.patch).
+- name: PlayStation glyphs - pin NuvioDeck to the version the patched jar is built from
+  when: nuviodeck_ps_glyphs | bool
+  ansible.builtin.set_fact:
+    nuviodeck_msi_url: "{{ nuviodeck_ps_msi_url }}"
+    nuviodeck_msi_sha256: "{{ nuviodeck_ps_msi_sha256 }}"
+
+- name: PlayStation glyphs - check whether NuvioDeck has a newer release than the patched one
+  when: nuviodeck_ps_glyphs | bool
+  delegate_to: localhost
+  vars: { ansible_connection: local, ansible_shell_type: sh, ansible_python_interpreter: '{{ ansible_playbook_python }}' }
+  run_once: true
+  ansible.builtin.uri:
+    url: "https://api.github.com/repos/{{ nuviodeck_repo }}/releases/latest"
+    headers:
+      Accept: application/vnd.github+json
+  register: nd_latest
+  failed_when: false
+
+- name: PlayStation glyphs - newer NuvioDeck available
+  when: nuviodeck_ps_glyphs | bool and (nd_latest.json.tag_name | default('v' ~ nuviodeck_ps_version)) != ('v' ~ nuviodeck_ps_version)
+  run_once: true
+  ansible.builtin.debug:
+    msg: >-
+      NuvioDeck {{ nd_latest.json.tag_name }} is out; this rollout installs the PlayStation-glyph build of
+      v{{ nuviodeck_ps_version }}. To update: bump ND_TAG/ND_COMMIT/ND_JAR_SHA256 in build-nuviodeck-ps.sh and
+      nuviodeck_ps_* in group_vars, rebase files/apps/nuviodeck-ps-glyphs.patch, run ./build-nuviodeck-ps.sh.
+
 - name: Look up the latest NuvioDeck release
   delegate_to: localhost
   vars: { ansible_connection: local, ansible_shell_type: sh, ansible_python_interpreter: '{{ ansible_playbook_python }}' }
@@ -41,6 +70,80 @@
       $Ansible.Changed = $false
       $p = Get-Process NuvioDeck -ErrorAction SilentlyContinue
       if ($p) { $p | Stop-Process -Force; Start-Sleep 2; $Ansible.Changed = $true }
+
+- name: PlayStation glyphs - patched app jar
+  when: nuviodeck_ps_glyphs | bool
+  vars:
+    nd_app: 'C:\Program Files\NuvioDeck\app'
+  block:
+    - name: PlayStation glyphs - find the installed app jar
+      ansible.windows.win_find:
+        paths: "{{ nd_app }}"
+        patterns: ['composeApp-desktop-*.jar']
+        get_checksum: true
+        checksum_algorithm: sha256
+      register: nd_jars
+
+    - name: PlayStation glyphs - read the installed NuvioDeck version
+      ansible.builtin.slurp:
+        src: "{{ nd_app }}\\NuvioDeck.cfg"
+      register: nd_cfg
+
+    - name: PlayStation glyphs - check the installed version and jar
+      vars:
+        nd_version: "{{ (nd_cfg.content | b64decode | regex_findall('app-version=([0-9.]+)') + ['unknown']) | first }}"
+      ansible.builtin.assert:
+        that:
+          - nd_jars.matched == 1
+          - nd_version == nuviodeck_ps_version | string
+        fail_msg: >-
+          The patched jar is for NuvioDeck {{ nuviodeck_ps_version }}, but this PC has {{ nd_version }}
+          ({{ nd_jars.matched }} composeApp-desktop jar(s)). Uninstall NuvioDeck and re-run, or set nuviodeck_ps_glyphs=false.
+        quiet: true
+
+    - name: PlayStation glyphs - check the patched jar has been built
+      delegate_to: localhost
+      vars: { ansible_connection: local, ansible_shell_type: sh, ansible_python_interpreter: '{{ ansible_playbook_python }}' }
+      ansible.builtin.stat:
+        path: "files/build/{{ nd_jars.files[0].filename }}"
+        get_checksum: true
+        checksum_algorithm: sha256
+      register: nd_ps_jar
+
+    - name: PlayStation glyphs - stop if the patched jar is missing
+      ansible.builtin.assert:
+        that: nd_ps_jar.stat.exists
+        fail_msg: "files/build/{{ nd_jars.files[0].filename }} is missing: run ./build-nuviodeck-ps.sh first (or set nuviodeck_ps_glyphs=false)."
+        quiet: true
+
+    - name: PlayStation glyphs - stop if the installed jar is neither stock nor already patched
+      ansible.builtin.assert:
+        that: nd_jars.files[0].checksum in [nuviodeck_ps_stock_jar_sha256, nd_ps_jar.stat.checksum]
+        fail_msg: "{{ nd_jars.files[0].path }} is not the stock {{ nuviodeck_ps_version }} jar; refusing to overwrite it."
+        quiet: true
+
+    - name: PlayStation glyphs - backup folder
+      ansible.windows.win_file:
+        path: "{{ bundle_dir }}\\nuviodeck-original"
+        state: directory
+
+    - name: PlayStation glyphs - back up the original jar
+      when: nd_jars.files[0].checksum == nuviodeck_ps_stock_jar_sha256
+      ansible.windows.win_copy:
+        src: "{{ nd_jars.files[0].path }}"
+        dest: "{{ bundle_dir }}\\nuviodeck-original\\{{ nd_jars.files[0].filename }}"
+        remote_src: true
+        force: false
+
+    - name: PlayStation glyphs - install the patched jar under the original's name
+      ansible.windows.win_copy:
+        src: "files/build/{{ nd_jars.files[0].filename }}"
+        dest: "{{ nd_jars.files[0].path }}"
+      register: nd_ps_copy
+
+    - name: PlayStation glyphs - reset the jar's permissions to the folder's
+      when: nd_ps_copy is changed
+      ansible.windows.win_command: icacls "{{ nd_jars.files[0].path }}" /reset
 
 - name: Keyboard fix - stand-in controller DLLs
   ansible.windows.win_copy:

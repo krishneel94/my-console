@@ -17,6 +17,7 @@ It runs Ansible over SSH from Linux or WSL.
 | **Playnite** | Program, library, themes and extensions (AddNuvio / AddNuvioDeck / AddLongshot / AddOnePace). Startup shortcut. |
 | **NuvioDeck** | Latest MSI from GitHub, checksum-verified. Settings and sign-in are restored. |
 | **NuvioDeck keyboard fix** | Stand-in `xinput1_4.dll` / `winmm.dll` (`files/apps/nuviodeck-gate`) in the NuvioDeck folder. They hide the controller from NuvioDeck while the JoyXoff on-screen keyboard is open, and always hide Select, so typing doesn't move the UI underneath. |
+| **NuvioDeck PlayStation glyphs** | `files/apps/nuviodeck-ps-glyphs.patch` changes the hint bar to ✕ ○ □ △ / L1 R1 / L2 R2 / OPTIONS. `./build-nuviodeck-ps.sh` builds the patched jar into `files/build/`: it recompiles only that file with the release's exact Kotlin version and first checks the rebuilt stock classes are byte-identical. The rollout pins the MSI to that version, swaps the jar (keeping a backup), and warns when NuvioDeck releases a newer version. Toggle: `nuviodeck_ps_glyphs`. |
 | **Mouse auto-hide** | `NuvioCursorHide` hides the pointer in Nuvio / NuvioDeck after 3 s still. |
 | **Album screensaver** | Streams a shared Google Photos album with nothing saved to disk. LB+RB hides the current photo. |
 | **Console-style sign-in** | The desktop user signs in automatically with no password. Playnite replaces Explorer as that user's shell; other accounts keep Explorer. Blank passwords only work at the PC, never over the network. |
@@ -51,7 +52,7 @@ RUSTDESK_PASSWORD='...' ./rollout.sh <new-pc-ip> krish <desktop-user>   # passwo
 ./rollout.sh 192.168.1.80 admin player -e force_settings=true        # re-restore settings
 ```
 
-Toggles: `enable_playnite`, `enable_nuviodeck`, `enable_surround`, `enable_rustdesk`, `enable_sleep`, `enable_intro`, `enable_boot_logo`, `kiosk_autologon`, `kiosk_passwordless`, `kiosk_playnite_shell`, `capture_playnite` (on `./capture.sh`).
+Toggles: `enable_playnite`, `enable_nuviodeck`, `nuviodeck_ps_glyphs`, `enable_spotify`, `enable_surround`, `enable_rustdesk`, `enable_sleep`, `enable_intro`, `enable_boot_logo`, `kiosk_autologon`, `kiosk_passwordless`, `kiosk_playnite_shell`, `capture_playnite` (on `./capture.sh`).
 Pinned versions and URLs are in `group_vars/all.yml`.
 
 ## Secrets
