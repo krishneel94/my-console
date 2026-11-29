@@ -34,6 +34,7 @@ kiosk_autologon: true          # sign in automatically at boot
 kiosk_passwordless: true       # blank password (usable only at the PC itself, never over the network)
 kiosk_playnite_shell: true     # Playnite replaces Explorer for this user (other accounts keep Explorer)
 enable_intro: true             # waving-flag intro (files/apps/intro.frames) before Playnite; any button skips
+playnite_horizontal_layout: true  # Playnite fullscreen always starts in the horizontal layout (reset at every sign-in)
 
 # ---- custom boot logo (HackBGRT) - changes boot entries, so opt-in; needs Secure Boot + BitLocker off
 enable_boot_logo: false

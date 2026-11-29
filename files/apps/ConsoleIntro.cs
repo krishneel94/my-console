@@ -2,6 +2,7 @@
 // alive until it exits (Windows restarts the shell process if it ends, so we must not exit early).
 //   ConsoleIntro.exe <program-to-start> [args...]      intro.frames (packed JPEG frames) is read from this exe's folder
 //   ConsoleIntro.exe --test                            just play the intro
+//   ConsoleIntro.exe --playnite-horizontal <program>   also switch Playnite fullscreen to its horizontal layout first
 // Any key, mouse click or controller button skips the intro.
 using System;
 using System.Diagnostics;
@@ -26,6 +27,7 @@ public static class ConsoleIntro
         string dir = AppDomain.CurrentDomain.BaseDirectory;
         string video = Path.Combine(dir, "intro.frames");
         bool test = args.Length > 0 && args[0] == "--test";
+        if (args.Length > 0 && args[0] == "--playnite-horizontal") { args = args.Skip(1).ToArray(); PlayniteHorizontal(); }
         if (File.Exists(video)) { try { PlayIntro(video); } catch (Exception e) { Log("intro error: " + e); } } else Log("no intro.frames");
         if (test || args.Length == 0) return 0;
 
@@ -42,6 +44,20 @@ public static class ConsoleIntro
                 && Process.GetProcessesByName("Playnite.DesktopApp").Length == 0) break;
         }
         return 0;
+    }
+
+    // Playnite saves its in-memory settings on exit, so the layout toggle in the theme can stick; reset it every boot.
+    static void PlayniteHorizontal()
+    {
+        try
+        {
+            string f = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Playnite", "fullscreenConfig.json");
+            if (!File.Exists(f)) return;
+            string s = File.ReadAllText(f);
+            string t = System.Text.RegularExpressions.Regex.Replace(s, "(\"HorizontalLayout\"\\s*:\\s*)false", "${1}true");
+            if (t != s) { File.WriteAllText(f, t); Log("Playnite set to horizontal layout"); }
+        }
+        catch (Exception e) { Log("horizontal layout: " + e.Message); }
     }
 
     static void Log(string m)
