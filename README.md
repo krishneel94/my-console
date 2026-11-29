@@ -70,4 +70,6 @@ Nothing secret lives in this repo.
 - **Check what an app really outputs.** Run `C:\ProgramData\SurroundKeeper\ChannelMeter.exe "CABLE Input" 15` while it plays. It prints live per-channel levels (FL/FR/C/LFE/RL/RR), so you can see real 5.1 versus stereo. Build it from `files/apps/ChannelMeter.cs` with `csc`. `EncoderMeter.exe 15` shows the encoder's own levels **after** the upmix: run it in the signed-in session, because it reads the `Local\VirtualAc3EncoderMeters` shared memory.
 - **Keyboard-fix diagnostics.** Build with `GATE_LOG=1 ./setup.sh` to get `C:\Users\Public\nuvio-gate.log` on the PC.
 - **Updates and the keyboard fix.** NuvioDeck updates keep the stand-in DLLs. After a big Windows update, re-run the rollout to refresh `winmm_sys.dll`.
+- **Boot logo on ASUS boards.** Some ASUS boards (e.g. Pro B550M-C) move new boot entries behind Windows. Set **BIOS → Boot → Boot Option #1 = HackBGRT** once; `setup.exe batch show-boot-log` shows whether it ran.
+- **After changing Playnite** (themes, art, extensions, theme settings), re-run `./capture.sh` so new PCs get it. Everything under `%APPDATA%\Playnite` travels with the capture.
 - **Not handled.** Windows sound-output settings on the TV side (eARC mode, passthrough) and the TV's own EDID.
