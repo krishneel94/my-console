@@ -50,9 +50,15 @@ nuviodeck_repo: kllakm/NuvioDeck
 # ---- surround sound (pinned versions; bump deliberately)
 vbcable_url: https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack45.zip
 vbcable_signer: BUREL VINCENT            # VB-Audio's code-signing certificate subject
-ac3enc_version: 0.1.5
-ac3enc_url: https://github.com/strepto42/virtual-ac3-encoder/releases/download/v0.1.5/virtual-ac3-encoder-0.1.5-win64.zip
-ac3enc_sha256: 6c85775c1e0da88b81d93d85afadd7db0bf423bb754bd07759289779b9e440a1
+# Encoder: PatalJunior's fork of virtual-ac3-encoder - its "Dynamic Surround 5.1" upmixes stereo that arrives
+# inside the 5.1 cable (YouTube, music) while passing real 5.1 untouched. The original (strepto42 v0.1.5) only
+# upmixes true 2-channel input, which never happens with the cable in 5.1:
+#   https://github.com/strepto42/virtual-ac3-encoder/releases/download/v0.1.5/virtual-ac3-encoder-0.1.5-win64.zip
+#   sha256 6c85775c1e0da88b81d93d85afadd7db0bf423bb754bd07759289779b9e440a1
+ac3enc_version: 0.2.8
+ac3enc_url: https://github.com/PatalJunior/virtual-ac3-encoder/releases/download/v0.2.8/virtual-ac3-encoder-0.2.8-win64.zip
+ac3enc_sha256: bcf6c3681af8715fab077532e7e332a04ec64138e2f191e433c9279a77d7935a
+ac3enc_latency: balanced                 # extreme | fast | balanced | safe | relaxed
 ac3enc_bitrate: 640000
 ac3enc_upmix: surround
 # audio_output_match: SAMSUNG            # optional: pick the Dolby Digital output by name if several qualify

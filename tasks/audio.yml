@@ -1,7 +1,7 @@
 ---
 # Real 5.1 to a soundbar/AVR behind a TV that only passes Dolby Digital:
 #   apps -> VB-CABLE (5.1, default device) -> virtual-ac3-encoder -> Dolby Digital over HDMI/S-PDIF.
-# Stereo is upmixed to 5.1. "Surround Guard" falls back to the real output if the encoder isn't running.
+# Stereo carried inside the 5.1 cable is upmixed to all speakers (dynamic); real 5.1 passes untouched. "Surround Guard" falls back to the real output if the encoder isn't running.
 - name: Is VB-CABLE installed?
   ansible.windows.win_powershell:
     script: |
@@ -110,9 +110,12 @@
         content: |
           # Managed by controller-pc (tasks/audio.yml). Capture VB-CABLE, send Dolby Digital to the TV/soundbar.
           in=CABLE Output
-          out={{ out_name }}
-          bitrate={{ (m.audio.bitrate if ((m.audio | default(none)) and m.audio.bitrate) else ac3enc_bitrate) }}
           loopback=0
+          out={{ out_name }}
+          output_mode=ac3
+          bitrate={{ (m.audio.bitrate if ((m.audio | default(none)) and m.audio.bitrate) else ac3enc_bitrate) }}
+          latency={{ ac3enc_latency }}
+          # Dynamic Surround: stereo inside the 5.1 stream is upmixed, real 5.1 passes untouched
           upmix={{ (m.audio.upmix if ((m.audio | default(none)) and m.audio.upmix) else ac3enc_upmix) }}
       register: enc_conf
 
