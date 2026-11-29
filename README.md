@@ -19,6 +19,9 @@ It runs Ansible over SSH from Linux or WSL.
 | **NuvioDeck keyboard fix** | Stand-in `xinput1_4.dll` / `winmm.dll` (`files/apps/nuviodeck-gate`) in the NuvioDeck folder. They hide the controller from NuvioDeck while the JoyXoff on-screen keyboard is open, and always hide Select, so typing doesn't move the UI underneath. |
 | **Mouse auto-hide** | `NuvioCursorHide` hides the pointer in Nuvio / NuvioDeck after 3 s still. |
 | **Album screensaver** | Streams a shared Google Photos album with nothing saved to disk. LB+RB hides the current photo. |
+| **Console-style sign-in** | The desktop user signs in automatically with no password. Playnite replaces Explorer as that user's shell; other accounts keep Explorer. Blank passwords only work at the PC, never over the network. |
+| **SSH admin** | `bootstrap-newpc.ps1` creates a dedicated local admin (default `krish`, hidden from the sign-in screen). It has a random, never-shown password and is used only with your key. |
+| **RustDesk** | Latest release, installed as a service. The new PC's ID is printed at the end. The permanent password comes from `RUSTDESK_PASSWORD` at run time. RustDesk config is never copied, because it holds a per-PC ID and keys. |
 | **Surround sound** | VB-CABLE (5.1, set as the default device). Then [virtual-ac3-encoder](https://github.com/strepto42/virtual-ac3-encoder) turns everything into Dolby Digital 5.1 for a TV that passes it over (e)ARC to a soundbar/AVR. Stereo is upmixed. "Surround Guard" falls back to the real output if the encoder stops. |
 
 Everything is idempotent. Settings (DS4Windows/JoyXoff profiles, Playnite library, NuvioDeck sign-in, screensaver hide list) are restored **once per PC**, so re-runs never clobber changes made on that PC. Use `-e force_settings=true` to redo them.
@@ -34,18 +37,18 @@ $EDITOR inventory.ini      # your source PC (created from inventory.example.ini)
 On the **new PC**, signed in once as the person who'll use it, in an elevated PowerShell:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File bootstrap-newpc.ps1   # enables OpenSSH + authorizes your key
+powershell -ExecutionPolicy Bypass -File bootstrap-newpc.ps1   # OpenSSH + SSH admin "krish" + your key (-SshUser to change)
 ```
 
 Then from here:
 
 ```bash
-./rollout.sh <new-pc-ip> <ssh-admin-user> <desktop-user>
+RUSTDESK_PASSWORD='...' ./rollout.sh <new-pc-ip> krish <desktop-user>   # password optional
 ./rollout.sh 192.168.1.80 admin player -e enable_surround=false      # skip a part
 ./rollout.sh 192.168.1.80 admin player -e force_settings=true        # re-restore settings
 ```
 
-Toggles: `enable_playnite`, `enable_nuviodeck`, `enable_surround`, `capture_playnite` (on `./capture.sh`).
+Toggles: `enable_playnite`, `enable_nuviodeck`, `enable_surround`, `enable_rustdesk`, `kiosk_autologon`, `kiosk_passwordless`, `kiosk_playnite_shell`, `capture_playnite` (on `./capture.sh`).
 Pinned versions and URLs are in `group_vars/all.yml`.
 
 ## Secrets
