@@ -60,8 +60,6 @@ changed on the PC. It runs through a scheduled task, so no admin prompt.
 - Audio Lab (Playnite > Media) tests each speaker, shows what every app is playing, tunes the upmix and has a
   lip-sync clip.
 
-![Audio Lab](docs/audio-lab.jpg)
-
 **Power**
 - Sleeps after 30 minutes idle, wakes with Wake-on-LAN.
 
