@@ -28,6 +28,7 @@ enable_spotify: true
 longshot_button_prompts: 4     # Longshot icons: 0 Auto, 2 Xbox, 3 PS4, 4 PS5
 enable_sleep: true
 sleep_after_minutes: 30
+display_off_minutes: 0        # 0 = never; Windows stops the photo screensaver when the display turns off
 
 # ---- console-style sign-in for target_user (local accounts only)
 kiosk_autologon: true          # sign in automatically at boot

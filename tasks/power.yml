@@ -11,6 +11,18 @@
       $cur = [Convert]::ToInt32((((powercfg /q SCHEME_CURRENT SUB_SLEEP STANDBYIDLE | Select-String 'Current AC') -split ':')[1].Trim()), 16)
       if ($cur -ne $Minutes * 60) { powercfg /change standby-timeout-ac $Minutes | Out-Null; $Ansible.Changed = $true }
 
+# Windows ends the screensaver when it turns the display off, so the display timer must not beat the
+# photo screensaver to it (0 = never; the PC still sleeps after sleep_after_minutes).
+- name: Turn the display off after {{ display_off_minutes }} min idle (0 = never)
+  ansible.windows.win_powershell:
+    parameters:
+      Minutes: "{{ display_off_minutes }}"
+    script: |
+      param([int]$Minutes)
+      $Ansible.Changed = $false
+      $cur = [Convert]::ToInt32((((powercfg /q SCHEME_CURRENT SUB_VIDEO VIDEOIDLE | Select-String 'Current AC') -split ':')[1].Trim()), 16)
+      if ($cur -ne $Minutes * 60) { powercfg /change monitor-timeout-ac $Minutes | Out-Null; $Ansible.Changed = $true }
+
 - name: Don't let always-open audio streams (TV HDMI audio, VB-CABLE) block sleep
   ansible.windows.win_powershell:
     script: |
