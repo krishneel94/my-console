@@ -310,8 +310,9 @@
           TargetProfile: "{{ target_profile }}"
           User: "{{ target_user }}"
           Sid: "{{ target_sid }}"
+          DropDs4: "{{ ds4_dir | length > 0 }}"
         script: |
-          param($B, $SourceProfile, $TargetProfile, $User, $Sid)
+          param($B, $SourceProfile, $TargetProfile, $User, $Sid, $DropDs4)
           $Ansible.Changed = $false
           $m = Get-Content "$B\manifest.json" -Raw | ConvertFrom-Json
           $out = @()
@@ -332,6 +333,10 @@
               foreach ($n in $x.SelectNodes('//t:Principals/t:Principal/t:UserId', $ns)) { $n.InnerText = $Sid }
               foreach ($n in $x.SelectNodes('//t:Triggers/*/t:UserId', $ns)) { $n.InnerText = "$env:COMPUTERNAME\$User" }
               foreach ($n in @($x.SelectNodes('//t:RegistrationInfo/t:Author', $ns))) { $n.InnerText = "$env:COMPUTERNAME\$User" }
+              if ("$DropDs4" -eq "True") {
+                  foreach ($n in @($x.SelectNodes('//t:Actions/t:Exec[contains(t:Command, "DS4Windows.exe")]', $ns))) { [void]$n.ParentNode.RemoveChild($n) }
+                  if (-not $x.SelectSingleNode('//t:Actions/t:Exec', $ns)) { continue }
+              }
               $existed = [bool](Get-ScheduledTask -TaskName $t.name -TaskPath $t.path -ErrorAction SilentlyContinue)
               Register-ScheduledTask -Xml $x.OuterXml -TaskName $t.name -TaskPath $t.path -Force | Out-Null
               if (-not $existed) { $Ansible.Changed = $true }
