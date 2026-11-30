@@ -1,6 +1,11 @@
 ---
 # Console look for target_user: Explorer runs behind Playnite (see kiosk.yml), so hide what it would show and keep
 # startup to what a TV needs. Startup items are disabled the way Task Manager does it (re-enable there).
+- name: DS4Windows start script
+  ansible.windows.win_copy:
+    src: files/apps/ds4start.ps1
+    dest: 'C:\ProgramData\ControllerSetup\ds4start.src.ps1'
+
 - name: Console desktop - auto-hide taskbar, hide desktop icons, trim startup apps
   ansible.windows.win_powershell:
     parameters:
@@ -12,8 +17,9 @@
       CommonOff: "{{ startup_disable_common | to_json }}"
       TasksOff: "{{ startup_disable_tasks | to_json }}"
       Ds4Exe: "{{ ds4_exe | default('') }}"
+      Ds4Start: 'C:\ProgramData\ControllerSetup\ds4start.src.ps1'
     script: |
-      param($Sid, $ProfileDir, $RunOff, $RunPrefixOff, $FolderOff, $CommonOff, $TasksOff, $Ds4Exe)
+      param($Sid, $ProfileDir, $RunOff, $RunPrefixOff, $FolderOff, $CommonOff, $TasksOff, $Ds4Exe, $Ds4Start)
       $Ansible.Changed = $false
       $off = [byte[]](3,0,0,0,0,0,0,0,0,0,0,0)
       $loaded = Test-Path "Registry::HKEY_USERS\$Sid"; $root = "HKEY_USERS\$Sid"
@@ -46,9 +52,10 @@
       if ($Ds4Exe -and (Test-Path $Ds4Exe)) {
           $exe = $Ds4Exe
           $cur = Get-ScheduledTask -TaskName 'DS4Windows' -ErrorAction SilentlyContinue
-          if (-not $cur -or $cur.Actions[0].Execute -ne $exe) {
+          if (-not $cur -or $cur.Actions[0].Arguments -notlike "*ds4start.ps1*") {
               $user = "$env:COMPUTERNAME\" + (Split-Path $ProfileDir -Leaf)
-              $a = New-ScheduledTaskAction -Execute $exe -Argument '-m' -WorkingDirectory (Split-Path $exe)
+              Copy-Item $Ds4Start 'C:\ProgramData\ControllerSetup\ds4start.ps1' -Force
+              $a = New-ScheduledTaskAction -Execute "$env:WINDIR\System32\conhost.exe" -Argument "--headless powershell -NoProfile -ExecutionPolicy Bypass -File C:\ProgramData\ControllerSetup\ds4start.ps1 `"$exe`""
               $t = New-ScheduledTaskTrigger -AtLogOn -User $user; $t.Delay = 'PT20S'
               $p = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Highest
               Register-ScheduledTask -TaskName 'DS4Windows' -Action $a -Trigger $t -Principal $p -Settings (New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries) -Force | Out-Null
