@@ -43,7 +43,7 @@ console_desktop: true
 startup_disable_run: [OneDrive, Free Download Manager, NordVPN, EpicGamesLauncher, Steam, nefarius_HidHide_Updater,
                       AMDNoiseSuppression, IDMan, Discord, utweb, ut, Joyxoff]   # Joyxoff starts from its own logon task
 startup_disable_run_prefix: [MicrosoftEdgeAutoLaunch_]
-startup_disable_folder: [Playnite.lnk]          # the boot launcher starts Playnite
+startup_disable_folder: [Playnite.lnk, DS4Windows.lnk]   # the boot launcher starts Playnite; DS4Windows gets a delayed task
 startup_disable_common: [Tailscale.lnk]
 startup_disable_tasks: [AMDInstallUEP, ModifyLinkUpdate, StartDVR, 'OneDrive Startup Task-*']
 
