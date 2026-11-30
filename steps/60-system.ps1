@@ -1,0 +1,98 @@
+# Remote access, sleep / wake, boot logo, Windows Update and Xbox mode.
+
+Step 'RustDesk remote access' {
+    if (-not $Cfg.rustdesk) { Skip 'off'; return }
+    $exe = 'C:\Program Files\RustDesk\rustdesk.exe'
+    if (-not (Test-Path $exe)) {
+        $a = Get-GitHubAsset $Cfg.rustdesk_repo '(?i)x86_64\.exe$'
+        Start-Process (Get-Download $a.Url $a.Name $a.Sha256) -ArgumentList '--silent-install' -Wait
+        $t = 0; while (-not (Get-Service RustDesk -ErrorAction SilentlyContinue) -and $t -lt 60) { Start-Sleep 2; $t += 2 }
+        if (-not (Get-Service RustDesk -ErrorAction SilentlyContinue)) { throw 'the RustDesk service did not appear' }
+        Changed
+        if (-not $Unattended) {
+            $pw = Read-Host 'RustDesk permanent password (Enter = one-time passwords only; not saved anywhere)' -AsSecureString
+            $plain = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($pw))
+            if ($plain) { & $exe --password $plain | Out-Null; Start-Sleep 2 }
+        }
+    }
+    Set-Service RustDesk -StartupType Automatic; Start-Service RustDesk
+    $id = ''; $t = 0
+    while (-not $id -and $t -lt 30) { $id = (& $exe --get-id | Out-String).Trim(); if (-not $id) { Start-Sleep 2; $t += 2 } }
+    "ID $id"
+}
+
+Step 'Sleep and Wake-on-LAN' {
+    if (-not $Cfg.sleep) { Skip 'off'; return }
+    $ac = { param($sub, $setting) [Convert]::ToInt32((((powercfg /q SCHEME_CURRENT $sub $setting | Select-String 'Current AC') -split ':')[1].Trim()), 16) }
+    if ((& $ac SUB_SLEEP STANDBYIDLE) -ne $Cfg.sleep_minutes * 60) { powercfg /change standby-timeout-ac $Cfg.sleep_minutes | Out-Null; Changed }
+    # Windows ends the screensaver when it turns the display off, so the display timer must not beat it
+    if ((& $ac SUB_VIDEO VIDEOIDLE) -ne $Cfg.display_off_minutes * 60) { powercfg /change monitor-timeout-ac $Cfg.display_off_minutes | Out-Null; Changed }
+    # the TV's always-open HDMI audio stream must not keep the PC awake
+    $have = powercfg /requestsoverride | Out-String
+    foreach ($d in @(Get-PnpDevice -PresentOnly -Class MEDIA -ErrorAction SilentlyContinue | Where-Object FriendlyName -match 'High Definition Audio' | Select-Object -ExpandProperty FriendlyName -Unique)) {
+        if ($have -notmatch [regex]::Escape("$d SYSTEM")) { powercfg /requestsoverride DRIVER "$d" SYSTEM; Changed }
+    }
+    # wake from a phone app (magic packet only, so ordinary network traffic doesn't wake it)
+    $macs = @()
+    foreach ($a in Get-NetAdapter -Physical | Where-Object { $_.Status -eq 'Up' -and $_.MediaType -eq '802.3' }) {
+        $pm = Get-NetAdapterPowerManagement -Name $a.Name
+        if ($pm.WakeOnMagicPacket -ne 'Enabled' -or $pm.WakeOnPattern -ne 'Disabled') {
+            Set-NetAdapterPowerManagement -Name $a.Name -WakeOnMagicPacket Enabled -WakeOnPattern Disabled; Changed
+        }
+        $macs += $a.MacAddress
+    }
+    if ($macs) { "Wake-on-LAN: $($macs -join ', ')" }
+}
+
+Step 'Boot logo (HackBGRT)' {
+    if (-not ($Cfg.boot_logo -and (Test-Path "$Data\assets\bootlogo.png"))) { Skip 'no boot logo'; return }
+    $d = 'C:\ProgramData\HackBGRT'
+    $stamp = Get-Sha256 "$Data\assets\bootlogo.png"
+    if ((Test-Path "$d\splash.bmp") -and -not (Test-Path "$d\installed.sha256")) { Set-Content "$d\installed.sha256" $stamp }   # installed before stamps
+    if ((Get-Content "$d\installed.sha256" -ErrorAction SilentlyContinue) -ne $stamp) {
+        if (Confirm-SecureBootUEFI -ErrorAction SilentlyContinue) { throw 'Secure Boot is on: turn it off in the BIOS for a custom boot logo' }
+        if ((Get-BitLockerVolume -MountPoint C: -ErrorAction SilentlyContinue).ProtectionStatus -eq 'On') { throw 'BitLocker is on: no custom boot logo' }
+        Add-Type -AssemblyName System.Drawing
+        $zip = Get-Download $Cfg.hackbgrt_url 'HackBGRT.zip' $Cfg.hackbgrt_sha256
+        Remove-Item $d, "$Cache\hackbgrt" -Recurse -Force -ErrorAction SilentlyContinue
+        Expand-Archive $zip "$Cache\hackbgrt" -Force
+        Move-Item (Get-ChildItem "$Cache\hackbgrt" -Directory | Select-Object -First 1).FullName $d
+        $src = [Drawing.Image]::FromFile("$Data\assets\bootlogo.png"); $w = $Cfg.boot_logo_width; $h = [int]($src.Height * $w / $src.Width)
+        $bmp = New-Object Drawing.Bitmap $w, $h, ([Drawing.Imaging.PixelFormat]::Format24bppRgb)
+        $g = [Drawing.Graphics]::FromImage($bmp); $g.Clear([Drawing.Color]::Black); $g.InterpolationMode = 'HighQualityBicubic'
+        $g.DrawImage($src, 0, 0, $w, $h); $g.Dispose(); $src.Dispose()
+        $bmp.Save("$d\splash.bmp", [Drawing.Imaging.ImageFormat]::Bmp); $bmp.Dispose()
+        Push-Location $d
+        try { $o = & .\setup.exe batch install skip-shim enable-bcdedit 2>&1 | Out-String } finally { Pop-Location }
+        if ($o -notmatch "Completed action 'enable-bcdedit' successfully") { throw "HackBGRT: $o" }
+        Set-Content "$d\installed.sha256" $stamp; Changed
+    }
+    # Some boards (ASUS Pro B550M-C) put Windows Boot Manager back in front at every boot: then it needs the BIOS
+    $id = ((bcdedit /enum firmware | Out-String) -split "`r?`n`r?`n" | Where-Object { $_ -match 'HackBGRT' } | ForEach-Object { if ($_ -match 'identifier\s+(\{[^}]+\})') { $Matches[1] } }) | Select-Object -First 1
+    $first = (bcdedit /enum '{fwbootmgr}' | Select-String '\{[0-9a-f-]{36}\}|\{bootmgr\}' | Select-Object -Skip 1 -First 1).Matches.Value
+    if ($id -and $first -ne $id) {
+        bcdedit /set '{fwbootmgr}' displayorder $id /addfirst | Out-Null; Changed
+        Note 'If the board logo still shows at boot: BIOS > Boot Option #1 = HackBGRT, and Boot Logo Display = Disabled.'
+    }
+}
+
+Step 'Windows Update off' {
+    if (-not $Cfg.block_windows_updates) { Skip 'off'; return }
+    if ((Get-Service wuauserv).StartType -eq 'Disabled') { return }
+    Expand-Archive (Get-Download $Cfg.wub_url 'wub.zip' $Cfg.wub_sha256 'Mozilla/5.0') "$Cache\wub" -Force
+    Start-Process (Get-ChildItem "$Cache\wub" -Recurse -Filter Wub_x64.exe | Select-Object -First 1).FullName -ArgumentList '/D', '/P' -Wait
+    if ((Get-Service wuauserv).StartType -ne 'Disabled') { throw 'Windows Update is still on' }
+    Changed
+}
+
+Step 'Xbox mode (ViVeTool)' {
+    if (-not $Cfg.xbox_mode) { Skip 'off'; return }
+    $build = [Environment]::OSVersion.Version.Build; $ubr = [int](Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').UBR
+    if ($build -lt 26200 -or ($build -eq 26200 -and $ubr -lt 8457)) { Skip "needs Windows build 26200.8457 or newer (this is $build.$ubr)"; return }
+    $ids = $Cfg.xbox_mode_feature_ids -join ','
+    Expand-Archive (Get-Download $Cfg.vivetool_url 'vivetool.zip' $Cfg.vivetool_sha256) "$Cache\vivetool" -Force
+    $vt = "$Cache\vivetool\ViVeTool.exe"
+    if (([regex]::Matches((& $vt /query "/id:$ids" | Out-String), 'State\s*:\s*Enabled')).Count -ge $Cfg.xbox_mode_feature_ids.Count) { return }
+    & $vt /enable "/id:$ids" | Out-Null
+    Changed; 'on after a restart: Settings > Gaming > Xbox mode'
+}

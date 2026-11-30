@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Starter DS4Windows settings for my-console (copied once; DS4Windows keeps them up to date after that) -->
+<Profile app_version="3.9.9" config_version="2">
+  <useExclusiveMode>False</useExclusiveMode>
+  <startMinimized>True</startMinimized>
+  <minimizeToTaskbar>True</minimizeToTaskbar>
+  <Controller1>Default</Controller1>
+  <Controller2>Default</Controller2>
+  <Controller3>Default</Controller3>
+  <Controller4>Default</Controller4>
+  <CheckWhen>0</CheckWhen>
+  <Notifications>0</Notifications>
+  <DisconnectBTAtStop>False</DisconnectBTAtStop>
+  <SwipeProfiles>False</SwipeProfiles>
+  <CloseMinimizes>True</CloseMinimizes>
+  <DeviceOptions>
+    <DS4SupportSettings><Enabled>True</Enabled></DS4SupportSettings>
+    <DualSenseSupportSettings><Enabled>True</Enabled></DualSenseSupportSettings>
+    <SwitchProSupportSettings><Enabled>True</Enabled></SwitchProSupportSettings>
+    <JoyConSupportSettings><Enabled>True</Enabled><LinkMode>Joined</LinkMode><JoinedGyroProvider>JoyConR</JoinedGyroProvider></JoyConSupportSettings>
+    <DS3SupportSettings><Enabled>False</Enabled></DS3SupportSettings>
+  </DeviceOptions>
+</Profile>
