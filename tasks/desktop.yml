@@ -6,6 +6,22 @@
     src: files/apps/ds4start.ps1
     dest: 'C:\ProgramData\ControllerSetup\ds4start.src.ps1'
 
+- name: Quiet sign-in - no status text, animation or background picture
+  ansible.windows.win_regedit:
+    path: '{{ item.path }}'
+    name: '{{ item.name }}'
+    data: 1
+    type: dword
+  loop:
+    - { path: 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System', name: DisableStatusMessages }
+    - { path: 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System', name: DisableLogonBackgroundImage }
+- name: No first sign-in animation
+  ansible.windows.win_regedit:
+    path: 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
+    name: EnableFirstLogonAnimation
+    data: 0
+    type: dword
+
 - name: Console desktop - auto-hide taskbar, hide desktop icons, trim startup apps
   ansible.windows.win_powershell:
     parameters:
