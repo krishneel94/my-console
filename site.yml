@@ -459,6 +459,9 @@
     - name: Console-style sign-in (autologon, no password, Playnite as shell)
       ansible.builtin.include_tasks: tasks/kiosk.yml
 
+    - name: Windows Update off, Xbox mode
+      ansible.builtin.include_tasks: tasks/windows.yml
+
     - name: Personal touches (Solaris name and greeting)
       when: console_name | length > 0 or console_welcome | length > 0
       ansible.builtin.include_tasks: tasks/branding.yml
