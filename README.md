@@ -1,7 +1,7 @@
 # my-console
 
-Turns a Windows PC into a living-room console: it boots straight into Playnite, a PlayStation or Switch controller
-drives everything, and the TV's soundbar gets proper surround. One setup on the PC itself, safe to run again; updates
+Turns a Windows PC into a living-room console: it boots straight into Playnite, a controller (PlayStation, Switch or
+any Xbox-style pad) drives everything, and the TV's soundbar gets proper surround. One setup on the PC itself, safe to run again; updates
 come from GitHub releases.
 
 ![Playnite fullscreen, games](docs/playnite-games.jpg)
@@ -18,7 +18,7 @@ come from GitHub releases.
    ```
 
    Or download `my-console-<version>.zip` from [Releases](../../releases), unzip it and double-click `setup.cmd`.
-3. Answer a few questions (all optional): the name on the Playnite profile, a lock-screen greeting, a Google Photos
+3. Answer a few questions (all optional): your controller type, the name on the Playnite profile, a lock-screen greeting, a Google Photos
    album for the screensaver, a boot intro and logo, whether to turn off Windows Update, whether to add RustDesk.
 4. Restart when it's done. Then follow the one-time steps it prints (Dolby Atmos switch, Equalizer APO).
 
@@ -40,13 +40,17 @@ changed on the PC. It runs through a scheduled task, so no admin prompt.
 - Optional boot logo (HackBGRT), optional Windows Update off, and Windows' Xbox mode switched on with ViVeTool.
 
 **Controllers**
-- DS4Windows with ViGEmBus and HidHide: DualSense, DualShock 4 and Switch controllers show up to games as an Xbox
-  controller, and HidHide keeps games from seeing the controller twice. DS4Windows starts minimized after Playnite.
+- Setup asks which kind you use:
+  - `playstation`: DualSense, DualShock 4 and Switch pads go through DS4Windows (with ViGEmBus and HidHide), so games
+    and apps see an Xbox controller and never the same pad twice. DS4Windows starts minimized after Playnite.
+    NuvioDeck and Longshot show PlayStation button icons.
+  - `xbox`: any XInput pad (Xbox, 8BitDo in X-input mode, ...) works as is, so none of that gets installed and
+    NuvioDeck keeps its Xbox icons.
 
 **Apps**
 - Playnite's Media row: NuvioDeck, YouTube, Spotify, Kodi (if installed), Audio Lab, NuvioDeck Patch and Update.
-- NuvioDeck with PlayStation button icons and controller fixes for the player's audio and subtitle menus. The patch
-  re-applies itself after NuvioDeck updates.
+- NuvioDeck with controller fixes for the player's audio and subtitle menus (and PlayStation button icons for
+  PlayStation pads). The patch re-applies itself after NuvioDeck updates.
 - Mouse pointer auto-hide in NuvioDeck; a screensaver that streams a shared Google Photos album (LB+RB hides a photo).
 
 ![Playnite fullscreen, media](docs/playnite-media.jpg)

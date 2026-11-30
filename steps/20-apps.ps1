@@ -42,14 +42,15 @@ Step 'Spotify' {
     Changed
 }
 
-Step 'Game preferences (PlayStation button prompts)' {
+Step 'Game preferences (button prompts)' {
     # Longshot (Ocarina of Time port): 0 Auto 1 Switch 2 Xbox 3 PS4 4 PS5 5 Steam Deck 6 Keyboard
+    $want = if ($Cfg.controller -eq 'xbox') { 2 } else { $Cfg.longshot_button_prompts }
     $files = @(Get-ChildItem "$($User.Profile)\LongshotLauncher" -Recurse -Filter longshot_options.ini -ErrorAction SilentlyContinue)
     if (-not $files) { Skip 'no supported games installed'; return }
     foreach ($f in $files) {
         $s = [IO.File]::ReadAllText($f.FullName)
-        if ($s -match '(?m)^button_prompts=(\d+)' -and $Matches[1] -ne "$($Cfg.longshot_button_prompts)") {
-            [IO.File]::WriteAllText($f.FullName, ($s -replace '(?m)^button_prompts=\d+', "button_prompts=$($Cfg.longshot_button_prompts)")); Changed
+        if ($s -match '(?m)^button_prompts=(\d+)' -and $Matches[1] -ne "$want") {
+            [IO.File]::WriteAllText($f.FullName, ($s -replace '(?m)^button_prompts=\d+', "button_prompts=$want")); Changed
         }
     }
 }

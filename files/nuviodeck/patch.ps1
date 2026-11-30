@@ -10,7 +10,8 @@ function Say($m) { $l = "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') $m"; Add-Cont
 $flag = Join-Path $here 'requests\force'
 if (Test-Path $flag) { $Force = $true; Remove-Item $flag }
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
-$marker = 'controller-pc/patched-v3'
+$xbox = Test-Path (Join-Path $here 'xbox')     # Xbox pads: keep NuvioDeck's own Xbox icons, only the menu fixes
+$marker = "controller-pc/patched-v3$(if ($xbox) { '-xbox' })"
 
 $jar = Get-ChildItem "$env:ProgramFiles\NuvioDeck\app\composeApp-desktop-*.jar" -ErrorAction SilentlyContinue | Select-Object -First 1
 if (-not $jar) { Say 'NuvioDeck is not installed'; exit 0 }
@@ -43,7 +44,7 @@ try {
     $nl = if ($js.Contains("`r`n")) { "`r`n" } else { "`n" }
     $ps = (Get-Content (Join-Path $here 'ps-glyphs.js') -Raw) -replace "`r?`n", $nl
     if ($js.Contains('renderXboxGlyphHtmlStock')) { throw 'player overlay is already modified; restore the original jar from the backup first' }
-    $ok = Swap ([ref]$js) "function renderXboxGlyphHtml(glyph) {" ($ps + $nl + "function renderXboxGlyphHtmlStock(glyph) {") 'player glyphs'
+    $ok = $xbox -or (Swap ([ref]$js) "function renderXboxGlyphHtml(glyph) {" ($ps + $nl + "function renderXboxGlyphHtmlStock(glyph) {") 'player glyphs')
     $ok = (Swap ([ref]$js) '  audioTrackList.textContent = "";' ('  const keepFocus = audioTrackList.contains(document.activeElement) ? document.activeElement.dataset.trackId : null;' + $nl + '  audioTrackList.textContent = "";') 'audio list focus') -and $ok
     $ok = (Swap ([ref]$js) 'row.className = `track-row audio-track-row${track.selected ? " selected" : ""}`;' ('row.className = `track-row audio-track-row${track.selected ? " selected" : ""}`;' + $nl + '    row.dataset.trackId = String(trackIdValue(track));') 'audio row ids') -and $ok
     $ghost = (Get-Content (Join-Path $here 'ghost-click.js') -Raw) -replace "`r?`n", $nl
@@ -56,7 +57,8 @@ try {
     $sha = [Security.Cryptography.SHA256]::Create()
     $stock = Get-Content (Join-Path $here 'hintbar-stock.sha256') | ForEach-Object { $h, $n = $_ -split ' ', 2; [pscustomobject]@{ hash = $h; name = $n } }
     $same = -not ($stock | Where-Object { $b = ReadBytes $_.name; -not $b -or (-join ($sha.ComputeHash($b) | ForEach-Object { $_.ToString('x2') })) -ne $_.hash })
-    if ($same) {
+    if ($xbox) { Say '  hint bar: Xbox icons kept' }
+    elseif ($same) {
         $stock | ForEach-Object { $z.GetEntry($_.name).Delete() }
         $root = Join-Path $here 'hintbar'
         Get-ChildItem $root -Recurse -File | ForEach-Object { WriteEntry ($_.FullName.Substring($root.Length + 1) -replace '\\', '/') ([IO.File]::ReadAllBytes($_.FullName)) }
