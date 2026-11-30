@@ -22,7 +22,7 @@
     data: 0
     type: dword
 
-- name: Console desktop - auto-hide taskbar, hide desktop icons, trim startup apps
+- name: Console desktop - auto-hide taskbar, hide desktop icons, black background, trim startup apps
   ansible.windows.win_powershell:
     parameters:
       Sid: "{{ target_sid }}"
@@ -59,6 +59,14 @@
           if ($v -and $v[8] -ne 3) { $v[8] = 3; Set-ItemProperty $sr -Name Settings -Value $v; $done += 'taskbar auto-hide'; $Ansible.Changed = $true }
           $adv = "$U\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced"
           if ((Get-ItemProperty $adv -ErrorAction SilentlyContinue).HideIcons -ne 1) { Set-ItemProperty $adv -Name HideIcons -Value 1 -Type DWord; $done += 'desktop icons hidden'; $Ansible.Changed = $true }
+          # black desktop: Explorer starts while Playnite is still loading
+          if ((Get-ItemProperty "$U\Control Panel\Colors" -ErrorAction SilentlyContinue).Background -ne '0 0 0') {
+              Set-ItemProperty "$U\Control Panel\Desktop" -Name Wallpaper -Value ''
+              Set-ItemProperty "$U\Control Panel\Colors" -Name Background -Value '0 0 0'
+              $wp = "$U\Software\Microsoft\Windows\CurrentVersion\Explorer\Wallpapers"; $null = New-Item $wp -Force -ErrorAction SilentlyContinue
+              Set-ItemProperty $wp -Name BackgroundType -Value 1 -Type DWord
+              $done += 'black desktop'; $Ansible.Changed = $true
+          }
       } finally { if (-not $loaded) { [gc]::Collect(); & reg.exe unload $root 2>&1 | Out-Null } }
       foreach ($pat in @($TasksOff | ConvertFrom-Json)) {
           Get-ScheduledTask -TaskName $pat -ErrorAction SilentlyContinue | Where-Object State -ne 'Disabled' | ForEach-Object { Disable-ScheduledTask -InputObject $_ | Out-Null; $done += $_.TaskName; $Ansible.Changed = $true }
