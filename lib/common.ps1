@@ -157,6 +157,11 @@ function Set-SystemTask([string]$Name, [string]$Script, [object[]]$Triggers = @(
     Changed
 }
 
+function Add-ToAdmins([string]$Name) {
+    try { Add-LocalGroupMember -SID 'S-1-5-32-544' -Member $Name -ErrorAction Stop; Changed }
+    catch { if ($_.Exception.GetType().Name -ne 'MemberExistsException') { throw } }
+}
+
 function Stop-App([string[]]$Names) {
     $p = Get-Process $Names -ErrorAction SilentlyContinue
     if ($p) { $p | Stop-Process -Force; Start-Sleep 2 }

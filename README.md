@@ -33,7 +33,8 @@ changed on the PC. It runs through a scheduled task, so no admin prompt.
 ## What you get
 
 **Boot and shell**
-- Signs in automatically, no password (a blank password only works at the PC itself, not over the network).
+- Signs in automatically as an administrator with no password (both asked; a blank password only works at the PC
+  itself, never over the network).
 - Optional intro, then Playnite fullscreen with the Solaris theme, horizontal layout. Explorer starts behind it, so
   Store apps, Settings and notifications still work; the taskbar auto-hides, the desktop is black with no icons.
 - Quiet sign-in screen, only the startup apps a TV needs (the rest are disabled the Task Manager way).

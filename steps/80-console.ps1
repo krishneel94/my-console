@@ -4,6 +4,11 @@
 $intro = 'C:\ProgramData\ConsoleIntro'
 $pnExe = "$Local\Playnite\Playnite.DesktopApp.exe"
 
+Step 'Console account is an administrator' {
+    if (-not $Cfg.console_admin) { Skip 'off'; return }
+    Add-ToAdmins $User.Name
+}
+
 Step 'Sign in automatically, no password' {
     if (-not $Cfg.autologon) { Skip 'off'; return }
     $u = Get-LocalUser -Name $User.Name -ErrorAction SilentlyContinue
