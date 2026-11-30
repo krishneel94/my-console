@@ -1,6 +1,6 @@
 # Patches the installed NuvioDeck: PlayStation button glyphs (hint bar + video player) and a controller fix for the
-# player's menus (the audio list dropped D-pad focus on every playback update, and a fake mouse press NuvioDeck sends
-# with each button pulled focus away, so X picked the playing track).
+# player's menus (the audio list dropped D-pad focus on every playback update, and fake mouse input in the top-left corner
+# during controller use pulled focus away, so X picked the playing track).
 # Runs as SYSTEM from the "NuvioDeck Patch" task (startup, daily, on demand); safe to run again, a patched jar is skipped.
 param([switch]$Force)   # -Force (or the 'force' flag file): close NuvioDeck if it is running
 $ErrorActionPreference = 'Stop'
@@ -10,7 +10,7 @@ function Say($m) { $l = "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') $m"; Add-Cont
 $flag = Join-Path $here 'requests\force'
 if (Test-Path $flag) { $Force = $true; Remove-Item $flag }
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
-$marker = 'controller-pc/patched-v2'
+$marker = 'controller-pc/patched-v3'
 
 $jar = Get-ChildItem "$env:ProgramFiles\NuvioDeck\app\composeApp-desktop-*.jar" -ErrorAction SilentlyContinue | Select-Object -First 1
 if (-not $jar) { Say 'NuvioDeck is not installed'; exit 0 }
