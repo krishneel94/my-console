@@ -25,8 +25,9 @@ It runs Ansible over SSH from Linux or WSL.
 | **RustDesk** | Latest release, installed as a service. The new PC's ID is printed at the end. The permanent password comes from `RUSTDESK_PASSWORD` at run time. RustDesk config is never copied, because it holds a per-PC ID and keys. |
 | **Boot intro** | A 5-second waving red-on-black Straw Hat flag (`files/apps/intro.frames`, plain JPEG frames, so no codecs are needed) plays before Playnite. Any button skips it. `ConsoleIntro` is the user's shell and starts Playnite. |
 | **Boot logo** (opt-in) | HackBGRT replaces the Windows boot logo with `files/apps/bootlogo.png`. It changes boot entries, so it is off by default (`-e enable_boot_logo=true`) and refuses to run with Secure Boot or BitLocker on. Undo with `C:\ProgramData\HackBGRT\setup.exe batch uninstall`. |
-| **Sleep / wake** | Sleeps after 30 min idle (`sleep_after_minutes`), even with the encoder holding an audio stream open; playing video still keeps it awake. Wake-on-LAN (magic packet only); the MAC address is printed at the end for a phone WoL app. |
-| **Surround sound** | VB-CABLE (5.1, set as the default device). Then [virtual-ac3-encoder (PatalJunior fork)](https://github.com/PatalJunior/virtual-ac3-encoder) turns everything into Dolby Digital 5.1 for a TV that passes it over (e)ARC to a soundbar/AVR. Stereo (YouTube, music) is upmixed to all speakers by its "Dynamic Surround" mode, while real 5.1 passes untouched. "Surround Guard" falls back to the real output if the encoder stops. |
+| **Sleep / wake** | Sleeps after 30 min idle (`sleep_after_minutes`), even with the HDMI audio stream held open; playing video still keeps it awake. Wake-on-LAN (magic packet only); the MAC address is printed at the end for a phone WoL app. |
+| **Surround sound** | Windows **Dolby Atmos for Home Theater** sends every app's audio to the TV as lossless Dolby MAT over HDMI; an eARC TV passes it to the soundbar/AVR (measured ~600 ms less delay than the old VB-CABLE + Dolby Digital encoder route, which was removed). **Equalizer APO** upmixes stereo-only streams (YouTube, Prime web, Spotify) to all speakers; real 5.1/7.1 passes untouched (`files/apps/eqapo-upmix.txt`). Two one-time clicks remain (turning on Atmos, attaching Equalizer APO); the run's summary lists them. |
+| **Audio Lab** | A controller-friendly sound panel in Playnite > Media: speaker-by-speaker test (generated in the app), live per-app levels, stereo-upmix centre/surround/sub levels (rewrites the Equalizer APO config live), a lip-sync flash+beep clip (`files/apps/synctest.mp4`), and "fix sound". Works without any agent. |
 
 Everything is idempotent. Settings (DS4Windows/JoyXoff profiles, Playnite library, NuvioDeck sign-in, screensaver hide list) are restored **once per PC**, so re-runs never clobber changes made on that PC. Use `-e force_settings=true` to redo them.
 
@@ -66,9 +67,9 @@ Nothing secret lives in this repo.
 
 ## Notes and troubleshooting
 
-- **Surround needs a Dolby Digital output.** It is skipped (and Windows audio left alone) if no output accepts Dolby Digital, for example when the TV is off. Re-run, or pick one with `-e audio_output_match=SAMSUNG`.
+- **Surround needs a Dolby Atmos (MAT) capable output.** The run picks the HDMI output that accepts Dolby MAT/TrueHD (or Dolby Digital, else the first real output) and makes it the default. If the TV is off during the run, re-run, or pick one with `-e audio_output_match=SAMSUNG`.
 - **Driver reboots.** HidHide, ViGEmBus and some drivers ask for a reboot. The run reboots once (`allow_reboot`) and finishes.
-- **Check what an app really outputs.** Run `C:\ProgramData\SurroundKeeper\ChannelMeter.exe "CABLE Input" 15` while it plays. It prints live per-channel levels (FL/FR/C/LFE/RL/RR), so you can see real 5.1 versus stereo. Build it from `files/apps/ChannelMeter.cs` with `csc`. `EncoderMeter.exe 15` shows the encoder's own levels **after** the upmix: run it in the signed-in session, because it reads the `Local\VirtualAc3EncoderMeters` shared memory.
+- **Check what an app really outputs.** Open Audio Lab: "Playing now" shows each app's levels per channel, and whether its surround channels carry sound.
 - **Keyboard-fix diagnostics.** Build with `GATE_LOG=1 ./setup.sh` to get `C:\Users\Public\nuvio-gate.log` on the PC.
 - **Updates and the keyboard fix.** NuvioDeck updates keep the stand-in DLLs. After a big Windows update, re-run the rollout to refresh `winmm_sys.dll`.
 - **Boot logo on ASUS boards.** Some ASUS boards (e.g. Pro B550M-C) move new boot entries behind Windows. Set **BIOS → Boot → Boot Option #1 = HackBGRT** once; `setup.exe batch show-boot-log` shows whether it ran.

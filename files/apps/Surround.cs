@@ -171,55 +171,7 @@ public static class Surround
             return 0;
         }
         if (mode == "apply") { Console.WriteLine(Apply(match)); return 0; }
-        if (mode == "guard")
-        {
-            // Keep sound working: CABLE Input is default while the encoder runs, the TV otherwise.
-            bool created;
-            using (new Mutex(true, "Local\\SurroundGuard", out created))
-            {
-                if (!created) return 0;
-                int missing = 0; long logPos = -1;
-                string log = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), @"SurroundEncoder\engine.log");
-                while (true)
-                {
-                    try
-                    {
-                        // The encoder keeps running but goes silent when the output is invalidated (TV/HDMI reset):
-                        // watch its log and restart it when it reports a failure.
-                        if (System.IO.File.Exists(log))
-                        {
-                            using (var fs = new System.IO.FileStream(log, System.IO.FileMode.Open, System.IO.FileAccess.Read, System.IO.FileShare.ReadWrite | System.IO.FileShare.Delete))
-                            {
-                                if (logPos < 0 || fs.Length < logPos) logPos = fs.Length;
-                                if (fs.Length > logPos)
-                                {
-                                    fs.Seek(logPos, System.IO.SeekOrigin.Begin);
-                                    string added = new System.IO.StreamReader(fs).ReadToEnd(); logPos = fs.Length;
-                                    if (added.IndexOf("failed", StringComparison.OrdinalIgnoreCase) >= 0)
-                                    {
-                                        foreach (var p in System.Diagnostics.Process.GetProcessesByName("engine")) { try { p.Kill(); p.WaitForExit(3000); } catch { } }
-                                        var psi = new System.Diagnostics.ProcessStartInfo("schtasks.exe", "/run /tn \"Surround Encoder\"") { CreateNoWindow = true, UseShellExecute = false };
-                                        System.Diagnostics.Process.Start(psi);
-                                        Thread.Sleep(5000); logPos = -1;
-                                    }
-                                }
-                            }
-                        }
-                        bool running = System.Diagnostics.Process.GetProcessesByName("engine").Length > 0;
-                        missing = running ? 0 : missing + 1;
-                        IMMDevice cur; Enum().GetDefaultAudioEndpoint(0, 1, out cur); string curName = Name(cur);
-                        string want = running ? "CABLE Input" : (missing >= 3 ? match : null);
-                        if (want != null && curName.IndexOf(want, StringComparison.OrdinalIgnoreCase) < 0)
-                        {
-                            var d = Find(want);
-                            if (d != null) { string id; d.GetId(out id); var pc = (IPolicyConfig)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("870af99c-171d-4f9e-af0d-e63df40c2bc9"))); for (int r = 0; r < 3; r++) pc.SetDefaultEndpoint(id, r); }
-                        }
-                    }
-                    catch { }
-                    Thread.Sleep(5000);
-                }
-            }
-        }
+
         if (mode == "default")
         {
             var d = Find(match); if (d == null) { Console.WriteLine("not found: " + match); return 1; }

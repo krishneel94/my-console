@@ -201,16 +201,9 @@ if (Test-Path 'C:\Program Files\NuvioDeck\NuvioDeck.exe') {
     $m.nuviodeck = [ordered]@{ version = (Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue | Where-Object DisplayName -eq 'NuvioDeck' | Select-Object -First 1).DisplayVersion; hasAppData = (Test-Path $ndData) }
 }
 
-# ---------- surround sound (encoder settings only; the software is downloaded fresh) ----------
+# ---------- sound (Audio Lab upmix levels; the software itself is installed fresh) ----------
 $m.audio = $null
-# read the settings of whichever encoder the logon task actually runs
-$encTask = Get-ScheduledTask -TaskName 'Surround Encoder' -ErrorAction SilentlyContinue
-$encDir = if ($encTask) { Split-Path $encTask.Actions[0].Execute } else { "$env:ProgramData\SurroundEncoder\enc" }
-$encConf = Join-Path $encDir 'virtual-ac3-encoder.conf'
-if (Test-Path $encConf) {
-    $kv = @{}; Get-Content $encConf | Where-Object { $_ -match '^\s*([a-z_]+)\s*=\s*(.*)$' } | ForEach-Object { $kv[$Matches[1]] = $Matches[2].Trim() }
-    $m.audio = [ordered]@{ bitrate = $kv['bitrate']; upmix = $kv['upmix']; output = $kv['out'] }
-}
+if (Test-Path "$env:ProgramData\AudioLab\upmix.ini") { Copy-Item "$env:ProgramData\AudioLab\upmix.ini" $Out -Force; $m.audio = [ordered]@{ upmixIni = $true } }
 
 # ---------- logon scheduled tasks (e.g. "Start Controller Support") ----------
 $m.tasks = @()

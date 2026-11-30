@@ -1,67 +1,27 @@
 ---
-# Real 5.1 to a soundbar/AVR behind a TV that only passes Dolby Digital:
-#   apps -> VB-CABLE (5.1, default device) -> virtual-ac3-encoder -> Dolby Digital over HDMI/S-PDIF.
-# Stereo carried inside the 5.1 cable is upmixed to all speakers (dynamic); real 5.1 passes untouched. "Surround Guard" falls back to the real output if the encoder isn't running.
-- name: Is VB-CABLE installed?
-  ansible.windows.win_powershell:
-    script: |
-      $Ansible.Changed = $false
-      [bool](Get-PnpDevice -PresentOnly -ErrorAction SilentlyContinue | Where-Object FriendlyName -like 'CABLE Input*')
-  register: vbc
+# Surround sound to a soundbar / AVR behind the TV, no virtual cables and no re-encoding:
+#   apps -> Equalizer APO (upmixes stereo-only streams) -> Windows mixer -> "Dolby Atmos for Home Theater"
+#        -> Dolby MAT (lossless) over HDMI -> TV (eARC) -> soundbar.
+# Needs an HDMI output that accepts Dolby MAT / TrueHD (most eARC TVs with an Atmos soundbar or receiver).
+# Without one, the playbook still makes the TV the default output and skips the Atmos parts.
+- name: Audio Lab test clip (lip-sync flash + beep)
+  ansible.windows.win_copy:
+    src: files/apps/synctest.mp4
+    dest: 'C:\ProgramData\AudioLab\synctest.mp4'
 
-- name: Install VB-CABLE
-  when: not vbc.output[0]
-  block:
-    - name: Download VB-CABLE
-      ansible.windows.win_get_url:
-        url: "{{ vbcable_url }}"
-        dest: "{{ bundle_dir }}\\vbcable.zip"
+- name: Audio Lab in Playnite (Media)
+  when: enable_playnite | bool
+  ansible.windows.win_copy:
+    src: files/playnite/AddAudioLab
+    dest: "{{ target_profile }}\\AppData\\Roaming\\Playnite\\Extensions\\"
 
-    - name: Unpack, check the publisher signature, install silently
-      ansible.windows.win_powershell:
-        parameters:
-          Zip: "{{ bundle_dir }}\\vbcable.zip"
-          Signer: "{{ vbcable_signer }}"
-        script: |
-          param($Zip, $Signer)
-          $d = Join-Path (Split-Path $Zip) 'vbcable'
-          Expand-Archive $Zip $d -Force
-          $sig = Get-AuthenticodeSignature "$d\VBCABLE_Setup_x64.exe"
-          if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notlike "*$Signer*") { throw "VB-CABLE setup signature not trusted: $($sig.Status) $($sig.SignerCertificate.Subject)" }
-          $p = Start-Process "$d\VBCABLE_Setup_x64.exe" -ArgumentList '-i', '-h' -Wait -PassThru
-          if ($p.ExitCode -ne 0) { throw "VB-CABLE setup exited $($p.ExitCode)" }
-          Start-Sleep 5
-
-- name: Download virtual-ac3-encoder {{ ac3enc_version }}
-  ansible.windows.win_get_url:
-    url: "{{ ac3enc_url }}"
-    dest: "{{ bundle_dir }}\\virtual-ac3-encoder.zip"
-    checksum: "{{ ac3enc_sha256 }}"
-    checksum_algorithm: sha256
-  register: enc_zip
-
-- name: Unpack the encoder
-  ansible.windows.win_powershell:
-    parameters:
-      Zip: "{{ bundle_dir }}\\virtual-ac3-encoder.zip"
-      Force: "{{ enc_zip is changed }}"
-    script: |
-      param($Zip, [bool]$Force)
-      $Ansible.Changed = $false
-      $d = "$env:ProgramData\SurroundEncoder\enc"
-      if ($Force -or -not (Test-Path "$d\engine.exe")) {
-          Get-Process engine -ErrorAction SilentlyContinue | Where-Object Path -like "$d\*" | Stop-Process -Force
-          Expand-Archive $Zip $d -Force; $Ansible.Changed = $true
-      }
-      & icacls "$env:ProgramData\SurroundEncoder" /grant '*S-1-5-32-545:(OI)(CI)M' | Out-Null
-
-- name: Surround tools source
+- name: Sound tools source (Surround.cs - probe outputs, set formats, set the default device)
   ansible.windows.win_copy:
     src: files/apps/Surround.cs
     dest: 'C:\ProgramData\SurroundKeeper\Surround.cs'
   register: surround_src
 
-- name: Build Surround.exe (console) and SurroundGuard.exe (no window)
+- name: Build Surround.exe
   ansible.windows.win_powershell:
     parameters:
       Force: "{{ surround_src is changed }}"
@@ -69,198 +29,127 @@
       param([bool]$Force)
       $Ansible.Changed = $false
       $k = 'C:\ProgramData\SurroundKeeper'
-      if ($Force -or -not (Test-Path "$k\SurroundGuard.exe")) {
-          Get-Process Surround, SurroundGuard -ErrorAction SilentlyContinue | Stop-Process -Force
+      if ($Force -or -not (Test-Path "$k\Surround.exe")) {
           $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-          foreach ($t in @(@('exe', 'Surround.exe'), @('winexe', 'SurroundGuard.exe'))) {
-              $o = & $csc /nologo /optimize /platform:x64 "/target:$($t[0])" "/out:$k\$($t[1])" "$k\Surround.cs" 2>&1 | Out-String
-              if ($LASTEXITCODE -ne 0) { throw "compile failed: $o" }
-          }
+          $o = & $csc /nologo /optimize /platform:x64 /target:exe "/out:$k\Surround.exe" "$k\Surround.cs" 2>&1 | Out-String
+          if ($LASTEXITCODE -ne 0) { throw "compile failed: $o" }
           $Ansible.Changed = $true
       }
 
-- name: Find the output that accepts Dolby Digital (TV / soundbar / receiver)
+- name: Find the TV / soundbar output (prefers one that takes Dolby MAT, i.e. Atmos)
   ansible.windows.win_powershell:
     parameters:
       Want: "{{ audio_output_match | default('') }}"
     script: |
       param($Want)
       $Ansible.Changed = $false
-      $probe = & "$env:ProgramData\SurroundEncoder\enc\engine.exe" --probe 2>&1 | Out-String
-      $yes = @($probe -split "`r?`n" | Where-Object { $_ -match 'AC3@48k:YES' -and $_ -notmatch 'CABLE' } | ForEach-Object { ($_ -replace '\s+AC3@48k:.*$', '').Trim() })
-      if ($Want) { $yes = @($yes | Where-Object { $_ -like "*$Want*" }) }
-      [pscustomobject]@{ output = ($yes | Select-Object -First 1); all = $yes; probe = $probe }
-  register: ac3out
+      $probe = & 'C:\ProgramData\SurroundKeeper\Surround.exe' probe 2>&1 | Out-String
+      $rows = @($probe -split "`r?`n" | Where-Object { $_ -match '\|' } | ForEach-Object {
+          $name = ($_ -split '\|')[0].Trim()
+          [pscustomobject]@{ name = $name; mat = ($_ -match 'TrueHD/Atmos\(MAT\)=yes'); dd = ($_ -match 'DolbyDigital=yes') }
+      } | Where-Object { $_.name -notmatch 'CABLE|Steam Streaming|Virtual' })
+      if ($Want) { $rows = @($rows | Where-Object { $_.name -like "*$Want*" }) }
+      $pick = ($rows | Where-Object mat | Select-Object -First 1)
+      if (-not $pick) { $pick = ($rows | Where-Object dd | Select-Object -First 1) }
+      if (-not $pick) { $pick = ($rows | Select-Object -First 1) }
+      [pscustomobject]@{ output = $pick.name; atmos = [bool]$pick.mat; probe = $probe }
+  register: tvout
 
-- name: No Dolby Digital output found
-  when: not ac3out.output[0].output
-  ansible.builtin.debug:
-    msg: >-
-      Skipping surround setup: no output accepts Dolby Digital right now (is the TV / soundbar on and
-      connected?). Windows audio was left unchanged. Re-run later, or set audio_output_match.
+- name: Make the TV output the default device (Audio Lab's "fix sound" and the sign-in task use the same name)
+  when: tvout.output[0].output
+  ansible.windows.win_powershell:
+    parameters:
+      Out: "{{ tvout.output[0].output }}"
+    script: |
+      param($Out)
+      $Ansible.Changed = $false
+      $match = ($Out -replace '^\d+ - ', '' -split ' \(')[0]
+      New-Item -ItemType Directory 'C:\ProgramData\AudioLab' -Force | Out-Null
+      if ((Get-Content 'C:\ProgramData\AudioLab\output.txt' -ErrorAction SilentlyContinue) -ne $match) { Set-Content 'C:\ProgramData\AudioLab\output.txt' $match; $Ansible.Changed = $true }
+      & 'C:\ProgramData\SurroundKeeper\Surround.exe' default $match
+  register: audio_out
 
-- name: Wire up surround
-  when: ac3out.output[0].output
-  vars:
-    out_name: "{{ ac3out.output[0].output }}"
+- name: Dolby Access (Microsoft Store, free; provides "Dolby Atmos for Home Theater")
+  when: tvout.output[0].atmos | default(false)
+  ansible.windows.win_powershell:
+    parameters:
+      User: "{{ target_user }}"
+      ProfileDir: "{{ target_profile }}"
+    script: |
+      param($User, $ProfileDir)
+      $Ansible.Changed = $false
+      if (Get-AppxPackage -AllUsers DolbyLaboratories.DolbyAccess) { 'already installed'; return }
+      $w = "$ProfileDir\AppData\Local\Microsoft\WindowsApps\winget.exe"
+      $log = "$env:ProgramData\ControllerSetup\dolby-install.log"
+      $a = New-ScheduledTaskAction -Execute "$env:WINDIR\System32\conhost.exe" -Argument "--headless cmd /c `"`"$w`" install --id 9N0866FS04W8 -s msstore --accept-package-agreements --accept-source-agreements --disable-interactivity > `"$log`" 2>&1`""
+      $p = New-ScheduledTaskPrincipal -UserId "$env:COMPUTERNAME\$User" -LogonType Interactive
+      Register-ScheduledTask -TaskName ControllerSetupDolby -Action $a -Principal $p -Force | Out-Null
+      Start-ScheduledTask ControllerSetupDolby
+      for ($i = 0; $i -lt 60; $i++) { Start-Sleep 5; if ((Get-ScheduledTask ControllerSetupDolby).State -ne 'Running') { break } }
+      Unregister-ScheduledTask ControllerSetupDolby -Confirm:$false
+      if (-not (Get-AppxPackage -AllUsers DolbyLaboratories.DolbyAccess)) { throw "Dolby Access did not install (is $User signed in?): $(Get-Content $log -Raw -ErrorAction SilentlyContinue)" }
+      $Ansible.Changed = $true; 'installed'
+
+- name: Stereo upmix with Equalizer APO
+  when: enable_stereo_upmix | bool and tvout.output[0].output
   block:
-    - name: Encoder settings
-      ansible.windows.win_copy:
-        dest: 'C:\ProgramData\SurroundEncoder\enc\virtual-ac3-encoder.conf'
-        content: |
-          # Managed by controller-pc (tasks/audio.yml). Capture VB-CABLE, send Dolby Digital to the TV/soundbar.
-          in=CABLE Output
-          loopback=0
-          out={{ out_name }}
-          output_mode=ac3
-          bitrate={{ (m.audio.bitrate if ((m.audio | default(none)) and m.audio.bitrate) else ac3enc_bitrate) }}
-          latency={{ ac3enc_latency }}
-          # off = channels 1:1; surround = Dynamic Surround (upmixes stereo inside the 5.1 stream)
-          upmix={{ (m.audio.upmix if ((m.audio | default(none)) and m.audio.upmix) else ac3enc_upmix) }}
-      register: enc_conf
-
-    - name: VB-CABLE buffer {{ vbcable_latency_samples }} samples (less audio delay; the driver reads it at boot)
-      ansible.windows.win_regedit:
-        path: HKLM:\SOFTWARE\VB-Audio\Cable
-        name: VBAudioCableWDM_Latency
-        data: "{{ vbcable_latency_samples }}"
-        type: dword
-
-    - name: VB-CABLE as 5.1 and the default playback device
-      when: audio_mode == 'encoder'
-      ansible.windows.win_powershell:
-        script: |
-          $k = 'C:\ProgramData\SurroundKeeper\Surround.exe'
-          & $k apply 'CABLE Input'; & $k apply 'CABLE Output'; & $k default 'CABLE Input'
-
-    - name: Logon tasks - encoder and fallback guard
-      when: audio_mode == 'encoder'
-      ansible.windows.win_powershell:
-        parameters:
-          User: "{{ target_user }}"
-          OutName: "{{ out_name }}"
-          Restart: "{{ enc_conf is changed or surround_src is changed }}"
-        script: |
-          param($User, $OutName, [bool]$Restart)
-          $Ansible.Changed = $false
-          $user = "$env:COMPUTERNAME\$User"
-          $enc = "$env:ProgramData\SurroundEncoder\enc"
-          $guardMatch = ($OutName -replace '^\d+ - ', '' -split ' \(')[0]   # e.g. "SAMSUNG"
-          $defs = @(
-              @{ Name = 'Surround Encoder'; Exe = "$enc\engine.exe"; Args = "--hidden --log `"$env:ProgramData\SurroundEncoder\engine.log`""; Dir = $enc },
-              @{ Name = 'Surround Guard'; Exe = 'C:\ProgramData\SurroundKeeper\SurroundGuard.exe'; Args = "guard `"$guardMatch`""; Dir = 'C:\ProgramData\SurroundKeeper' }
-          )
-          foreach ($d in $defs) {
-              $cur = Get-ScheduledTask -TaskName $d.Name -ErrorAction SilentlyContinue
-              if (-not $cur -or $cur.Actions[0].Arguments -ne $d.Args -or $Restart) {
-                  $a = New-ScheduledTaskAction -Execute $d.Exe -Argument $d.Args -WorkingDirectory $d.Dir
-                  $t = New-ScheduledTaskTrigger -AtLogOn -User $user
-                  $p = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive
-                  $s = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew
-                  Register-ScheduledTask -TaskName $d.Name -Action $a -Trigger $t -Principal $p -Settings $s -Force | Out-Null
-                  Stop-ScheduledTask -TaskName $d.Name -ErrorAction SilentlyContinue
-                  $Ansible.Changed = $true
-              }
-              Start-ScheduledTask -TaskName $d.Name -ErrorAction SilentlyContinue
-          }
-          "encoder -> $OutName, guard falls back to '$guardMatch'"
-      register: audio_out
-
-    # ---- atmos mode: Windows "Dolby Atmos for Home Theater" straight to the HDMI output (no cable, no encoder)
-    - name: Atmos mode - encoder off, the Dolby output is the default device
-      when: audio_mode == 'atmos'
-      ansible.windows.win_powershell:
-        parameters:
-          OutName: "{{ out_name }}"
-        script: |
-          param($OutName)
-          $Ansible.Changed = $false
-          foreach ($t in 'Surround Encoder','Surround Guard') {
-              $task = Get-ScheduledTask -TaskName $t -ErrorAction SilentlyContinue
-              if ($task -and $task.State -ne 'Disabled') { Stop-ScheduledTask -TaskName $t -ErrorAction SilentlyContinue; Disable-ScheduledTask -TaskName $t | Out-Null; $Ansible.Changed = $true }
-          }
-          Get-Process engine -ErrorAction SilentlyContinue | Where-Object Path -like "$env:ProgramData\SurroundEncoder\*" | Stop-Process -Force
-          $match = ($OutName -replace '^\d+ - ', '' -split ' \(')[0]
-          & 'C:\ProgramData\SurroundKeeper\Surround.exe' default $match
-      register: audio_out
-
-    - name: Atmos mode - Dolby Access (Microsoft Store, free; provides "Dolby Atmos for Home Theater")
-      when: audio_mode == 'atmos'
-      ansible.windows.win_powershell:
-        parameters:
-          User: "{{ target_user }}"
-          ProfileDir: "{{ target_profile }}"
-        script: |
-          param($User, $ProfileDir)
-          $Ansible.Changed = $false
-          if (Get-AppxPackage -AllUsers DolbyLaboratories.DolbyAccess) { 'already installed'; return }
-          $w = "$ProfileDir\AppData\Local\Microsoft\WindowsApps\winget.exe"
-          $log = "$env:ProgramData\ControllerSetup\dolby-install.log"
-          $a = New-ScheduledTaskAction -Execute "$env:WINDIR\System32\conhost.exe" -Argument "--headless cmd /c `"`"$w`" install --id 9N0866FS04W8 -s msstore --accept-package-agreements --accept-source-agreements --disable-interactivity > `"$log`" 2>&1`""
-          $p = New-ScheduledTaskPrincipal -UserId "$env:COMPUTERNAME\$User" -LogonType Interactive
-          Register-ScheduledTask -TaskName ControllerSetupDolby -Action $a -Principal $p -Force | Out-Null
-          Start-ScheduledTask ControllerSetupDolby
-          for ($i = 0; $i -lt 60; $i++) { Start-Sleep 5; if ((Get-ScheduledTask ControllerSetupDolby).State -ne 'Running') { break } }
-          Unregister-ScheduledTask ControllerSetupDolby -Confirm:$false
-          if (-not (Get-AppxPackage -AllUsers DolbyLaboratories.DolbyAccess)) { throw "Dolby Access did not install (is $User signed in?): $(Get-Content $log -Raw -ErrorAction SilentlyContinue)" }
-          $Ansible.Changed = $true; 'installed'
-
-    - name: Atmos mode - Equalizer APO installer
-      when: audio_mode == 'atmos' and enable_stereo_upmix | bool
+    - name: Equalizer APO installer
       ansible.windows.win_get_url:
         url: "{{ equalizerapo_url }}"
         dest: 'C:\ProgramData\ControllerSetup\EqualizerAPO-x64.exe'
         checksum: "{{ equalizerapo_sha256 }}"
         checksum_algorithm: sha256
 
-    - name: Atmos mode - install Equalizer APO and the stereo-only upmix
-      when: audio_mode == 'atmos' and enable_stereo_upmix | bool
-      block:
-        - name: Install Equalizer APO (silent; it is attached to the output in a manual step, see the summary)
-          ansible.windows.win_powershell:
-            script: |
-              $Ansible.Changed = $false
-              if (Test-Path 'C:\Program Files\EqualizerAPO\EqualizerAPO.dll') { 'already installed'; return }
+    - name: Install Equalizer APO (silent; attaching it to the TV output is a one-time click, see the summary)
+      ansible.windows.win_powershell:
+        script: |
+          $Ansible.Changed = $false
+          if (-not (Test-Path 'C:\Program Files\EqualizerAPO\EqualizerAPO.dll')) {
               $p = Start-Process 'C:\ProgramData\ControllerSetup\EqualizerAPO-x64.exe' -ArgumentList '/S' -PassThru
               for ($i = 0; $i -lt 90; $i++) { Start-Sleep 2; Get-Process DeviceSelector -ErrorAction SilentlyContinue | Stop-Process -Force; if ($p.HasExited) { break } }
               if (-not (Test-Path 'C:\Program Files\EqualizerAPO\EqualizerAPO.dll')) { throw 'Equalizer APO install failed' }
-              # DeviceSelector needs to be told where its Qt plugins are
-              Set-Content 'C:\Program Files\EqualizerAPO\qt.conf' "[Paths]`r`nPlugins = qt"
-              $Ansible.Changed = $true; 'installed'
-
-        - name: Stereo-only upmix config
-          ansible.windows.win_copy:
-            src: files/apps/eqapo-upmix.txt
-            dest: 'C:\Program Files\EqualizerAPO\config\config.txt'
-
-        - name: Is Equalizer APO attached to the Dolby output?
-          ansible.windows.win_powershell:
-            script: |
-              $Ansible.Changed = $false
-              [bool](Get-ChildItem 'HKLM:\SOFTWARE\EqualizerAPO\Child APOs' -ErrorAction SilentlyContinue)
-          register: eapo_attached
-
-- name: Sound meters - sources
-  ansible.windows.win_copy:
-    src: "files/apps/{{ item }}"
-    dest: 'C:\ProgramData\SurroundKeeper\'
-  loop: [ChannelMeter.cs, EncoderMeter.cs]
-  register: meter_src
-
-- name: Sound meters - build (ChannelMeter = what apps send; EncoderMeter = speakers after the upmix)
-  ansible.windows.win_powershell:
-    parameters:
-      Force: "{{ meter_src is changed }}"
-    script: |
-      param([bool]$Force)
-      $Ansible.Changed = $false
-      $k = 'C:\ProgramData\SurroundKeeper'
-      foreach ($n in 'ChannelMeter', 'EncoderMeter') {
-          if ($Force -or -not (Test-Path "$k\$n.exe")) {
-              $o = & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /optimize /platform:x64 "/out:$k\$n.exe" "$k\$n.cs" 2>&1 | Out-String
-              if ($LASTEXITCODE -ne 0) { throw "compile failed: $o" }
               $Ansible.Changed = $true
           }
+          # DeviceSelector / Editor need to be told where their Qt plugins are
+          if (-not (Test-Path 'C:\Program Files\EqualizerAPO\qt.conf')) { Set-Content 'C:\Program Files\EqualizerAPO\qt.conf' "[Paths]`r`nPlugins = qt"; $Ansible.Changed = $true }
+
+    - name: Stereo-only upmix config (kept if it exists - Audio Lab rewrites it when the levels change)
+      ansible.windows.win_copy:
+        src: files/apps/eqapo-upmix.txt
+        dest: 'C:\Program Files\EqualizerAPO\config\config.txt'
+        force: false
+
+    - name: Let the desktop user change the upmix from Audio Lab
+      ansible.windows.win_powershell:
+        script: |
+          $Ansible.Changed = $false
+          & icacls 'C:\Program Files\EqualizerAPO\config\config.txt' /grant '*S-1-5-32-545:M' /C /Q | Out-Null
+
+    - name: Is Equalizer APO attached to an output?
+      ansible.windows.win_powershell:
+        script: |
+          $Ansible.Changed = $false
+          [bool](Get-ChildItem 'HKLM:\SOFTWARE\EqualizerAPO\Child APOs' -ErrorAction SilentlyContinue)
+      register: eapo_attached
+
+- name: Sign-in task - Audio Lab puts the TV back as the default output
+  ansible.windows.win_powershell:
+    parameters:
+      User: "{{ target_user }}"
+    script: |
+      param($User)
+      $Ansible.Changed = $false
+      $user = "$env:COMPUTERNAME\$User"
+      foreach ($old in 'Surround Encoder', 'Surround Guard') {   # from the earlier VB-CABLE encoder setup
+          if (Get-ScheduledTask -TaskName $old -ErrorAction SilentlyContinue) { Unregister-ScheduledTask -TaskName $old -Confirm:$false; $Ansible.Changed = $true }
+      }
+      if (-not (Get-ScheduledTask -TaskName 'Sound Output' -ErrorAction SilentlyContinue)) {
+          $a = New-ScheduledTaskAction -Execute 'C:\ProgramData\AudioLab\AudioLab.exe' -Argument '--apply' -WorkingDirectory 'C:\ProgramData\AudioLab'
+          $t = New-ScheduledTaskTrigger -AtLogOn -User $user; $t.Delay = 'PT15S'
+          $p = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive
+          $s = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes 2) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+          Register-ScheduledTask -TaskName 'Sound Output' -Action $a -Trigger $t -Principal $p -Settings $s | Out-Null
+          $Ansible.Changed = $true
       }
 
 - name: MPC-HC (if installed) outputs all 6 channels instead of mixing down to stereo

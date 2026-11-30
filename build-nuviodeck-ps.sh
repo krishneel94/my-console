@@ -26,6 +26,7 @@ KOTLIN_VERSION=2.4.10
 KOTLIN_SHA256=473dd66c7a3ef4b182065b3da670466c1bf2773a9dbb0ed8b33a39fe9d4f876d
 SRC_FILE=composeApp/src/commonMain/kotlin/com/nuvio/app/controller/ControllerHintToolbar.kt
 PATCH=$repo/files/apps/nuviodeck-ps-glyphs.patch
+UI_PATCH=$repo/files/apps/nuviodeck-ps-player-ui.patch   # the video player's overlay is HTML/JS: player-ui/controls.js
 OUT_DIR=$repo/files/build
 WORK=$OUT_DIR/nuviodeck-ps-work
 mkdir -p "$WORK"
@@ -128,11 +129,16 @@ git -C "$SRC" apply "$PATCH"
 compile "$WORK/classes-ps"
 git -C "$SRC" checkout -q -f "$ND_TAG"
 
+say "Applying $(basename "$UI_PATCH") to the player overlay"
+rm -rf "$WORK/ui" && mkdir -p "$WORK/ui/player-ui"
+python3 -I -c 'import sys, zipfile; open(sys.argv[2], "wb").write(zipfile.ZipFile(sys.argv[1]).read("player-ui/controls.js"))' "$BASE/$appjar" "$WORK/ui/player-ui/controls.js"
+(cd "$WORK/ui" && patch -s -p1 < "$UI_PATCH") || die "player overlay patch does not apply to $ND_TAG"
+
 say "Patching the jar"
 out=$OUT_DIR/$appjar
-python3 -I - "$BASE/$appjar" "$WORK/classes-stock" "$WORK/classes-ps" "$out" <<'EOF'
+python3 -I - "$BASE/$appjar" "$WORK/classes-stock" "$WORK/classes-ps" "$out" "$WORK/ui/player-ui/controls.js" <<'EOF'
 import os, sys, zipfile
-src, stock, new, out = sys.argv[1:5]
+src, stock, new, out, ui_js = sys.argv[1:6]
 def classes(d):
     r = {}
     for root, _, files in os.walk(d):
@@ -147,7 +153,8 @@ with zipfile.ZipFile(tmp, 'w') as zout:
     for info in zin.infolist():
         if info.filename in old:
             continue
-        zout.writestr(info, zin.read(info), compress_type=info.compress_type)
+        data = open(ui_js, 'rb').read() if info.filename == 'player-ui/controls.js' else zin.read(info)
+        zout.writestr(info, data, compress_type=info.compress_type)
     for name in sorted(add):
         zi = zipfile.ZipInfo(name, date_time=(1980, 2, 1, 0, 0, 0))
         zi.compress_type = zipfile.ZIP_DEFLATED
@@ -158,7 +165,7 @@ z = zipfile.ZipFile(out)
 assert z.testzip() is None
 n_src = sum(1 for n in zin.namelist() if n.endswith('.class'))
 n_out = sum(1 for n in z.namelist() if n.endswith('.class'))
-print(f'    removed {len(old)} classes, added {len(add)}: {n_src} -> {n_out} classes')
+print(f'    removed {len(old)} classes, added {len(add)}: {n_src} -> {n_out} classes; player-ui/controls.js patched')
 for name in sorted(add):
     print('     ', name)
 EOF

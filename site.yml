@@ -4,7 +4,7 @@
 #                 drivers, DS4Windows (+ settings), HidHide whitelist/hidden controllers, JoyXoff (+ profiles)
 #   apps        - Playnite (+ library/extensions), NuvioDeck (+ JoyXoff keyboard fix), logon/startup items
 #   extras      - Nuvio mouse auto-hide, Google Photos album screensaver
-#   sound       - VB-CABLE + real-time Dolby Digital encoder for 5.1 through a TV's (e)ARC
+#   sound       - Dolby Atmos for Home Theater over HDMI (e)ARC + Equalizer APO stereo upmix + Audio Lab
 - name: Living-room PC rollout
   hosts: all
   gather_facts: false
@@ -504,8 +504,8 @@
           - "Album screensaver: {{ album_out.output[-1] | default('?') }}"
           - "Playnite: {{ ('restored ' ~ m.playnite.version) if (enable_playnite | bool and (m.playnite | default(none))) else 'skipped' }}"
           - "NuvioDeck: {{ (nuviodeck_msi_url | default('') | basename) if (enable_nuviodeck | bool) else 'skipped' }}"
-          - "Surround: {{ audio_out.output[-1] | default('skipped / no Dolby Digital output found') }}"
-          - "{{ 'Atmos: one-time manual steps on the PC: (1) Settings > System > Sound > <TV output> > Spatial sound = Dolby Atmos for Home Theater; (2) ' ~ ('Equalizer APO is attached' if (eapo_attached.output[0] | default(false)) else 'run C:\\Program Files\\EqualizerAPO\\DeviceSelector.exe, tick the TV output, OK') if audio_mode == 'atmos' else 'audio mode: ' ~ audio_mode }}"
+          - "Sound output: {{ tvout.output[0].output | default('skipped') }}{{ ' (takes Dolby Atmos)' if (tvout.output[0].atmos | default(false)) else ' (no Dolby Atmos/MAT support found: plain stereo/5.1 PCM)' }}"
+          - "Sound, one-time clicks on the PC: (1) Settings > System > Sound > {{ tvout.output[0].output | default('TV output') }} > Spatial sound = Dolby Atmos for Home Theater; (2) {{ 'Equalizer APO already attached' if (eapo_attached.output[0] | default(false)) else 'run C:\\Program Files\\EqualizerAPO\\DeviceSelector.exe, tick the TV output, OK, restart' }}. Then open Audio Lab (Playnite > Media) to test the speakers."
           - "Wake-on-LAN (send a magic packet to): {{ wol_out.output | default(['skipped']) | join(', ') }}"
           - "Boot logo: {{ bootlogo_out.output[-1] | default('off (enable_boot_logo=false)') }}"
           - "RustDesk ID: {{ rd_id.output[-1] | default('skipped') }}{{ '' if (rustdesk_password | length > 0) else '  (no RUSTDESK_PASSWORD given: permanent password not set)' }}"
