@@ -72,8 +72,8 @@ ac3enc_sha256: bcf6c3681af8715fab077532e7e332a04ec64138e2f191e433c9279a77d7935a
 ac3enc_latency: fast                     # extreme | fast | balanced | safe | relaxed (fast ~7 ms vs balanced ~16 ms)
 vbcable_latency_samples: 2048            # VB-CABLE buffer (driver default 7168 = up to ~150 ms of delay; 2048 = ~43 ms)
 ac3enc_bitrate: 640000
-ac3enc_upmix: 'off'                      # surround = Dynamic Surround 5.1 (upmixes stereo), but on 2026-11-29 it was
-                                         # measured sending a movie's centre dialogue to rear-left; off = 1:1 channels
+ac3enc_upmix: surround                   # Dynamic Surround 5.1 (stereo -> all speakers, real 5.1 untouched). Once, after an
+                                         # automatic restart from an HDMI glitch, it put centre dialogue on rear-left; 'off' = 1:1
 # audio_output_match: SAMSUNG            # optional: pick the Dolby Digital output by name if several qualify
 
 # Small helpers compiled on the target from files/apps (C#, .NET Framework 4 compiler built into Windows).
