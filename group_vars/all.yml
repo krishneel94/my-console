@@ -69,7 +69,8 @@ vbcable_signer: BUREL VINCENT            # VB-Audio's code-signing certificate s
 ac3enc_version: 0.2.8
 ac3enc_url: https://github.com/PatalJunior/virtual-ac3-encoder/releases/download/v0.2.8/virtual-ac3-encoder-0.2.8-win64.zip
 ac3enc_sha256: bcf6c3681af8715fab077532e7e332a04ec64138e2f191e433c9279a77d7935a
-ac3enc_latency: balanced                 # extreme | fast | balanced | safe | relaxed
+ac3enc_latency: fast                     # extreme | fast | balanced | safe | relaxed (fast ~7 ms vs balanced ~16 ms)
+vbcable_latency_samples: 2048            # VB-CABLE buffer (driver default 7168 = up to ~150 ms of delay; 2048 = ~43 ms)
 ac3enc_bitrate: 640000
 ac3enc_upmix: 'off'                      # surround = Dynamic Surround 5.1 (upmixes stereo), but on 2026-11-29 it was
                                          # measured sending a movie's centre dialogue to rear-left; off = 1:1 channels
