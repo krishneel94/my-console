@@ -47,6 +47,17 @@ startup_disable_folder: [Playnite.lnk]          # the boot launcher starts Playn
 startup_disable_common: [Tailscale.lnk]
 startup_disable_tasks: [AMDInstallUEP, ModifyLinkUpdate, StartDVR, 'OneDrive Startup Task-*']
 
+# ---- Windows: no automatic updates; Xbox mode (Windows' own console shell) without updating
+block_windows_updates: true
+wub_version: '1.8'
+wub_url: https://www.sordum.org/files/downloads.php?st-windows-update-blocker
+wub_sha256: c209bc42e43e3d654925b943e2baba819a864897f1c33005afc3751305661ee6
+enable_xbox_mode: false        # being tested; turns on Xbox mode with ViVeTool (needs build 26200.8457+)
+xbox_mode_feature_ids: [59765208, 58989070]
+vivetool_version: 0.3.4
+vivetool_url: https://github.com/thebookisclosed/ViVe/releases/download/v0.3.4/ViVeTool-v0.3.4-IntelAmd.zip
+vivetool_sha256: cc27f073f3fe5dd2c3d947faf558fd4b2f8e34454f812689b0d65ee8a52e4147
+
 # ---- personal touches: set in private/settings.yml (./rollout.sh asks on first run); blank = leave as is / off
 console_name: ''               # Solaris profile name, e.g. "Krish & Vee"
 console_welcome: ''            # Solaris lock-screen greeting, e.g. "Welcome back"
