@@ -11,8 +11,9 @@
       FolderOff: "{{ startup_disable_folder | to_json }}"
       CommonOff: "{{ startup_disable_common | to_json }}"
       TasksOff: "{{ startup_disable_tasks | to_json }}"
+      Ds4Exe: "{{ ds4_exe | default('') }}"
     script: |
-      param($Sid, $ProfileDir, $RunOff, $RunPrefixOff, $FolderOff, $CommonOff, $TasksOff)
+      param($Sid, $ProfileDir, $RunOff, $RunPrefixOff, $FolderOff, $CommonOff, $TasksOff, $Ds4Exe)
       $Ansible.Changed = $false
       $off = [byte[]](3,0,0,0,0,0,0,0,0,0,0,0)
       $loaded = Test-Path "Registry::HKEY_USERS\$Sid"; $root = "HKEY_USERS\$Sid"
@@ -42,15 +43,15 @@
       }
       # DS4Windows from the Startup folder starts before the tray exists and shows its window over Playnite;
       # start it 20 s after sign-in instead
-      $lnk = "$ProfileDir\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup\DS4Windows.lnk"
-      if (Test-Path $lnk) {
-          $exe = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk).TargetPath
-          if (-not (Get-ScheduledTask -TaskName 'DS4Windows' -ErrorAction SilentlyContinue)) {
+      if ($Ds4Exe -and (Test-Path $Ds4Exe)) {
+          $exe = $Ds4Exe
+          $cur = Get-ScheduledTask -TaskName 'DS4Windows' -ErrorAction SilentlyContinue
+          if (-not $cur -or $cur.Actions[0].Execute -ne $exe) {
               $user = "$env:COMPUTERNAME\" + (Split-Path $ProfileDir -Leaf)
               $a = New-ScheduledTaskAction -Execute $exe -Argument '-m' -WorkingDirectory (Split-Path $exe)
               $t = New-ScheduledTaskTrigger -AtLogOn -User $user; $t.Delay = 'PT20S'
               $p = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Highest
-              Register-ScheduledTask -TaskName 'DS4Windows' -Action $a -Trigger $t -Principal $p -Settings (New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries) | Out-Null
+              Register-ScheduledTask -TaskName 'DS4Windows' -Action $a -Trigger $t -Principal $p -Settings (New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries) -Force | Out-Null
               $done += 'DS4Windows starts 20 s after sign-in'; $Ansible.Changed = $true
           }
       }
