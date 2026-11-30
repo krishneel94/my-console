@@ -19,7 +19,7 @@ come from GitHub releases.
 
    Or download `my-console-<version>.zip` from [Releases](../../releases), unzip it and double-click `setup.cmd`.
 3. Answer a few questions (all optional): your controller type, the name on the Playnite profile, a lock-screen greeting, a Google Photos
-   album for the screensaver, a boot intro and logo, whether to turn off Windows Update, whether to add RustDesk.
+   album for the screensaver, a boot intro and logo, whether to turn off Windows Update, RustDesk and SSH access.
 4. Restart when it's done. Then follow the one-time steps it prints (Dolby Atmos switch, Equalizer APO).
 
 Run it again any time; it only changes what isn't set up yet. `setup.cmd -Configure` (in `C:\ProgramData\my-console\app`)
@@ -83,6 +83,6 @@ changed on the PC. It runs through a scheduled task, so no admin prompt.
   off to hide their own logo.
 - With the TV off, setup can't find the TV's sound output: run it again with the TV on.
 - `setup.cmd -Only sound` runs just the matching steps (`steps\`); logs are in `C:\ProgramData\my-console\logs`.
-- `tools\enable-ssh.ps1` sets up SSH if you'd rather manage the PC from another computer.
+- SSH (asked during setup) uses its own admin account with key login only, on Private networks.
 - Releases: bump `VERSION`, commit, push, then `GITHUB_TOKEN=... tools/release.sh` (Linux/WSL; builds the NuvioDeck
   keyboard-fix DLLs too). `tools/build-nuviodeck-ps.sh` rebuilds the hint-bar classes when NuvioDeck changes them.
