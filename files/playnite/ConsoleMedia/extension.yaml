@@ -1,0 +1,6 @@
+Id: ConsoleMedia_4f2b8c61
+Name: Console Media
+Author: my-console
+Version: 1.0
+Module: ConsoleMedia.psm1
+Type: Script

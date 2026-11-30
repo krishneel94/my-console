@@ -1,0 +1,67 @@
+# Media row for the console: adds the tiles in entries.json (and C:\ProgramData\my-console\media.json, your own)
+# when the app is installed, puts them in the Media category / filter preset, and applies art from media\<name>\
+# (or C:\ProgramData\my-console\assets\media\<name>\) to any game with that name. Bump art.txt to replace art.
+function OnApplicationStarted()
+{
+    $db = $PlayniteApi.Database
+    $here = Join-Path $env:APPDATA 'Playnite\Extensions\ConsoleMedia'
+    $artDirs = @((Join-Path $here 'media'), 'C:\ProgramData\my-console\assets\media')
+    $safe = { param($n) $n -replace '[^A-Za-z0-9._-]', '_' }
+    try {
+        $cat = $db.Categories | Where-Object { $_.Name -eq 'Media' } | Select-Object -First 1
+        if (-not $cat) { $cat = New-Object 'Playnite.SDK.Models.Category' 'Media'; $cat.Id = [Guid]'eb893120-d2ad-495c-beb2-3b419263cb4d'; $db.Categories.Add($cat) }
+        if (-not ($db.FilterPresets | Where-Object { $_.Name -match 'media' })) {
+            try {
+                $p = New-Object 'Playnite.SDK.Models.FilterPreset'; $p.Name = 'Media'; $p.ShowInFullscreeQuickSelection = $true
+                $p.Settings = New-Object 'Playnite.SDK.Models.FilterPresetSettings'
+                $p.Settings.Category = [Playnite.SDK.Models.IdItemFilterItemProperties]::new($cat.Id)
+                $db.FilterPresets.Add($p)
+            } catch { $__logger.Warn("ConsoleMedia: no Media filter preset: $($_.Exception.Message)") }
+        }
+
+        $entries = @(Get-Content (Join-Path $here 'entries.json') -Raw | ConvertFrom-Json)
+        if (Test-Path 'C:\ProgramData\my-console\media.json') { $entries += @(Get-Content 'C:\ProgramData\my-console\media.json' -Raw | ConvertFrom-Json) }
+        foreach ($e in $entries) {
+            $exe = [Environment]::ExpandEnvironmentVariables($e.path)
+            $need = if ($e.requires) { [Environment]::ExpandEnvironmentVariables($e.requires) } else { $exe }
+            if (-not (Test-Path $need)) { continue }
+            $game = $db.Games | Where-Object { $_.Name -eq $e.name } | Select-Object -First 1
+            if (-not $game) {
+                $game = New-Object 'Playnite.SDK.Models.Game' $e.name
+                $game.IsInstalled = $true; $game.InstallDirectory = Split-Path $exe; $game.Description = $e.description
+                $a = New-Object 'Playnite.SDK.Models.GameAction'
+                $a.Name = 'Open'; $a.Type = [Playnite.SDK.Models.GameActionType]::File; $a.IsPlayAction = $true
+                $a.Path = $exe; $a.Arguments = $e.args; $a.WorkingDir = Split-Path $exe
+                $game.GameActions = New-Object 'System.Collections.ObjectModel.ObservableCollection[Playnite.SDK.Models.GameAction]'
+                $game.GameActions.Add($a)
+                $game.CategoryIds = New-Object 'System.Collections.Generic.List[Guid]'; $game.CategoryIds.Add($cat.Id)
+                $db.Games.Add($game); $__logger.Info("ConsoleMedia: added '$($e.name)'")
+            } elseif (-not $game.CategoryIds -or -not $game.CategoryIds.Contains($cat.Id)) {
+                if (-not $game.CategoryIds) { $game.CategoryIds = New-Object 'System.Collections.Generic.List[Guid]' }
+                $game.CategoryIds.Add($cat.Id); $db.Games.Update($game)
+            }
+        }
+
+        $art = @{}
+        foreach ($d in $artDirs) { Get-ChildItem $d -Directory -ErrorAction SilentlyContinue | ForEach-Object { $art[$_.Name] = $_.FullName } }
+        foreach ($game in @($db.Games | Where-Object { $art.ContainsKey((& $safe $_.Name)) })) {
+            $dir = $art[(& $safe $game.Name)]
+            $ver = (Get-Content (Join-Path $dir 'art.txt') -ErrorAction SilentlyContinue) -join ''; if (-not $ver) { $ver = '1' }
+            if ($game.Notes -eq "art:$ver") { continue }
+            foreach ($pair in @(@('CoverImage', 'cover.png'), @('BackgroundImage', 'background.png'), @('Icon', 'icon.png'))) {
+                $file = Join-Path $dir $pair[1]
+                if (-not (Test-Path $file)) { continue }
+                if (-not [string]::IsNullOrEmpty($game.($pair[0]))) { $db.RemoveFile($game.($pair[0])) }
+                $game.($pair[0]) = $db.AddFile($file, $game.Id)
+            }
+            if (Test-Path (Join-Path $dir 'Logo.png')) {
+                $logo = Join-Path $PlayniteApi.Paths.ConfigurationPath "ExtraMetadata\games\$($game.Id)\Logo.png"
+                New-Item -ItemType Directory -Force (Split-Path $logo) | Out-Null
+                Copy-Item (Join-Path $dir 'Logo.png') $logo -Force
+            }
+            $game.Notes = "art:$ver"; $db.Games.Update($game); $__logger.Info("ConsoleMedia: art for '$($game.Name)' (art:$ver)")
+        }
+    } catch {
+        $__logger.Error("ConsoleMedia: $($_.Exception.Message)")
+    }
+}

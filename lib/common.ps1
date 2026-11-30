@@ -1,0 +1,148 @@
+# Helpers shared by setup.ps1 and the steps (Windows PowerShell 5.1).
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+
+$Data  = 'C:\ProgramData\my-console'
+$Cache = "$Data\cache"
+$Run   = @{ Changed = $false; Skipped = $null; Reboot = $false; Results = New-Object System.Collections.ArrayList; Notes = New-Object System.Collections.ArrayList }
+
+function Say([string]$m, [string]$Color = 'Gray') { Write-Host $m -ForegroundColor $Color }
+function Changed { $Run.Changed = $true }
+function Skip([string]$Why) { $Run.Skipped = $Why }
+function Note([string]$m) { [void]$Run.Notes.Add($m) }
+
+function Step([string]$StepName, [scriptblock]$StepBody) {
+    $Run.Changed = $false; $Run.Skipped = $null
+    Write-Host ("{0,-46}" -f $StepName) -NoNewline
+    try {
+        $stepOut = (@(& $StepBody) | Where-Object { $_ -ne $null } | ForEach-Object { "$_" }) -join '; '
+        $stepStatus = if ($Run.Skipped) { 'skipped' } elseif ($Run.Changed) { 'changed' } else { 'ok' }
+        if ($Run.Skipped) { $stepOut = $Run.Skipped }
+    } catch {
+        $stepStatus = 'FAILED'; $stepOut = $_.Exception.Message
+    }
+    $stepColor = @{ ok = 'DarkGray'; changed = 'Green'; skipped = 'DarkYellow'; FAILED = 'Red' }[$stepStatus]
+    Write-Host $stepStatus -ForegroundColor $stepColor -NoNewline
+    if ($stepOut) { Write-Host "  $stepOut" -ForegroundColor DarkGray } else { Write-Host '' }
+    [void]$Run.Results.Add([pscustomobject]@{ Step = $StepName; Status = $stepStatus; Detail = $stepOut })
+}
+
+function Get-Sha256([string]$Path) { (Get-FileHash $Path -Algorithm SHA256).Hash.ToLower() }
+
+# Download to the cache (kept between runs); verified against a sha256 when one is given.
+function Get-Download([string]$Url, [string]$Name, [string]$Sha256 = '', [string]$Agent = 'my-console') {
+    $dest = Join-Path $Cache $Name
+    if ((Test-Path $dest) -and (-not $Sha256 -or (Get-Sha256 $dest) -eq $Sha256.ToLower())) { return $dest }
+    New-Item -ItemType Directory $Cache -Force | Out-Null
+    Invoke-WebRequest -Uri $Url -OutFile "$dest.part" -UseBasicParsing -UserAgent $Agent
+    if ($Sha256 -and (Get-Sha256 "$dest.part") -ne $Sha256.ToLower()) { Remove-Item "$dest.part"; throw "checksum mismatch for $Name" }
+    Move-Item "$dest.part" $dest -Force
+    $dest
+}
+
+# Latest GitHub release asset matching a regex, with GitHub's sha256 digest when it has one.
+function Get-GitHubAsset([string]$Repo, [string]$Pattern) {
+    $r = Invoke-RestMethod "https://api.github.com/repos/$Repo/releases/latest" -Headers @{ 'User-Agent' = 'my-console'; Accept = 'application/vnd.github+json' }
+    $a = @($r.assets | Where-Object { $_.name -match $Pattern }) | Select-Object -First 1
+    if (-not $a) { throw "no asset matching $Pattern in $Repo $($r.tag_name)" }
+    [pscustomobject]@{ Url = $a.browser_download_url; Name = $a.name; Sha256 = "$($a.digest)" -replace '^sha256:', ''; Version = $r.tag_name }
+}
+
+function Install-Exe([string]$Path, [string]$Arguments) {
+    $p = Start-Process $Path -ArgumentList $Arguments -Wait -PassThru
+    if ($p.ExitCode -eq 3010) { $Run.Reboot = $true } elseif ($p.ExitCode -ne 0) { throw "$(Split-Path $Path -Leaf) exited with $($p.ExitCode)" }
+    Changed
+}
+
+# Run something as the console user in their session (per-user installers, things that refuse to run elevated).
+function Invoke-AsUser([string]$Exe, [string]$Arguments = '', [int]$TimeoutSec = 600) {
+    if (-not (Get-Process explorer, ConsoleIntro, Playnite.DesktopApp, Playnite.FullscreenApp -IncludeUserName -ErrorAction SilentlyContinue |
+              Where-Object { $_.UserName -like "*\$($User.Name)" })) { throw "$($User.Name) must be signed in for this step" }
+    $n = "my-console-$([guid]::NewGuid().ToString('N').Substring(0, 8))"
+    $a = if ($Arguments) { New-ScheduledTaskAction -Execute $Exe -Argument $Arguments } else { New-ScheduledTaskAction -Execute $Exe }
+    $p = New-ScheduledTaskPrincipal -UserId $User.Account -LogonType Interactive
+    Register-ScheduledTask -TaskName $n -Action $a -Principal $p -Force | Out-Null
+    try {
+        Start-ScheduledTask $n; Start-Sleep 2
+        $t = 0; while ((Get-ScheduledTask $n).State -eq 'Running' -and $t -lt $TimeoutSec) { Start-Sleep 2; $t += 2 }
+        (Get-ScheduledTaskInfo $n).LastTaskResult
+    } finally { Unregister-ScheduledTask $n -Confirm:$false }
+}
+
+# The user's registry (HKCU) whether or not they are signed in: & { param($U) ... } gets 'Registry::HKEY_USERS\...'.
+function Use-UserHive([scriptblock]$HiveBody) {
+    $hive = "HKEY_USERS\$($User.Sid)"; $loaded = Test-Path "Registry::$hive"
+    if (-not $loaded) {
+        $hive = 'HKEY_USERS\my-console'
+        & reg.exe load $hive "$($User.Profile)\NTUSER.DAT" 2>&1 | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "could not load $($User.Name)'s registry" }
+    }
+    try { & $HiveBody "Registry::$hive" } finally { if (-not $loaded) { [gc]::Collect(); & reg.exe unload $hive 2>&1 | Out-Null } }
+}
+
+function Set-Reg([string]$Path, [string]$Name, $Value, [string]$Type = 'DWord') {
+    if (-not (Test-Path $Path)) { New-Item $Path -Force | Out-Null }
+    $cur = (Get-ItemProperty $Path -Name $Name -ErrorAction SilentlyContinue).$Name
+    if ($null -eq $cur -or "$cur" -ne "$Value") { Set-ItemProperty $Path -Name $Name -Value $Value -Type $Type; Changed }
+}
+
+# Copy a file or folder; marks the step changed only when something differed.
+function Copy-Changed([string]$Src, [string]$Dest) {
+    if (Test-Path $Src -PathType Container) {
+        & robocopy $Src $Dest /E /R:1 /W:1 /NP /NJH /NJS /NFL /NDL | Out-Null
+        if ($LASTEXITCODE -ge 8) { throw "copy $Src failed ($LASTEXITCODE)" }
+        if ($LASTEXITCODE -band 3) { Changed }
+        return
+    }
+    if (-not (Test-Path $Dest) -or (Get-Sha256 $Src) -ne (Get-Sha256 $Dest)) {
+        New-Item -ItemType Directory (Split-Path $Dest) -Force | Out-Null
+        Copy-Item $Src $Dest -Force; Changed
+    }
+}
+
+# Build a C# helper with the compiler that ships with Windows; rebuilt only when its source changes.
+function Build-CSharp([string]$Src, [string]$Out, [string[]]$Refs = @(), [string]$Target = 'winexe', [string[]]$Extra = @()) {
+    $stamp = "$Out.sha256"; $h = Get-Sha256 $Src
+    if ((Test-Path $Out) -and -not (Test-Path $stamp)) { Set-Content $stamp $h }     # built before stamps
+    if ((Test-Path $Out) -and (Get-Content $stamp -ErrorAction SilentlyContinue) -eq $h) { return }
+    New-Item -ItemType Directory (Split-Path $Out) -Force | Out-Null
+    # a running copy keeps going; the new build is used from its next start
+    if (Test-Path $Out) { Remove-Item "$Out.old" -Force -ErrorAction SilentlyContinue; Move-Item $Out "$Out.old" -Force }
+    $fw = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
+    $o = & "$fw\csc.exe" /nologo /optimize "/target:$Target" "/out:$Out" @($Refs | ForEach-Object { "/r:$_" }) @Extra $Src 2>&1 | Out-String
+    if ($LASTEXITCODE -ne 0) { throw "compile $(Split-Path $Src -Leaf) failed: $o" }
+    Set-Content $stamp $h; Changed
+}
+
+# A task that starts at the user's sign-in; re-registered when its command changes.
+function Set-LogonTask([string]$Name, [string]$Exe, [string]$Arguments = '', [int]$DelaySec = 0, [switch]$Highest, [string]$WorkDir = '') {
+    $cur = Get-ScheduledTask -TaskName $Name -ErrorAction SilentlyContinue
+    if ($cur -and $cur.Actions[0].Execute -eq $Exe -and "$($cur.Actions[0].Arguments)" -eq $Arguments) { return }
+    $a = New-ScheduledTaskAction -Execute $Exe -Argument ($(if ($Arguments) { $Arguments } else { ' ' })) -WorkingDirectory ($(if ($WorkDir) { $WorkDir } else { Split-Path $Exe }))
+    $t = New-ScheduledTaskTrigger -AtLogOn -User $User.Account
+    if ($DelaySec) { $t.Delay = "PT$($DelaySec)S" }
+    $p = New-ScheduledTaskPrincipal -UserId $User.Account -LogonType Interactive -RunLevel ($(if ($Highest) { 'Highest' } else { 'Limited' }))
+    $s = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+    Register-ScheduledTask -TaskName $Name -Action $a -Trigger $t -Principal $p -Settings $s -Force | Out-Null
+    Changed
+}
+
+# A SYSTEM task that signed-in users may start (not change), for things launched from Playnite.
+function Set-SystemTask([string]$Name, [string]$Script, [object[]]$Triggers = @(), [int]$Minutes = 10) {
+    $arg = "-NoProfile -ExecutionPolicy Bypass -File `"$Script`""
+    $cur = Get-ScheduledTask -TaskName $Name -ErrorAction SilentlyContinue
+    if ($cur -and "$($cur.Actions[0].Arguments)" -eq $arg) { return }
+    $a = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $arg -WorkingDirectory (Split-Path $Script)
+    $p = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
+    $s = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes $Minutes) -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+    $task = if ($Triggers) { New-ScheduledTask -Action $a -Trigger $Triggers -Principal $p -Settings $s } else { New-ScheduledTask -Action $a -Principal $p -Settings $s }
+    $svc = New-Object -ComObject Schedule.Service; $svc.Connect()
+    $svc.GetFolder('\').RegisterTask($Name, ($task | Export-ScheduledTask), 6, 'SYSTEM', $null, 5, 'D:(A;;FA;;;SY)(A;;FA;;;BA)(A;;GRGX;;;AU)') | Out-Null
+    Changed
+}
+
+function Stop-App([string[]]$Names) {
+    $p = Get-Process $Names -ErrorAction SilentlyContinue
+    if ($p) { $p | Stop-Process -Force; Start-Sleep 2 }
+}

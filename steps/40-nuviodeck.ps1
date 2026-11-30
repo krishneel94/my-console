@@ -1,0 +1,38 @@
+# NuvioDeck (latest release), the JoyXoff keyboard fix (stand-in xinput1_4.dll / winmm.dll that hide the controller
+# from NuvioDeck while the on-screen keyboard is open), and our patch (files\nuviodeck), which a SYSTEM task
+# re-applies at startup and daily so NuvioDeck updates get re-patched.
+$ndDir = 'C:\Program Files\NuvioDeck'
+$patchDir = 'C:\ProgramData\NuvioDeckPatch'
+
+Step 'NuvioDeck' {
+    if (-not $Cfg.nuviodeck) { Skip 'off'; return }
+    if (-not (Test-Path "$ndDir\NuvioDeck.exe")) {
+        $a = Get-GitHubAsset $Cfg.nuviodeck_repo '(?i)windows.*\.msi$'
+        Install-Exe 'msiexec.exe' "/i `"$(Get-Download $a.Url $a.Name $a.Sha256)`" /qn /norestart"
+        "installed $($a.Version)"
+    }
+    if ($Restore -and $M.nuviodeck -and $M.nuviodeck.hasAppData) { Copy-Changed "$Snap\NuvioDeck\appdata" "$Roaming\NuvioDeck" }
+}
+
+Step 'NuvioDeck keyboard fix' {
+    if (-not $Cfg.nuviodeck) { Skip 'off'; return }
+    if (-not (Test-Path "$Root\files\build\xinput1_4.dll")) { Skip 'not in this copy (release zips include it)'; return }
+    $same = @('xinput1_4.dll', 'winmm.dll' | Where-Object { (Test-Path "$ndDir\$_") -and (Get-Sha256 "$Root\files\build\$_") -eq (Get-Sha256 "$ndDir\$_") }).Count -eq 2
+    if ($same -and (Test-Path "$ndDir\winmm_sys.dll")) { return }
+    if (Get-Process NuvioDeck -ErrorAction SilentlyContinue) { Skip 'NuvioDeck is open: updated on the next run'; return }
+    foreach ($f in 'xinput1_4.dll', 'winmm.dll') { Copy-Changed "$Root\files\build\$f" "$ndDir\$f" }
+    Copy-Changed "$env:WINDIR\System32\winmm.dll" "$ndDir\winmm_sys.dll"    # the real one the stand-in forwards to
+}
+
+Step 'NuvioDeck patch (PlayStation buttons, controller menus)' {
+    if (-not ($Cfg.nuviodeck -and $Cfg.nuviodeck_patch)) { Skip 'off'; return }
+    Copy-Changed "$Root\files\nuviodeck" $patchDir
+    & icacls $patchDir /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' /C /Q | Out-Null
+    & icacls "$patchDir\*" /reset /T /C /Q | Out-Null
+    New-Item -ItemType Directory "$patchDir\requests" -Force | Out-Null
+    & icacls "$patchDir\requests" /grant '*S-1-5-32-545:(OI)(CI)M' /C /Q | Out-Null
+    Set-SystemTask 'NuvioDeck Patch' "$patchDir\patch.ps1" @((New-ScheduledTaskTrigger -AtStartup), (New-ScheduledTaskTrigger -Daily -At 4am))
+    $o = (& powershell -NoProfile -ExecutionPolicy Bypass -File "$patchDir\patch.ps1") -join ' '
+    if ($o -notmatch 'already patched') { Changed }
+    $o
+}

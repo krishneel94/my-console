@@ -1,0 +1,96 @@
+# Console-style sign-in and look for the user: automatic sign-in with no password, boot intro, Playnite fullscreen
+# as the shell (Explorer starts behind it), Solaris name / greeting, auto-hidden taskbar, black desktop,
+# no desktop icons, quiet sign-in screen and only the startup apps a TV needs.
+$intro = 'C:\ProgramData\ConsoleIntro'
+$pnExe = "$Local\Playnite\Playnite.DesktopApp.exe"
+
+Step 'Sign in automatically, no password' {
+    if (-not $Cfg.autologon) { Skip 'off'; return }
+    $u = Get-LocalUser -Name $User.Name -ErrorAction SilentlyContinue
+    if (-not $u) { throw "$($User.Name) is not a local account (Microsoft accounts can't sign in without a password)" }
+    if ($u.PasswordRequired) {
+        Add-Type -AssemblyName System.DirectoryServices.AccountManagement
+        $ctx = New-Object System.DirectoryServices.AccountManagement.PrincipalContext([System.DirectoryServices.AccountManagement.ContextType]::Machine)
+        $p = [System.DirectoryServices.AccountManagement.UserPrincipal]::FindByIdentity($ctx, $User.Name)
+        $p.SetPassword(''); $p.PasswordNotRequired = $true; $p.Save(); Changed
+    }
+    Set-Reg 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa' LimitBlankPasswordUse 1     # a blank password only works at the PC itself
+    $wl = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon'
+    Set-Reg $wl AutoAdminLogon '1' String
+    Set-Reg $wl DefaultUserName $User.Name String
+    Set-Reg $wl DefaultDomainName $env:COMPUTERNAME String
+    if ($null -ne (Get-ItemProperty $wl).DefaultPassword) { Remove-ItemProperty $wl -Name DefaultPassword; Changed }
+    Set-Reg 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\PasswordLess\Device' DevicePasswordLessBuildVersion 0
+}
+
+Step 'Boot into Playnite (intro, Explorer behind it)' {
+    if (-not ($Cfg.console_shell -and (Test-Path $pnExe))) { Skip 'off or no Playnite'; return }
+    $fw = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
+    Build-CSharp "$Root\files\apps\ConsoleIntro.cs" "$intro\ConsoleIntro.exe" 'PresentationFramework.dll', 'PresentationCore.dll', 'WindowsBase.dll', 'System.Xaml.dll' -Extra "/lib:$fw\WPF"
+    if ($Cfg.intro -and (Test-Path "$Data\assets\intro.frames")) { Copy-Changed "$Data\assets\intro.frames" "$intro\intro.frames" }
+    elseif (Test-Path "$intro\intro.frames") { Remove-Item "$intro\intro.frames"; Changed }
+    & icacls $intro /reset /T /C /Q | Out-Null
+    $flags = @(if ($Cfg.horizontal_layout) { '--playnite-horizontal' }) + '--start-explorer'
+    $shell = "`"$intro\ConsoleIntro.exe`" $($flags -join ' ') `"$pnExe`""
+    Use-UserHive { param($U) Set-Reg "$U\Software\Microsoft\Windows NT\CurrentVersion\Winlogon" Shell $shell String }
+    Set-Reg 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon' Shell 'explorer.exe' String   # other accounts, Store apps
+}
+
+Step 'Solaris name and greeting' {
+    if (-not ($Cfg.console_name -or $Cfg.console_welcome)) { Skip 'not set'; return }
+    $data = "$Roaming\Playnite"
+    $theme = Get-ChildItem "$data\Themes\Fullscreen" -Directory -Filter 'Solaris_*' -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $theme) { Skip 'Solaris is not installed'; return }
+    $esc = { param($t) [Security.SecurityElement]::Escape($t) }
+    foreach ($f in @("$($theme.FullName)\Constants.xaml") + @(Get-ChildItem "$($theme.FullName)\Localization" -Filter *.xaml | ForEach-Object FullName)) {
+        $x = Get-Content $f -Raw; $n = $x
+        if ($Cfg.console_name) { $n = $n -replace '(x:Key="TO_UserName">)[^<]*', "`${1}$(& $esc $Cfg.console_name)" }
+        if ($Cfg.console_welcome) { $n = $n -replace '(x:Key="LOC_WelcomeMessage">)[^<]*', "`${1}$(& $esc $Cfg.console_welcome)" }
+        if ($n -ne $x) { [IO.File]::WriteAllText($f, $n); Changed }
+    }
+    $to = "$data\ExtensionsData\904cbf3b-573f-48f8-9642-0a09d05c64ef\config.json"     # Theme Options keeps its own copy
+    if ($Cfg.console_name -and (Test-Path $to)) {
+        $j = Get-Content $to -Raw | ConvertFrom-Json; $s = $j.UserSettings.($theme.Name)
+        if ($s -and $s.TO_UserName -and $s.TO_UserName.Value -ne $Cfg.console_name) { $s.TO_UserName.Value = $Cfg.console_name; $j | ConvertTo-Json -Depth 20 | Set-Content $to -Encoding UTF8; Changed }
+    }
+}
+
+Step 'Quiet sign-in screen' {
+    Set-Reg 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' DisableStatusMessages 1
+    Set-Reg 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' DisableLogonBackgroundImage 1
+    Set-Reg 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' EnableFirstLogonAnimation 0
+}
+
+Step 'Console desktop and startup apps' {
+    if (-not $Cfg.console_desktop) { Skip 'off'; return }
+    $off = [byte[]](3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+    $disable = { param($key, $n)
+        if (-not (Test-Path $key)) { New-Item $key -Force | Out-Null }
+        $cur = (Get-ItemProperty $key -Name $n -ErrorAction SilentlyContinue).$n
+        if (-not $cur -or $cur[0] -ne 3) { Set-ItemProperty $key -Name $n -Value $off -Type Binary; Changed }
+    }
+    Use-UserHive { param($U)
+        $approved = "$U\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved"
+        $run = @((Get-ItemProperty "$U\Software\Microsoft\Windows\CurrentVersion\Run" -ErrorAction SilentlyContinue).PSObject.Properties.Name)
+        $want = @($Cfg.startup_disable_run) + @($run | Where-Object { $n = $_; @($Cfg.startup_disable_run_prefix | Where-Object { $n -like "$_*" }) })
+        foreach ($n in $want | Where-Object { $run -contains $_ }) { & $disable "$approved\Run" $n }
+        foreach ($n in $Cfg.startup_disable_folder) { & $disable "$approved\StartupFolder" $n }
+        $sr = "$U\Software\Microsoft\Windows\CurrentVersion\Explorer\StuckRects3"      # taskbar auto-hide: byte 8 = 3
+        $v = (Get-ItemProperty $sr -ErrorAction SilentlyContinue).Settings
+        if ($v -and $v[8] -ne 3) { $v[8] = 3; Set-ItemProperty $sr -Name Settings -Value $v; Changed }
+        Set-Reg "$U\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" HideIcons 1
+        # black desktop: Explorer starts while Playnite is still loading
+        Set-Reg "$U\Control Panel\Colors" Background '0 0 0' String
+        Set-Reg "$U\Control Panel\Desktop" Wallpaper '' String
+        Set-Reg "$U\Software\Microsoft\Windows\CurrentVersion\Explorer\Wallpapers" BackgroundType 1
+    }
+    foreach ($n in $Cfg.startup_disable_common) { & $disable 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder' $n }
+    foreach ($pat in $Cfg.startup_disable_tasks) {
+        Get-ScheduledTask -TaskName $pat -ErrorAction SilentlyContinue | Where-Object State -ne 'Disabled' | ForEach-Object { Disable-ScheduledTask -InputObject $_ | Out-Null; Changed }
+    }
+    # DS4Windows shows its window over Playnite when it starts with the desktop: start it 20 s later, minimized
+    $ds4 = 'C:\Program Files\DS4Windows\DS4Windows.exe'
+    if (Test-Path $ds4) {
+        Set-LogonTask 'DS4Windows' "$env:WINDIR\System32\conhost.exe" "--headless powershell -NoProfile -ExecutionPolicy Bypass -File `"$Root\files\apps\ds4start.ps1`" `"$ds4`"" 20 -Highest
+    }
+}
