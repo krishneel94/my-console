@@ -1,5 +1,6 @@
 # Patches the installed NuvioDeck: PlayStation button glyphs (hint bar + video player) and a controller fix for the
-# player's audio-track list (it was rebuilt on every playback update, dropping the D-pad focus).
+# player's menus (the audio list dropped D-pad focus on every playback update, and a fake mouse press NuvioDeck sends
+# with each button pulled focus away, so X picked the playing track).
 # Runs as SYSTEM from the "NuvioDeck Patch" task (startup, daily, on demand); safe to run again, a patched jar is skipped.
 param([switch]$Force)   # -Force (or the 'force' flag file): close NuvioDeck if it is running
 $ErrorActionPreference = 'Stop'
@@ -9,14 +10,14 @@ function Say($m) { $l = "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') $m"; Add-Cont
 $flag = Join-Path $here 'requests\force'
 if (Test-Path $flag) { $Force = $true; Remove-Item $flag }
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
-$marker = 'controller-pc/patched-v1'
+$marker = 'controller-pc/patched-v2'
 
 $jar = Get-ChildItem "$env:ProgramFiles\NuvioDeck\app\composeApp-desktop-*.jar" -ErrorAction SilentlyContinue | Select-Object -First 1
 if (-not $jar) { Say 'NuvioDeck is not installed'; exit 0 }
 $version = (Select-String -Path "$env:ProgramFiles\NuvioDeck\app\NuvioDeck.cfg" -Pattern 'app-version=(.+)' -ErrorAction SilentlyContinue).Matches.Groups[1].Value
 
 $z = [IO.Compression.ZipFile]::OpenRead($jar.FullName)
-$done = [bool]$z.GetEntry($marker); $z.Dispose()
+$done = [bool]$z.GetEntry($marker); $older = [bool]($z.Entries | Where-Object FullName -like 'controller-pc/patched-*'); $z.Dispose()
 if ($done) { Say "NuvioDeck $version is already patched"; exit 0 }
 
 if (Get-Process NuvioDeck -ErrorAction SilentlyContinue) {
@@ -25,8 +26,9 @@ if (Get-Process NuvioDeck -ErrorAction SilentlyContinue) {
 }
 
 $backup = Join-Path $here "backup\$($jar.BaseName)-$version.jar"
-if (-not (Test-Path $backup)) { New-Item -ItemType Directory (Split-Path $backup) -Force | Out-Null; Copy-Item $jar.FullName $backup }
-$tmp = "$($jar.FullName).tmp"; Copy-Item $jar.FullName $tmp -Force
+if ($older) { if (-not (Test-Path $backup)) { Say "NuvioDeck $version has an older patch and no backup to redo it from"; exit 1 } }
+elseif (-not (Test-Path $backup)) { New-Item -ItemType Directory (Split-Path $backup) -Force | Out-Null; Copy-Item $jar.FullName $backup }
+$tmp = "$($jar.FullName).tmp"; Copy-Item $(if ($older) { $backup } else { $jar.FullName }) $tmp -Force
 $z = [IO.Compression.ZipFile]::Open($tmp, 'Update')
 function ReadEntry($name) { $e = $z.GetEntry($name); if (-not $e) { return $null }; $r = New-Object IO.StreamReader($e.Open()); try { $r.ReadToEnd() } finally { $r.Dispose() } }
 function ReadBytes($name) { $e = $z.GetEntry($name); if (-not $e) { return $null }; $s = $e.Open(); $m = New-Object IO.MemoryStream; try { $s.CopyTo($m); $m.ToArray() } finally { $s.Dispose() } }
@@ -44,6 +46,8 @@ try {
     $ok = Swap ([ref]$js) "function renderXboxGlyphHtml(glyph) {" ($ps + $nl + "function renderXboxGlyphHtmlStock(glyph) {") 'player glyphs'
     $ok = (Swap ([ref]$js) '  audioTrackList.textContent = "";' ('  const keepFocus = audioTrackList.contains(document.activeElement) ? document.activeElement.dataset.trackId : null;' + $nl + '  audioTrackList.textContent = "";') 'audio list focus') -and $ok
     $ok = (Swap ([ref]$js) 'row.className = `track-row audio-track-row${track.selected ? " selected" : ""}`;' ('row.className = `track-row audio-track-row${track.selected ? " selected" : ""}`;' + $nl + '    row.dataset.trackId = String(trackIdValue(track));') 'audio row ids') -and $ok
+    $ghost = (Get-Content (Join-Path $here 'ghost-click.js') -Raw) -replace "`r?`n", $nl
+    $ok = (Swap ([ref]$js) 'send("controlsReady", 0);' ($ghost + 'send("controlsReady", 0);') 'controller ghost click') -and $ok
     $ok = (Swap ([ref]$js) '    audioTrackList.appendChild(row);' ('    audioTrackList.appendChild(row);' + $nl + '    if (keepFocus !== null && row.dataset.trackId === keepFocus) row.focus({ preventScroll: true });') 'audio focus restore') -and $ok
     WriteEntry 'player-ui/controls.js' ([Text.Encoding]::UTF8.GetBytes($js))
     Say "  player overlay: $(if ($ok) { 'patched' } else { 'partly patched' })"
