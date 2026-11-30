@@ -23,7 +23,7 @@
       $cur = [Convert]::ToInt32((((powercfg /q SCHEME_CURRENT SUB_VIDEO VIDEOIDLE | Select-String 'Current AC') -split ':')[1].Trim()), 16)
       if ($cur -ne $Minutes * 60) { powercfg /change monitor-timeout-ac $Minutes | Out-Null; $Ansible.Changed = $true }
 
-- name: Don't let always-open audio streams (TV HDMI audio, VB-CABLE) block sleep
+- name: Don't let always-open audio streams (TV HDMI audio) block sleep
   ansible.windows.win_powershell:
     script: |
       $Ansible.Changed = $false
