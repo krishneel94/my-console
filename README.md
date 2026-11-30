@@ -1,7 +1,7 @@
 # my-console
 
 Sets up a Windows PC as a living-room console. It boots into Playnite in fullscreen and you run everything with a
-controller. Sound goes out as Dolby Atmos to a soundbar on the TV's eARC port.
+controller. With an Atmos soundbar or receiver, all sound goes out as Dolby Atmos.
 
 ![Playnite fullscreen, games](docs/playnite-games.jpg)
 
@@ -61,9 +61,16 @@ in NuvioDeck, and the screensaver streams a shared Google Photos album (LB+RB hi
 
 ### Sound
 
-Windows' "Dolby Atmos for Home Theater" sends everything to the TV as Dolby MAT, which the TV passes to the soundbar
-over eARC. Movies with real 5.1 or 7.1 keep their channels, and Equalizer APO spreads stereo apps like YouTube and
-Spotify across all the speakers. Audio Lab (in Media) plays a test sound on each speaker, shows what every app is sending, sets the upmix levels and has a lip-sync clip.
+This part is built for a soundbar or AV receiver with Dolby Atmos, connected to the TV's eARC port or straight to the
+PC. Windows' "Dolby Atmos for Home Theater" then wraps all of the PC's audio in Dolby MAT, a lossless Dolby format
+that eARC carries, so whatever plays (stereo, 5.1 or 7.1) reaches the soundbar with its channels intact. Equalizer
+APO spreads stereo apps like YouTube and Spotify across all the speakers.
+
+Without that (no Atmos device, or a TV with plain ARC, which can't carry MAT), setup only makes the TV or receiver the
+default output and the sound stays normal PCM.
+
+Audio Lab (in Media) plays a test sound on each speaker, shows what every app is sending, sets the upmix levels and
+has a lip-sync clip.
 
 ### Power
 
