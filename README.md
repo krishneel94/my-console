@@ -6,6 +6,9 @@ come from GitHub releases.
 
 ![Playnite fullscreen, games](docs/playnite-games.jpg)
 
+> **Status:** the on-PC setup (`setup.cmd`) is new and hasn't been run on a blank PC yet. Until the first release
+> is published, use **Code > Download ZIP**; that copy leaves out the NuvioDeck keyboard fix, which needs the release build.
+
 ## Install
 
 1. Sign in on the PC with the account that will use the TV (a local account; it will sign in automatically).
