@@ -127,12 +127,14 @@
         type: dword
 
     - name: VB-CABLE as 5.1 and the default playback device
+      when: audio_mode == 'encoder'
       ansible.windows.win_powershell:
         script: |
           $k = 'C:\ProgramData\SurroundKeeper\Surround.exe'
           & $k apply 'CABLE Input'; & $k apply 'CABLE Output'; & $k default 'CABLE Input'
 
     - name: Logon tasks - encoder and fallback guard
+      when: audio_mode == 'encoder'
       ansible.windows.win_powershell:
         parameters:
           User: "{{ target_user }}"
@@ -163,6 +165,80 @@
           }
           "encoder -> $OutName, guard falls back to '$guardMatch'"
       register: audio_out
+
+    # ---- atmos mode: Windows "Dolby Atmos for Home Theater" straight to the HDMI output (no cable, no encoder)
+    - name: Atmos mode - encoder off, the Dolby output is the default device
+      when: audio_mode == 'atmos'
+      ansible.windows.win_powershell:
+        parameters:
+          OutName: "{{ out_name }}"
+        script: |
+          param($OutName)
+          $Ansible.Changed = $false
+          foreach ($t in 'Surround Encoder','Surround Guard') {
+              $task = Get-ScheduledTask -TaskName $t -ErrorAction SilentlyContinue
+              if ($task -and $task.State -ne 'Disabled') { Stop-ScheduledTask -TaskName $t -ErrorAction SilentlyContinue; Disable-ScheduledTask -TaskName $t | Out-Null; $Ansible.Changed = $true }
+          }
+          Get-Process engine -ErrorAction SilentlyContinue | Where-Object Path -like "$env:ProgramData\SurroundEncoder\*" | Stop-Process -Force
+          $match = ($OutName -replace '^\d+ - ', '' -split ' \(')[0]
+          & 'C:\ProgramData\SurroundKeeper\Surround.exe' default $match
+      register: audio_out
+
+    - name: Atmos mode - Dolby Access (Microsoft Store, free; provides "Dolby Atmos for Home Theater")
+      when: audio_mode == 'atmos'
+      ansible.windows.win_powershell:
+        parameters:
+          User: "{{ target_user }}"
+          ProfileDir: "{{ target_profile }}"
+        script: |
+          param($User, $ProfileDir)
+          $Ansible.Changed = $false
+          if (Get-AppxPackage -AllUsers DolbyLaboratories.DolbyAccess) { 'already installed'; return }
+          $w = "$ProfileDir\AppData\Local\Microsoft\WindowsApps\winget.exe"
+          $log = "$env:ProgramData\ControllerSetup\dolby-install.log"
+          $a = New-ScheduledTaskAction -Execute "$env:WINDIR\System32\conhost.exe" -Argument "--headless cmd /c `"`"$w`" install --id 9N0866FS04W8 -s msstore --accept-package-agreements --accept-source-agreements --disable-interactivity > `"$log`" 2>&1`""
+          $p = New-ScheduledTaskPrincipal -UserId "$env:COMPUTERNAME\$User" -LogonType Interactive
+          Register-ScheduledTask -TaskName ControllerSetupDolby -Action $a -Principal $p -Force | Out-Null
+          Start-ScheduledTask ControllerSetupDolby
+          for ($i = 0; $i -lt 60; $i++) { Start-Sleep 5; if ((Get-ScheduledTask ControllerSetupDolby).State -ne 'Running') { break } }
+          Unregister-ScheduledTask ControllerSetupDolby -Confirm:$false
+          if (-not (Get-AppxPackage -AllUsers DolbyLaboratories.DolbyAccess)) { throw "Dolby Access did not install (is $User signed in?): $(Get-Content $log -Raw -ErrorAction SilentlyContinue)" }
+          $Ansible.Changed = $true; 'installed'
+
+    - name: Atmos mode - Equalizer APO installer
+      when: audio_mode == 'atmos' and enable_stereo_upmix | bool
+      ansible.windows.win_get_url:
+        url: "{{ equalizerapo_url }}"
+        dest: 'C:\ProgramData\ControllerSetup\EqualizerAPO-x64.exe'
+        checksum: "{{ equalizerapo_sha256 }}"
+        checksum_algorithm: sha256
+
+    - name: Atmos mode - install Equalizer APO and the stereo-only upmix
+      when: audio_mode == 'atmos' and enable_stereo_upmix | bool
+      block:
+        - name: Install Equalizer APO (silent; it is attached to the output in a manual step, see the summary)
+          ansible.windows.win_powershell:
+            script: |
+              $Ansible.Changed = $false
+              if (Test-Path 'C:\Program Files\EqualizerAPO\EqualizerAPO.dll') { 'already installed'; return }
+              $p = Start-Process 'C:\ProgramData\ControllerSetup\EqualizerAPO-x64.exe' -ArgumentList '/S' -PassThru
+              for ($i = 0; $i -lt 90; $i++) { Start-Sleep 2; Get-Process DeviceSelector -ErrorAction SilentlyContinue | Stop-Process -Force; if ($p.HasExited) { break } }
+              if (-not (Test-Path 'C:\Program Files\EqualizerAPO\EqualizerAPO.dll')) { throw 'Equalizer APO install failed' }
+              # DeviceSelector needs to be told where its Qt plugins are
+              Set-Content 'C:\Program Files\EqualizerAPO\qt.conf' "[Paths]`r`nPlugins = qt"
+              $Ansible.Changed = $true; 'installed'
+
+        - name: Stereo-only upmix config
+          ansible.windows.win_copy:
+            src: files/apps/eqapo-upmix.txt
+            dest: 'C:\Program Files\EqualizerAPO\config\config.txt'
+
+        - name: Is Equalizer APO attached to the Dolby output?
+          ansible.windows.win_powershell:
+            script: |
+              $Ansible.Changed = $false
+              [bool](Get-ChildItem 'HKLM:\SOFTWARE\EqualizerAPO\Child APOs' -ErrorAction SilentlyContinue)
+          register: eapo_attached
 
 - name: Sound meters - sources
   ansible.windows.win_copy:

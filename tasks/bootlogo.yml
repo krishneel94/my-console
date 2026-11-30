@@ -46,3 +46,17 @@
       if ($o -notmatch "Completed action 'enable-bcdedit' successfully") { throw "HackBGRT install failed:`n$o" }
       ($o -split "`r?`n" | Where-Object { $_ -match 'Installed image|enabled correctly' }) -join '; '
   register: bootlogo_out
+
+# Windows Boot Manager moves itself back in front of HackBGRT at every boot on some boards (seen on the ASUS
+# Pro B550M-C), so the reliable fix is in the BIOS: Boot Option #1 = HackBGRT, and Boot Logo Display = Disabled
+# (hides the board's own logo that shows before anything on disk runs). This only tries the software route.
+- name: Put HackBGRT first in the firmware boot order (the BIOS may undo this)
+  ansible.windows.win_powershell:
+    script: |
+      $Ansible.Changed = $false
+      $id = ((bcdedit /enum firmware | Out-String) -split "`r?`n`r?`n" | Where-Object { $_ -match 'HackBGRT' } | ForEach-Object { if ($_ -match 'identifier\s+(\{[^}]+\})') { $matches[1] } }) | Select-Object -First 1
+      if (-not $id) { 'HackBGRT boot entry not found'; return }
+      $first = ((bcdedit /enum '{fwbootmgr}' | Select-String '\{[0-9a-f-]{36}\}|\{bootmgr\}' | Select-Object -Skip 1 -First 1).Matches.Value)
+      if ($first -ne $id) { bcdedit /set '{fwbootmgr}' displayorder $id /addfirst | Out-Null; $Ansible.Changed = $true }
+      "HackBGRT boot entry $id first (set BIOS Boot Option #1 = HackBGRT if the ASUS logo still shows)"
+
