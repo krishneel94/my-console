@@ -10,21 +10,21 @@ Step '.NET Desktop Runtime (DS4Windows)' {
     if ($xinput) { Skip 'Xbox controller: not needed'; return }
     $major = if ($M -and $M.ds4 -and $M.ds4.dotnetDesktop) { $M.ds4.dotnetDesktop.Split('.')[0] } else { '8' }
     if (Get-ChildItem 'C:\Program Files\dotnet\shared\Microsoft.WindowsDesktop.App' -Directory -Filter "$major.*" -ErrorAction SilentlyContinue) { return }
-    Install-Exe (Get-Download "https://aka.ms/dotnet/$major.0/windowsdesktop-runtime-win-x64.exe" "windowsdesktop-runtime-$major-x64.exe") '/install /quiet /norestart'
+    Install-Exe (Get-Download "https://aka.ms/dotnet/$major.0/windowsdesktop-runtime-win-x64.exe" "windowsdesktop-runtime-$major-x64.exe" -Signer 'Microsoft Corporation') '/install /quiet /norestart'
 }
 
 Step 'ViGEmBus (virtual controller driver)' {
     if ($xinput) { Skip 'Xbox controller: not needed'; return }
     if (Test-Path "$env:WINDIR\System32\drivers\ViGEmBus.sys") { return }
     $a = Get-GitHubAsset $Cfg.vigembus_repo '(?i)x64.*\.exe$'
-    Install-Exe (Get-Download $a.Url $a.Name $a.Sha256) '/quiet /norestart'
+    Install-Exe (Get-Download $a.Url $a.Name $a.Sha256 -Signer 'Nefarius') '/quiet /norestart'
 }
 
 Step 'HidHide (hides the real controller from games)' {
     if ($xinput) { Skip 'Xbox controller: not needed'; return }
     if (Test-Path $hidhideCli) { return }
     $a = Get-GitHubAsset $Cfg.hidhide_repo '(?i)x64.*\.exe$'
-    Install-Exe (Get-Download $a.Url $a.Name $a.Sha256) '/quiet /norestart'
+    Install-Exe (Get-Download $a.Url $a.Name $a.Sha256 -Signer 'Nefarius') '/quiet /norestart'
     $Run.Reboot = $true
 }
 

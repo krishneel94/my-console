@@ -27,8 +27,7 @@ Step 'NuvioDeck keyboard fix' {
 Step 'NuvioDeck patch (controller menus, PlayStation icons)' {
     if (-not ($Cfg.nuviodeck -and $Cfg.nuviodeck_patch)) { Skip 'off'; return }
     Copy-Changed "$Root\files\nuviodeck" $patchDir
-    & icacls $patchDir /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' /C /Q | Out-Null
-    & icacls "$patchDir\*" /reset /T /C /Q | Out-Null
+    Protect-Dir $patchDir
     New-Item -ItemType Directory "$patchDir\requests" -Force | Out-Null
     if ($Cfg.controller -eq 'xbox') { if (-not (Test-Path "$patchDir\xbox")) { Set-Content "$patchDir\xbox" '' } } else { Remove-Item "$patchDir\xbox" -ErrorAction SilentlyContinue }
     & icacls "$patchDir\requests" /grant '*S-1-5-32-545:(OI)(CI)M' /C /Q | Out-Null

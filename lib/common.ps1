@@ -30,15 +30,30 @@ function Step([string]$StepName, [scriptblock]$StepBody) {
 
 function Get-Sha256([string]$Path) { (Get-FileHash $Path -Algorithm SHA256).Hash.ToLower() }
 
-# Download to the cache (kept between runs); verified against a sha256 when one is given.
-function Get-Download([string]$Url, [string]$Name, [string]$Sha256 = '', [string]$Agent = 'my-console') {
+# Download to the cache, verified against a sha256 and/or the publisher's code signature.
+function Get-Download([string]$Url, [string]$Name, [string]$Sha256 = '', [string]$Signer = '', [string]$Agent = 'my-console') {
     $dest = Join-Path $Cache $Name
-    if ((Test-Path $dest) -and (-not $Sha256 -or (Get-Sha256 $dest) -eq $Sha256.ToLower())) { return $dest }
-    New-Item -ItemType Directory $Cache -Force | Out-Null
-    Invoke-WebRequest -Uri $Url -OutFile "$dest.part" -UseBasicParsing -UserAgent $Agent
-    if ($Sha256 -and (Get-Sha256 "$dest.part") -ne $Sha256.ToLower()) { Remove-Item "$dest.part"; throw "checksum mismatch for $Name" }
-    Move-Item "$dest.part" $dest -Force
+    if (-not (Test-Path $dest) -or ($Sha256 -and (Get-Sha256 $dest) -ne $Sha256.ToLower())) {
+        Invoke-WebRequest -Uri $Url -OutFile "$dest.part" -UseBasicParsing -UserAgent $Agent
+        if ($Sha256 -and (Get-Sha256 "$dest.part") -ne $Sha256.ToLower()) { Remove-Item "$dest.part"; throw "checksum mismatch for $Name" }
+        Move-Item "$dest.part" $dest -Force
+    }
+    if ($Signer) {
+        $sig = Get-AuthenticodeSignature $dest
+        if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch $Signer) { Remove-Item $dest; throw "$Name is not signed by $Signer" }
+    }
     $dest
+}
+
+# Only admins and SYSTEM may change it (setup runs what's inside as admin); users may read, and write the files named.
+function Protect-Dir([string]$Path, [string[]]$UserFiles = @()) {
+    New-Item -ItemType Directory $Path -Force | Out-Null
+    & icacls $Path /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' /C /Q | Out-Null
+    & icacls "$Path\*" /reset /T /C /Q 2>&1 | Out-Null
+    foreach ($f in $UserFiles) {
+        if (-not (Test-Path "$Path\$f")) { New-Item "$Path\$f" -ItemType File | Out-Null }
+        & icacls "$Path\$f" /grant '*S-1-5-32-545:M' /C /Q | Out-Null
+    }
 }
 
 # Latest GitHub release asset matching a regex, with GitHub's sha256 digest when it has one.
