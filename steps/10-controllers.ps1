@@ -1,22 +1,27 @@
-# Controllers: ViGEmBus + HidHide (latest), DS4Windows (snapshot copy or latest release), HidHide hiding the real
-# controllers from games, JoyXoff and its profiles (snapshot only: it's a paid app), and the snapshot's logon tasks.
+# Controllers. PlayStation / Switch pads: ViGEmBus + HidHide (latest), DS4Windows (snapshot copy or latest release)
+# turning them into an Xbox pad, HidHide hiding the real one from games. Xbox (XInput) pads need none of that.
+# JoyXoff and its profiles come from the snapshot only (it's a paid app), as do its logon tasks.
 $hidhideCli = 'C:\Program Files\Nefarius Software Solutions\HidHide\x64\HidHideCLI.exe'
 $ds4Dir = 'C:\Program Files\DS4Windows'
 $ds4Exe = "$ds4Dir\DS4Windows.exe"
+$xinput = $Cfg.controller -eq 'xbox'
 
 Step '.NET Desktop Runtime (DS4Windows)' {
+    if ($xinput) { Skip 'Xbox controller: not needed'; return }
     $major = if ($M -and $M.ds4 -and $M.ds4.dotnetDesktop) { $M.ds4.dotnetDesktop.Split('.')[0] } else { '8' }
     if (Get-ChildItem 'C:\Program Files\dotnet\shared\Microsoft.WindowsDesktop.App' -Directory -Filter "$major.*" -ErrorAction SilentlyContinue) { return }
     Install-Exe (Get-Download "https://aka.ms/dotnet/$major.0/windowsdesktop-runtime-win-x64.exe" "windowsdesktop-runtime-$major-x64.exe") '/install /quiet /norestart'
 }
 
 Step 'ViGEmBus (virtual controller driver)' {
+    if ($xinput) { Skip 'Xbox controller: not needed'; return }
     if (Test-Path "$env:WINDIR\System32\drivers\ViGEmBus.sys") { return }
     $a = Get-GitHubAsset $Cfg.vigembus_repo '(?i)x64.*\.exe$'
     Install-Exe (Get-Download $a.Url $a.Name $a.Sha256) '/quiet /norestart'
 }
 
 Step 'HidHide (hides the real controller from games)' {
+    if ($xinput) { Skip 'Xbox controller: not needed'; return }
     if (Test-Path $hidhideCli) { return }
     $a = Get-GitHubAsset $Cfg.hidhide_repo '(?i)x64.*\.exe$'
     Install-Exe (Get-Download $a.Url $a.Name $a.Sha256) '/quiet /norestart'
@@ -35,6 +40,7 @@ Step 'Controller drivers from the snapshot' {
 }
 
 Step 'DS4Windows' {
+    if ($xinput) { Skip 'Xbox controller: not needed'; return }
     if ($M -and $M.ds4) {
         if ($Restore -or -not (Test-Path $ds4Exe)) { Stop-App DS4Windows; Copy-Changed "$Snap\DS4Windows\program" $ds4Dir }
         if ($Restore -and $M.ds4.hasAppData) { Copy-Changed "$Snap\DS4Windows\appdata" "$Roaming\DS4Windows" }
@@ -56,6 +62,7 @@ Step 'DS4Windows' {
 }
 
 Step 'HidHide: allow DS4Windows, hide the controllers' {
+    if ($xinput) { Skip 'Xbox controller: not needed'; return }
     if (-not (Test-Path $hidhideCli)) { Skip 'HidHide needs a restart first'; return }
     $apps = @($ds4Exe)
     if ($M -and $M.hidhide) { $apps += @($M.hidhide.apps | ForEach-Object { From-Snapshot $_ } | Where-Object { $_ -notlike '*DS4Windows.exe' }) }
