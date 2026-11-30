@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Builds the PlayStation-glyph NuvioDeck jar into files/build/ (git-ignored) for tasks/nuviodeck.yml.
+# Rebuilds files/nuviodeck/hintbar/ (the PlayStation-glyph hint bar classes that files/nuviodeck/patch.ps1 swaps in)
+# when a NuvioDeck release changes ControllerHintToolbar.kt. Bump ND_TAG/ND_COMMIT/ND_JAR_SHA256/KOTLIN_* first.
 #
 #   ./build-nuviodeck-ps.sh                       # base jars from the [source] PC in inventory.ini
 #   NUVIODECK_HOST=admin@192.168.1.80 ./build-nuviodeck-ps.sh
 #   NUVIODECK_APP_DIR=/path/to/NuvioDeck/app ./build-nuviodeck-ps.sh   # a local copy of the app\ folder
 #
 # How: a "class patch", not a full Gradle build (that needs the Android SDK, iOS/native toolchains and
-# release secrets). Only ControllerHintToolbar.kt changes (files/apps/nuviodeck-ps-glyphs.patch), so we
+# release secrets). Only ControllerHintToolbar.kt changes (files/nuviodeck/hintbar.patch), so we
 #   1. take the official v0.1.36 jars (from a PC with v0.1.36 installed; the original backup is used if
 #      that PC already has the patched jar) and check the app jar's sha256,
 #   2. compile the stock v0.1.36 ControllerHintToolbar.kt with kotlinc 2.4.10 + the Compose plugin
@@ -25,8 +26,7 @@ ND_JAR_SHA256=d49d3b7caf12b6e8e9b4b7c379800b30cc7032a06f1479a9729fbbe7ac1b81bb  
 KOTLIN_VERSION=2.4.10
 KOTLIN_SHA256=473dd66c7a3ef4b182065b3da670466c1bf2773a9dbb0ed8b33a39fe9d4f876d
 SRC_FILE=composeApp/src/commonMain/kotlin/com/nuvio/app/controller/ControllerHintToolbar.kt
-PATCH=$repo/files/apps/nuviodeck-ps-glyphs.patch
-UI_PATCH=$repo/files/apps/nuviodeck-ps-player-ui.patch   # the video player's overlay is HTML/JS: player-ui/controls.js
+PATCH=$repo/files/nuviodeck/hintbar.patch
 OUT_DIR=$repo/files/build
 WORK=$OUT_DIR/nuviodeck-ps-work
 mkdir -p "$WORK"
@@ -129,46 +129,20 @@ git -C "$SRC" apply "$PATCH"
 compile "$WORK/classes-ps"
 git -C "$SRC" checkout -q -f "$ND_TAG"
 
-say "Applying $(basename "$UI_PATCH") to the player overlay"
-rm -rf "$WORK/ui" && mkdir -p "$WORK/ui/player-ui"
-python3 -I -c 'import sys, zipfile; open(sys.argv[2], "wb").write(zipfile.ZipFile(sys.argv[1]).read("player-ui/controls.js"))' "$BASE/$appjar" "$WORK/ui/player-ui/controls.js"
-(cd "$WORK/ui" && patch -s -p1 < "$UI_PATCH") || die "player overlay patch does not apply to $ND_TAG"
-
-say "Patching the jar"
-out=$OUT_DIR/$appjar
-python3 -I - "$BASE/$appjar" "$WORK/classes-stock" "$WORK/classes-ps" "$out" "$WORK/ui/player-ui/controls.js" <<'EOF'
-import os, sys, zipfile
-src, stock, new, out, ui_js = sys.argv[1:6]
-def classes(d):
-    r = {}
+say "Writing files/nuviodeck/hintbar"
+python3 -I - "$WORK/classes-stock" "$WORK/classes-ps" "$repo/files/nuviodeck" <<'EOF'
+import hashlib, os, shutil, sys
+stock, new, dest = sys.argv[1:4]
+def walk(d):
     for root, _, files in os.walk(d):
         for f in files:
             p = os.path.join(root, f)
-            r[os.path.relpath(p, d).replace(os.sep, '/')] = open(p, 'rb').read()
-    return r
-old, add = classes(stock), classes(new)   # old = every class the stock source file produced
-zin = zipfile.ZipFile(src)
-tmp = out + '.tmp'
-with zipfile.ZipFile(tmp, 'w') as zout:
-    for info in zin.infolist():
-        if info.filename in old:
-            continue
-        data = open(ui_js, 'rb').read() if info.filename == 'player-ui/controls.js' else zin.read(info)
-        zout.writestr(info, data, compress_type=info.compress_type)
-    for name in sorted(add):
-        zi = zipfile.ZipInfo(name, date_time=(1980, 2, 1, 0, 0, 0))
-        zi.compress_type = zipfile.ZIP_DEFLATED
-        zi.external_attr = 0o644 << 16
-        zout.writestr(zi, add[name])
-os.replace(tmp, out)
-z = zipfile.ZipFile(out)
-assert z.testzip() is None
-n_src = sum(1 for n in zin.namelist() if n.endswith('.class'))
-n_out = sum(1 for n in z.namelist() if n.endswith('.class'))
-print(f'    removed {len(old)} classes, added {len(add)}: {n_src} -> {n_out} classes; player-ui/controls.js patched')
-for name in sorted(add):
-    print('     ', name)
+            yield os.path.relpath(p, d).replace(os.sep, '/'), p
+shutil.rmtree(os.path.join(dest, 'hintbar'), ignore_errors=True)
+for rel, p in walk(new):
+    out = os.path.join(dest, 'hintbar', rel); os.makedirs(os.path.dirname(out), exist_ok=True); shutil.copyfile(p, out)
+lines = sorted(f"{hashlib.sha256(open(p, 'rb').read()).hexdigest()} {rel}" for rel, p in walk(stock))
+open(os.path.join(dest, 'hintbar-stock.sha256'), 'w').write('\n'.join(lines) + '\n')
+print(f'    {len(lines)} stock classes fingerprinted')
 EOF
-sha256sum "$out" | awk '{print $1}' > "$out.sha256"
-echo "$appjar" > "$OUT_DIR/nuviodeck-ps.jarname"
-say "Done: $out ($(du -h "$out" | cut -f1), sha256 $(cat "$out.sha256"))"
+say "Done"
