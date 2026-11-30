@@ -21,6 +21,33 @@ Step 'RustDesk remote access' {
     "ID $id"
 }
 
+Step 'SSH access (key only)' {
+    if (-not $Cfg.ssh_key) { Skip 'off'; return }
+    if ((Get-WindowsCapability -Online -Name 'OpenSSH.Server*').State -ne 'Installed') { Add-WindowsCapability -Online -Name 'OpenSSH.Server~~~~0.0.1.0' | Out-Null; Changed }
+    Set-Service sshd -StartupType Automatic; Start-Service sshd
+    $fw = Get-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -ErrorAction SilentlyContinue
+    if (-not $fw) { New-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -DisplayName 'OpenSSH Server (sshd)' -Direction Inbound -Protocol TCP -LocalPort 22 -Action Allow -Profile Private | Out-Null; Changed }
+    elseif ("$($fw.Profile)" -ne 'Private') { Set-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -Profile Private; Changed }     # home network only
+    # its own admin account: the console account has no password, which never works over the network
+    $name = $Cfg.ssh_user
+    if (-not (Get-LocalUser $name -ErrorAction SilentlyContinue)) {
+        $bytes = New-Object byte[] 24; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+        $pw = ConvertTo-SecureString ([Convert]::ToBase64String($bytes) + 'aA1!') -AsPlainText -Force     # random, never shown: key login only
+        New-LocalUser $name -Password $pw -PasswordNeverExpires -AccountNeverExpires -Description 'SSH admin (key login only)' | Out-Null; Changed
+    }
+    if (-not (Get-LocalGroupMember -SID 'S-1-5-32-544' | Where-Object Name -like "*\$name")) { Add-LocalGroupMember -SID 'S-1-5-32-544' -Member $name; Changed }
+    Set-Reg 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon\SpecialAccounts\UserList' $name 0      # not on the sign-in screen
+    $keys = "$env:ProgramData\ssh\administrators_authorized_keys"
+    if (-not ((Test-Path $keys) -and (Select-String $keys -SimpleMatch $Cfg.ssh_key.Trim() -Quiet))) { Add-Content $keys $Cfg.ssh_key.Trim() -Encoding Ascii; Changed }
+    & icacls $keys /inheritance:r /grant '*S-1-5-32-544:F' /grant '*S-1-5-18:F' /C /Q | Out-Null
+    $conf = "$env:ProgramData\ssh\sshd_config"
+    if ((Get-Content $conf -Raw) -notmatch '(?m)^PasswordAuthentication no') {
+        Set-Content $conf (@('PasswordAuthentication no') + (Get-Content $conf)) -Encoding Ascii; Restart-Service sshd; Changed
+    }
+    if ((Get-NetConnectionProfile | Select-Object -First 1).NetworkCategory -eq 'Public') { Note 'The network is set to Public, so SSH is blocked: switch it to Private in Settings > Network.' }
+    "ssh $name@$env:COMPUTERNAME"
+}
+
 Step 'Sleep and Wake-on-LAN' {
     if (-not $Cfg.sleep) { Skip 'off'; return }
     $ac = { param($sub, $setting) [Convert]::ToInt32((((powercfg /q SCHEME_CURRENT $sub $setting | Select-String 'Current AC') -split ':')[1].Trim()), 16) }

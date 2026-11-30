@@ -58,8 +58,10 @@ if (-not $Unattended -and ($Configure -or -not $saved)) {
     Ask autologon 'Sign in automatically, no password? (anyone at the PC gets in; a blank password never works over the network)' -YesNo
     Ask block_windows_updates 'Turn off Windows Update (a console that never restarts itself)?' -YesNo
     Ask rustdesk 'Install RustDesk for remote access?' -YesNo
+    Ask ssh_key 'SSH from another computer: paste a public key or its file path (blank = no SSH)'
+    if ($Cfg.ssh_key -and (Test-Path $Cfg.ssh_key)) { $Cfg.ssh_key = (Get-Content $Cfg.ssh_key -Raw).Trim() }
     Ask snapshot 'Snapshot (captured.tgz) with your own Playnite library and profiles'
-    $keep = 'user', 'controller', 'autologon', 'console_name', 'console_welcome', 'album_link', 'intro', 'boot_logo', 'block_windows_updates', 'rustdesk', 'snapshot'
+    $keep = 'user', 'controller', 'autologon', 'console_name', 'console_welcome', 'album_link', 'intro', 'boot_logo', 'block_windows_updates', 'rustdesk', 'ssh_key', 'snapshot'
     $out = [ordered]@{}; if ($saved) { foreach ($p in $saved.PSObject.Properties) { $out[$p.Name] = $p.Value } }
     foreach ($k in $keep) { $out[$k] = $Cfg[$k] }
     $out | ConvertTo-Json | Set-Content $settingsFile -Encoding UTF8

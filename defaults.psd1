@@ -19,6 +19,8 @@
     sound           = $true       # Dolby Atmos for Home Theater + Equalizer APO stereo upmix + Audio Lab
     stereo_upmix    = $true
     rustdesk        = $false      # remote access (asked on the first run)
+    ssh_key         = ''          # SSH public key: turns on SSH for its own key-only admin account (asked on the first run)
+    ssh_user        = 'sshadmin'
     sleep           = $true
     sleep_minutes   = 30
     display_off_minutes = 0       # 0 = never; Windows stops the photo screensaver when the display turns off
