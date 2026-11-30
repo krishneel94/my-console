@@ -115,9 +115,16 @@
           output_mode=ac3
           bitrate={{ (m.audio.bitrate if ((m.audio | default(none)) and m.audio.bitrate) else ac3enc_bitrate) }}
           latency={{ ac3enc_latency }}
-          # Dynamic Surround: stereo inside the 5.1 stream is upmixed, real 5.1 passes untouched
+          # off = channels 1:1; surround = Dynamic Surround (upmixes stereo inside the 5.1 stream)
           upmix={{ (m.audio.upmix if ((m.audio | default(none)) and m.audio.upmix) else ac3enc_upmix) }}
       register: enc_conf
+
+    - name: VB-CABLE buffer {{ vbcable_latency_samples }} samples (less audio delay; the driver reads it at boot)
+      ansible.windows.win_regedit:
+        path: HKLM:\SOFTWARE\VB-Audio\Cable
+        name: VBAudioCableWDM_Latency
+        data: "{{ vbcable_latency_samples }}"
+        type: dword
 
     - name: VB-CABLE as 5.1 and the default playback device
       ansible.windows.win_powershell:
