@@ -6,18 +6,24 @@ come from GitHub releases.
 
 ![Playnite fullscreen, games](docs/playnite-games.jpg)
 
-> **Status:** the on-PC setup (`setup.cmd`) is new and hasn't been run on a blank PC yet. Until the first release
-> is published, use **Code > Download ZIP**; that copy leaves out the NuvioDeck keyboard fix, which needs the release build.
+> **Status:** this setup is new and hasn't been run on a blank PC yet.
 
 ## Install
 
 1. Sign in on the PC with the account that will use the TV (a local account; it will sign in automatically).
-2. Download the latest `my-console-<version>.zip` from [Releases](../../releases), unzip it, double-click `setup.cmd`.
+2. Open PowerShell as administrator (right-click Start > Terminal (Admin)) and paste:
+
+   ```powershell
+   irm https://raw.githubusercontent.com/krishneel94/my-console/main/install.ps1 | iex
+   ```
+
+   Or download `my-console-<version>.zip` from [Releases](../../releases), unzip it and double-click `setup.cmd`.
 3. Answer a few questions (all optional): the name on the Playnite profile, a lock-screen greeting, a Google Photos
    album for the screensaver, a boot intro and logo, whether to turn off Windows Update, whether to add RustDesk.
 4. Restart when it's done. Then follow the one-time steps it prints (Dolby Atmos switch, Equalizer APO).
 
-Re-run `setup.cmd` any time; it only changes what isn't set up yet. `setup.cmd -Configure` asks the questions again.
+Run it again any time; it only changes what isn't set up yet. `setup.cmd -Configure` (in `C:\ProgramData\my-console\app`)
+asks the questions again.
 
 ## Updates
 
