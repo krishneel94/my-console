@@ -3,7 +3,8 @@
 collections/
 __pycache__/
 
-# your machines (copy inventory.example.ini)
+# your machines and personal settings/assets: keep private/ in its own private repo
+private/
 inventory.ini
 
 # captured bundle: contains sign-ins (Nuvio/NuvioDeck), API keys, the album link - never commit

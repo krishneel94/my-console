@@ -14,6 +14,10 @@
     hidhide_cli: 'C:\Program Files\Nefarius Software Solutions\HidHide\x64\HidHideCLI.exe'
 
   pre_tasks:
+    - name: Load personal settings (private/settings.yml, written by ./rollout.sh)
+      when: lookup('ansible.builtin.fileglob', playbook_dir + '/private/settings.yml')
+      ansible.builtin.include_vars: private/settings.yml
+
     - name: Load capture manifest
       ansible.builtin.set_fact:
         m: "{{ lookup('ansible.builtin.file', captured + '/manifest.json') | from_json }}"
@@ -448,12 +452,16 @@
       when: enable_sleep | bool
       ansible.builtin.include_tasks: tasks/power.yml
 
-    - name: Custom boot logo (opt-in)
-      when: enable_boot_logo | bool
+    - name: Custom boot logo
+      when: boot_logo_image | length > 0
       ansible.builtin.include_tasks: tasks/bootlogo.yml
 
     - name: Console-style sign-in (autologon, no password, Playnite as shell)
       ansible.builtin.include_tasks: tasks/kiosk.yml
+
+    - name: Personal touches (Solaris name and greeting)
+      when: console_name | length > 0 or console_welcome | length > 0
+      ansible.builtin.include_tasks: tasks/branding.yml
 
     - name: Console desktop (startup apps, taskbar, icons)
       when: console_desktop | bool
@@ -507,7 +515,7 @@
           - "Sound output: {{ tvout.output[0].output | default('skipped') }}{{ ' (takes Dolby Atmos)' if (tvout.output[0].atmos | default(false)) else ' (no Dolby Atmos/MAT support found: plain stereo/5.1 PCM)' }}"
           - "Sound, one-time clicks on the PC: (1) Settings > System > Sound > {{ tvout.output[0].output | default('TV output') }} > Spatial sound = Dolby Atmos for Home Theater; (2) {{ 'Equalizer APO already attached' if (eapo_attached.output[0] | default(false)) else 'run C:\\Program Files\\EqualizerAPO\\DeviceSelector.exe, tick the TV output, OK, restart' }}. Then open Audio Lab (Playnite > Media) to test the speakers."
           - "Wake-on-LAN (send a magic packet to): {{ wol_out.output | default(['skipped']) | join(', ') }}"
-          - "Boot logo: {{ bootlogo_out.output[-1] | default('off (enable_boot_logo=false)') }}"
+          - "Boot logo: {{ bootlogo_out.output[-1] | default('off (no boot_logo_image)') }}"
           - "RustDesk ID: {{ rd_id.output[-1] | default('skipped') }}{{ '' if (rustdesk_password | length > 0) else '  (no RUSTDESK_PASSWORD given: permanent password not set)' }}"
           - "Sign-in: {{ 'auto, ' if kiosk_autologon | bool else '' }}{{ 'no password, ' if kiosk_passwordless | bool else '' }}{{ kiosk_out.output[-1] | default('Explorer shell') }}"
           - "Settings restored this run: {{ restore_settings }}"

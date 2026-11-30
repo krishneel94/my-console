@@ -34,7 +34,6 @@ display_off_minutes: 0        # 0 = never; Windows stops the photo screensaver w
 kiosk_autologon: true          # sign in automatically at boot
 kiosk_passwordless: true       # blank password (usable only at the PC itself, never over the network)
 kiosk_playnite_shell: true     # Playnite replaces Explorer for this user (other accounts keep Explorer)
-enable_intro: true             # waving-flag intro (files/apps/intro.frames) before Playnite; any button skips
 kiosk_explorer_behind: true    # start Explorer behind Playnite (never seen; Store apps / Dolby Access / Settings need it)
 playnite_horizontal_layout: true  # Playnite fullscreen always starts in the horizontal layout (reset at every sign-in)
 
@@ -48,8 +47,14 @@ startup_disable_folder: [Playnite.lnk]          # the boot launcher starts Playn
 startup_disable_common: [Tailscale.lnk]
 startup_disable_tasks: [AMDInstallUEP, ModifyLinkUpdate, StartDVR, 'OneDrive Startup Task-*']
 
-# ---- custom boot logo (HackBGRT) - changes boot entries, so opt-in; needs Secure Boot + BitLocker off
-enable_boot_logo: false
+# ---- personal touches: set in private/settings.yml (./rollout.sh asks on first run); blank = leave as is / off
+console_name: ''               # Solaris profile name, e.g. "Krish & Vee"
+console_welcome: ''            # Solaris lock-screen greeting, e.g. "Welcome back"
+intro_frames: ''               # boot intro (packed JPEG frames, see files/apps/ConsoleIntro.cs); blank = no intro
+boot_logo_image: ''            # PNG for the boot logo (HackBGRT); blank = keep the Windows/BIOS logo
+album_link: ''                 # shared Google Photos album for the screensaver; blank = use the capture's, or skip
+
+# ---- custom boot logo (HackBGRT) - changes boot entries; needs Secure Boot + BitLocker off. On when boot_logo_image is set.
 boot_logo_width: 640           # px; the logo is centred on black
 hackbgrt_version: 2.6.0
 hackbgrt_url: https://github.com/Metabolix/HackBGRT/releases/download/v2.6.0/HackBGRT-2.6.0.zip
