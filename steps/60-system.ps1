@@ -35,7 +35,7 @@ Step 'SSH access (key only)' {
         $pw = ConvertTo-SecureString ([Convert]::ToBase64String($bytes) + 'aA1!') -AsPlainText -Force     # random, never shown: key login only
         New-LocalUser $name -Password $pw -PasswordNeverExpires -AccountNeverExpires -Description 'SSH admin (key login only)' | Out-Null; Changed
     }
-    if (-not (Get-LocalGroupMember -SID 'S-1-5-32-544' | Where-Object Name -like "*\$name")) { Add-LocalGroupMember -SID 'S-1-5-32-544' -Member $name; Changed }
+    Add-ToAdmins $name
     Set-Reg 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon\SpecialAccounts\UserList' $name 0      # not on the sign-in screen
     $keys = "$env:ProgramData\ssh\administrators_authorized_keys"
     if (-not ((Test-Path $keys) -and (Select-String $keys -SimpleMatch $Cfg.ssh_key.Trim() -Quiet))) { Add-Content $keys $Cfg.ssh_key.Trim() -Encoding Ascii; Changed }

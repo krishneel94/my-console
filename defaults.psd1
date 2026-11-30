@@ -27,6 +27,7 @@
     block_windows_updates = $false  # asked on the first run
     xbox_mode       = $true       # Windows' Xbox mode via ViVeTool (build 26200.8457+)
     autologon       = $true       # sign in automatically with no password, like a console (asked on the first run)
+    console_admin   = $true       # the console account is an administrator, so admin prompts work from the couch (asked)
     console_shell   = $true       # boot straight into Playnite fullscreen (Explorer starts behind it)
     horizontal_layout = $true     # Playnite fullscreen always starts in the horizontal layout
     console_desktop = $true       # auto-hide taskbar, black desktop, no icons, trimmed startup apps
