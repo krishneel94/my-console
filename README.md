@@ -5,8 +5,6 @@ controller. With an Atmos soundbar or receiver, all sound goes out as Dolby Atmo
 
 ![Playnite fullscreen, games](docs/playnite-games.jpg)
 
-This setup is new and hasn't been tried on a blank PC yet.
-
 ## Install
 
 1. Sign in on the PC with the local account that will use the TV.
