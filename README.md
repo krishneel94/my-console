@@ -3,6 +3,8 @@
 Turns a Windows PC into a living-room console and rebuilds the same setup on another PC with one command.
 It snapshots a PC that's already set up, then replays it onto a new one with Ansible over SSH (from Linux or WSL).
 
+![Playnite fullscreen, games](docs/playnite-games.jpg)
+
 ## What you get
 
 **Boot and shell**
@@ -26,11 +28,15 @@ It snapshots a PC that's already set up, then replays it onto a new one with Ans
 - Mouse pointer auto-hide in Nuvio/NuvioDeck, Spotify, RustDesk.
 - Screensaver that streams a shared Google Photos album without saving anything (LB+RB hides a photo).
 
+![Playnite fullscreen, media](docs/playnite-media.jpg)
+
 **Sound**
 - Windows "Dolby Atmos for Home Theater" sends all audio to the TV as lossless Dolby MAT; an eARC TV passes it to the
   soundbar. Real 5.1/7.1 stays discrete.
 - Equalizer APO upmixes stereo-only apps (YouTube, Spotify, web streaming) to every speaker.
 - Audio Lab (in Playnite) tests each speaker, shows what every app is playing, tunes the upmix and has a lip-sync clip.
+
+![Audio Lab](docs/audio-lab.jpg)
 
 **Power**
 - Sleeps after 30 minutes idle, wakes with Wake-on-LAN.
