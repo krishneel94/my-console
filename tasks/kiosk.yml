@@ -78,15 +78,18 @@
       ProfileDir: "{{ target_profile }}"
       Intro: "{{ enable_intro | bool }}"
       Horizontal: "{{ playnite_horizontal_layout | bool }}"
+      ExplorerBehind: "{{ kiosk_explorer_behind | bool }}"
     script: |
-      param($Sid, $ProfileDir, [bool]$Intro, [bool]$Horizontal)
+      param($Sid, $ProfileDir, [bool]$Intro, [bool]$Horizontal, [bool]$ExplorerBehind)
       $Ansible.Changed = $false
       $playnite = "$ProfileDir\AppData\Local\Playnite\Playnite.DesktopApp.exe"
       if (-not (Test-Path $playnite)) { throw "Playnite isn't installed for this user yet ($playnite)" }
       $launcher = 'C:\ProgramData\ConsoleIntro\ConsoleIntro.exe'
       # The launcher always fronts Playnite when it is built: it plays the intro (if intro.frames is there) and
       # resets Playnite to the horizontal layout before starting it.
-      $flag = if ($Horizontal) { '--playnite-horizontal ' } else { '' }
+      $flag = (@(if ($Horizontal) { '--playnite-horizontal' }) + @(if ($ExplorerBehind) { '--start-explorer' }) | ForEach-Object { "$_ " }) -join ''
+      # --start-explorer: Explorer starts behind Playnite once it is on screen (Store apps such as Dolby Access, Settings
+      # pages and notifications need it; the machine-wide shell below must stay explorer.exe for that to work).
       $shell = if (Test-Path $launcher) { "`"$launcher`" $flag`"$playnite`"" } else { $playnite }
       $loaded = Test-Path "Registry::HKEY_USERS\$Sid"
       $root = "HKEY_USERS\$Sid"

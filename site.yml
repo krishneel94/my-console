@@ -455,6 +455,10 @@
     - name: Console-style sign-in (autologon, no password, Playnite as shell)
       ansible.builtin.include_tasks: tasks/kiosk.yml
 
+    - name: Console desktop (startup apps, taskbar, icons)
+      when: console_desktop | bool
+      ansible.builtin.include_tasks: tasks/desktop.yml
+
     # ---------------------------------------------------------------- finish
     - name: Remember that settings were restored on this PC
       when: restore_settings
@@ -501,6 +505,7 @@
           - "Playnite: {{ ('restored ' ~ m.playnite.version) if (enable_playnite | bool and (m.playnite | default(none))) else 'skipped' }}"
           - "NuvioDeck: {{ (nuviodeck_msi_url | default('') | basename) if (enable_nuviodeck | bool) else 'skipped' }}"
           - "Surround: {{ audio_out.output[-1] | default('skipped / no Dolby Digital output found') }}"
+          - "{{ 'Atmos: one-time manual steps on the PC: (1) Settings > System > Sound > <TV output> > Spatial sound = Dolby Atmos for Home Theater; (2) ' ~ ('Equalizer APO is attached' if (eapo_attached.output[0] | default(false)) else 'run C:\\Program Files\\EqualizerAPO\\DeviceSelector.exe, tick the TV output, OK') if audio_mode == 'atmos' else 'audio mode: ' ~ audio_mode }}"
           - "Wake-on-LAN (send a magic packet to): {{ wol_out.output | default(['skipped']) | join(', ') }}"
           - "Boot logo: {{ bootlogo_out.output[-1] | default('off (enable_boot_logo=false)') }}"
           - "RustDesk ID: {{ rd_id.output[-1] | default('skipped') }}{{ '' if (rustdesk_password | length > 0) else '  (no RUSTDESK_PASSWORD given: permanent password not set)' }}"

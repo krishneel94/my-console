@@ -35,7 +35,18 @@ kiosk_autologon: true          # sign in automatically at boot
 kiosk_passwordless: true       # blank password (usable only at the PC itself, never over the network)
 kiosk_playnite_shell: true     # Playnite replaces Explorer for this user (other accounts keep Explorer)
 enable_intro: true             # waving-flag intro (files/apps/intro.frames) before Playnite; any button skips
+kiosk_explorer_behind: true    # start Explorer behind Playnite (never seen; Store apps / Dolby Access / Settings need it)
 playnite_horizontal_layout: true  # Playnite fullscreen always starts in the horizontal layout (reset at every sign-in)
+
+# ---- console look for target_user: auto-hide taskbar, no desktop icons, and only the startup apps a TV needs.
+# Disabled the way Task Manager does it (Task Manager > Startup re-enables any of them).
+console_desktop: true
+startup_disable_run: [OneDrive, Free Download Manager, NordVPN, EpicGamesLauncher, Steam, nefarius_HidHide_Updater,
+                      AMDNoiseSuppression, IDMan, Discord, utweb, ut, Joyxoff]   # Joyxoff starts from its own logon task
+startup_disable_run_prefix: [MicrosoftEdgeAutoLaunch_]
+startup_disable_folder: [Playnite.lnk]          # the boot launcher starts Playnite
+startup_disable_common: [Tailscale.lnk]
+startup_disable_tasks: [AMDInstallUEP, ModifyLinkUpdate, StartDVR, 'OneDrive Startup Task-*']
 
 # ---- custom boot logo (HackBGRT) - changes boot entries, so opt-in; needs Secure Boot + BitLocker off
 enable_boot_logo: false
@@ -66,6 +77,13 @@ vbcable_signer: BUREL VINCENT            # VB-Audio's code-signing certificate s
 # upmixes true 2-channel input, which never happens with the cable in 5.1:
 #   https://github.com/strepto42/virtual-ac3-encoder/releases/download/v0.1.5/virtual-ac3-encoder-0.1.5-win64.zip
 #   sha256 6c85775c1e0da88b81d93d85afadd7db0bf423bb754bd07759289779b9e440a1
+# audio_mode: atmos   = Windows "Dolby Atmos for Home Theater" on the HDMI output (lossless, low delay; needs a TV/
+#                       soundbar that takes Dolby MAT/TrueHD) + Equalizer APO upmixing stereo-only streams.
+#             encoder = VB-CABLE -> Dolby Digital encoder (works with any Dolby Digital output; ~600 ms more delay).
+audio_mode: atmos
+enable_stereo_upmix: true      # atmos mode: Equalizer APO upmixes 2-channel streams only (files/apps/eqapo-upmix.txt)
+equalizerapo_url: https://sourceforge.net/projects/equalizerapo/files/1.4.2/EqualizerAPO-x64-1.4.2.exe/download
+equalizerapo_sha256: 7403be7427bbe1936a40dded082829b6e217fc4f5990fee5cba501f0ae055afa
 ac3enc_version: 0.2.8
 ac3enc_url: https://github.com/PatalJunior/virtual-ac3-encoder/releases/download/v0.2.8/virtual-ac3-encoder-0.2.8-win64.zip
 ac3enc_sha256: bcf6c3681af8715fab077532e7e332a04ec64138e2f191e433c9279a77d7935a

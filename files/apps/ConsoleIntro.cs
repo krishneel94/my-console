@@ -3,6 +3,8 @@
 //   ConsoleIntro.exe <program-to-start> [args...]      intro.frames (packed JPEG frames) is read from this exe's folder
 //   ConsoleIntro.exe --test                            just play the intro
 //   ConsoleIntro.exe --playnite-horizontal <program>   also switch Playnite fullscreen to its horizontal layout first
+//   ConsoleIntro.exe --start-explorer <program>        once Playnite is on screen, start Explorer behind it (taskbar,
+//                                                      Store apps, notifications) so the desktop is never seen
 // Any key, mouse click or controller button skips the intro.
 using System;
 using System.Diagnostics;
@@ -27,13 +29,20 @@ public static class ConsoleIntro
         string dir = AppDomain.CurrentDomain.BaseDirectory;
         string video = Path.Combine(dir, "intro.frames");
         bool test = args.Length > 0 && args[0] == "--test";
-        if (args.Length > 0 && args[0] == "--playnite-horizontal") { args = args.Skip(1).ToArray(); PlayniteHorizontal(); }
+        bool startExplorer = false;
+        while (args.Length > 0 && args[0].StartsWith("--") && args[0] != "--test")
+        {
+            if (args[0] == "--playnite-horizontal") PlayniteHorizontal();
+            else if (args[0] == "--start-explorer") startExplorer = true;
+            args = args.Skip(1).ToArray();
+        }
         if (File.Exists(video)) { try { PlayIntro(video); } catch (Exception e) { Log("intro error: " + e); } } else Log("no intro.frames");
         if (test || args.Length == 0) return 0;
 
         var psi = new ProcessStartInfo(args[0], string.Join(" ", args.Skip(1).Select(a => a.Contains(" ") ? "\"" + a + "\"" : a)))
         { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(args[0]) ?? dir };
         var p = Process.Start(psi);
+        if (startExplorer) StartExplorerBehindPlaynite();
         // Stay alive as long as the shell app runs; Playnite restarts itself through a new process, so follow by name.
         string name = Path.GetFileNameWithoutExtension(args[0]);
         p.WaitForExit();
@@ -44,6 +53,27 @@ public static class ConsoleIntro
                 && Process.GetProcessesByName("Playnite.DesktopApp").Length == 0) break;
         }
         return 0;
+    }
+
+    // Wait until Playnite's full-screen window is up (or 45 s), then start Explorer as the desktop underneath it.
+    static void StartExplorerBehindPlaynite()
+    {
+        try
+        {
+            var sw = Stopwatch.StartNew();
+            while (sw.Elapsed.TotalSeconds < 45)
+            {
+                if (Process.GetProcessesByName("Playnite.FullscreenApp").Any(x => x.MainWindowHandle != IntPtr.Zero)) break;
+                System.Threading.Thread.Sleep(500);
+            }
+            System.Threading.Thread.Sleep(3000);
+            if (Process.GetProcessesByName("explorer").Length == 0)
+            {
+                Process.Start(new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe")) { UseShellExecute = false });
+                Log("explorer started behind Playnite after " + (int)sw.Elapsed.TotalSeconds + " s");
+            }
+        }
+        catch (Exception e) { Log("start explorer: " + e.Message); }
     }
 
     // Playnite saves its in-memory settings on exit, so the layout toggle in the theme can stick; reset it every boot.

@@ -1,0 +1,50 @@
+---
+# Console look for target_user: Explorer runs behind Playnite (see kiosk.yml), so hide what it would show and keep
+# startup to what a TV needs. Startup items are disabled the way Task Manager does it (re-enable there).
+- name: Console desktop - auto-hide taskbar, hide desktop icons, trim startup apps
+  ansible.windows.win_powershell:
+    parameters:
+      Sid: "{{ target_sid }}"
+      ProfileDir: "{{ target_profile }}"
+      RunOff: "{{ startup_disable_run | to_json }}"
+      RunPrefixOff: "{{ startup_disable_run_prefix | to_json }}"
+      FolderOff: "{{ startup_disable_folder | to_json }}"
+      CommonOff: "{{ startup_disable_common | to_json }}"
+      TasksOff: "{{ startup_disable_tasks | to_json }}"
+    script: |
+      param($Sid, $ProfileDir, $RunOff, $RunPrefixOff, $FolderOff, $CommonOff, $TasksOff)
+      $Ansible.Changed = $false
+      $off = [byte[]](3,0,0,0,0,0,0,0,0,0,0,0)
+      $loaded = Test-Path "Registry::HKEY_USERS\$Sid"; $root = "HKEY_USERS\$Sid"
+      if (-not $loaded) { $root = 'HKEY_USERS\ControllerPcHive'; & reg.exe load $root "$ProfileDir\NTUSER.DAT" 2>&1 | Out-Null }
+      $done = @()
+      try {
+          $U = "Registry::$root"
+          function Disable($key, $name) {
+              $null = New-Item $key -Force -ErrorAction SilentlyContinue
+              $cur = (Get-ItemProperty $key -Name $name -ErrorAction SilentlyContinue).$name
+              if (-not $cur -or $cur[0] -ne 3) { Set-ItemProperty $key -Name $name -Value $off -Type Binary; $script:done += $name; $Ansible.Changed = $true }
+          }
+          $runNames = @((Get-ItemProperty "$U\Software\Microsoft\Windows\CurrentVersion\Run" -ErrorAction SilentlyContinue).PSObject.Properties.Name)
+          $want = @($RunOff | ConvertFrom-Json) + @($runNames | Where-Object { $n = $_; @($RunPrefixOff | ConvertFrom-Json) | Where-Object { $n -like "$_*" } })
+          foreach ($n in $want | Where-Object { $runNames -contains $_ }) { Disable "$U\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" $n }
+          foreach ($n in @($FolderOff | ConvertFrom-Json)) { Disable "$U\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder" $n }
+          foreach ($n in @($CommonOff | ConvertFrom-Json)) { Disable 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder' $n }
+          # taskbar auto-hide (StuckRects3 byte 8 = 3) and no desktop icons
+          $sr = "$U\Software\Microsoft\Windows\CurrentVersion\Explorer\StuckRects3"
+          $v = (Get-ItemProperty $sr -ErrorAction SilentlyContinue).Settings
+          if ($v -and $v[8] -ne 3) { $v[8] = 3; Set-ItemProperty $sr -Name Settings -Value $v; $done += 'taskbar auto-hide'; $Ansible.Changed = $true }
+          $adv = "$U\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced"
+          if ((Get-ItemProperty $adv -ErrorAction SilentlyContinue).HideIcons -ne 1) { Set-ItemProperty $adv -Name HideIcons -Value 1 -Type DWord; $done += 'desktop icons hidden'; $Ansible.Changed = $true }
+      } finally { if (-not $loaded) { [gc]::Collect(); & reg.exe unload $root 2>&1 | Out-Null } }
+      foreach ($pat in @($TasksOff | ConvertFrom-Json)) {
+          Get-ScheduledTask -TaskName $pat -ErrorAction SilentlyContinue | Where-Object State -ne 'Disabled' | ForEach-Object { Disable-ScheduledTask -InputObject $_ | Out-Null; $done += $_.TaskName; $Ansible.Changed = $true }
+      }
+      # DS4Windows: start minimized to the (hidden) taskbar so its window never covers Playnite
+      $ds4 = "$ProfileDir\AppData\Roaming\DS4Windows\Profiles.xml"
+      if (Test-Path $ds4) {
+          $t = Get-Content $ds4 -Raw
+          $n = $t -replace '<startMinimized>False</startMinimized>','<startMinimized>True</startMinimized>' -replace '<minimizeToTaskbar>False</minimizeToTaskbar>','<minimizeToTaskbar>True</minimizeToTaskbar>'
+          if ($n -ne $t) { [IO.File]::WriteAllText($ds4, $n); $done += 'DS4Windows starts minimized'; $Ansible.Changed = $true }
+      }
+      if ($done) { "changed: " + ($done -join ', ') } else { 'already set' }
