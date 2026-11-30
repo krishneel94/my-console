@@ -45,7 +45,7 @@
         target_profile: "{{ tu.output[0].profileDir }}"
         target_sid: "{{ tu.output[0].sid }}"
         restore_settings: "{{ force_settings | bool or not tu.output[0].settingsRestored }}"
-        ds4_dir: "{{ (m.ds4.installDir | replace(m.profileDir, tu.output[0].profileDir)) if m.ds4 else '' }}"
+        ds4_dir: "{{ 'C:\\Program Files\\DS4Windows' if m.ds4 else '' }}"
         reboot_needed: false
 
   tasks:
@@ -468,6 +468,8 @@
 
     - name: Console desktop (startup apps, taskbar, icons)
       when: console_desktop | bool
+      vars:
+        ds4_exe: "{{ (ds4_dir ~ '\\DS4Windows.exe') if ds4_dir else '' }}"
       ansible.builtin.include_tasks: tasks/desktop.yml
 
     # ---------------------------------------------------------------- finish
