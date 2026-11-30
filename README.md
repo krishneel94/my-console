@@ -1,89 +1,102 @@
 # my-console
 
-Turns a Windows PC into a living-room console: it boots straight into Playnite, a controller (PlayStation, Switch or
-any Xbox-style pad) drives everything, and the TV's soundbar gets proper surround. One setup on the PC itself, safe to run again; updates
-come from GitHub releases.
+Sets up a Windows PC as a living-room console. It boots into Playnite in fullscreen and you run everything with a
+controller. Sound goes out as Dolby Atmos to a soundbar on the TV's eARC port.
 
 ![Playnite fullscreen, games](docs/playnite-games.jpg)
 
-> **Status:** this setup is new and hasn't been run on a blank PC yet.
+This setup is new and hasn't been tried on a blank PC yet.
 
 ## Install
 
-1. Sign in on the PC with the account that will use the TV (a local account; it will sign in automatically).
-2. Open PowerShell as administrator (right-click Start > Terminal (Admin)) and paste:
+1. Sign in on the PC with the local account that will use the TV.
+2. Open Terminal (Admin) from the Start button's right-click menu and paste:
 
    ```powershell
    irm https://raw.githubusercontent.com/krishneel94/my-console/main/install.ps1 | iex
    ```
 
-   Or download `my-console-<version>.zip` from [Releases](../../releases), unzip it and double-click `setup.cmd`.
-3. Answer a few questions (all optional): your controller type, the name on the Playnite profile, a lock-screen greeting, a Google Photos
-   album for the screensaver, a boot intro and logo, whether to turn off Windows Update, RustDesk and SSH access.
-4. Restart when it's done. Then follow the one-time steps it prints (Dolby Atmos switch, Equalizer APO).
+   You can also download `my-console-<version>.zip` from [Releases](../../releases), unzip it and run `setup.cmd`.
+3. Answer the questions. Every one has a default; blank answers skip things like the boot logo or the screensaver.
+4. Restart, then do the one-time steps it prints at the end (switching on Dolby Atmos, attaching Equalizer APO).
 
-Run it again any time; it only changes what isn't set up yet. `setup.cmd -Configure` (in `C:\ProgramData\my-console\app`)
-asks the questions again.
+You can run setup again whenever you like. It skips whatever is already done. To change your answers, run
+`C:\ProgramData\my-console\app\setup.cmd -Configure`.
 
 ## Updates
 
-Playnite > Media > **Update my-console** installs the newest release, keeping your answers and everything you
-changed on the PC. It runs through a scheduled task, so no admin prompt.
+Open Playnite > Media > Update my-console. It installs the newest release and keeps your answers and anything you
+changed on the PC. It runs as a scheduled task, so there's no admin prompt.
 
-## What you get
+## What it sets up
 
-**Boot and shell**
-- Signs in automatically as an administrator with no password (both asked; a blank password only works at the PC
-  itself, never over the network).
-- Optional intro, then Playnite fullscreen with the Solaris theme, horizontal layout. Explorer starts behind it, so
-  Store apps, Settings and notifications still work; the taskbar auto-hides, the desktop is black with no icons.
-- Quiet sign-in screen, only the startup apps a TV needs (the rest are disabled the Task Manager way).
-- Optional boot logo (HackBGRT), optional Windows Update off, and Windows' Xbox mode switched on with ViVeTool.
+### Boot
 
-**Controllers**
-- Setup asks which kind you use:
-  - `playstation`: DualSense, DualShock 4 and Switch pads go through DS4Windows (with ViGEmBus and HidHide), so games
-    and apps see an Xbox controller and never the same pad twice. DS4Windows starts minimized after Playnite.
-    NuvioDeck and Longshot show PlayStation button icons.
-  - `xbox`: any XInput pad (Xbox, 8BitDo in X-input mode, ...) works as is, so none of that gets installed and
-    NuvioDeck keeps its Xbox icons.
+The PC signs in by itself and goes straight into Playnite fullscreen (Solaris theme, horizontal layout), after an
+intro if you give it one. Setup asks before making the account an administrator with no password. A blank password
+only works at the PC, never over the network.
 
-**Apps**
-- Playnite's Media row: NuvioDeck, YouTube, Spotify, Kodi (if installed), Audio Lab, NuvioDeck Patch and Update.
-- NuvioDeck with controller fixes for the player's audio and subtitle menus (and PlayStation button icons for
-  PlayStation pads). The patch re-applies itself after NuvioDeck updates.
-- Mouse pointer auto-hide in NuvioDeck; a screensaver that streams a shared Google Photos album (LB+RB hides a photo).
+Explorer still starts behind Playnite, so Store apps, Settings and notifications work. The taskbar auto-hides, the
+desktop is black, and launchers such as Steam and OneDrive no longer start at sign-in (re-enable them in Task Manager).
+
+It can also put your own logo on the boot screen (HackBGRT), turn off Windows Update, and switch on Windows' Xbox mode
+with ViVeTool.
+
+### Controllers
+
+Setup asks which controller you use. PlayStation and Switch pads go through DS4Windows, so games see an Xbox
+controller, and HidHide stops them seeing the pad twice. DS4Windows starts minimized once Playnite is up. Xbox pads,
+or anything else that speaks XInput, work without any of that.
+
+### Apps
+
+Playnite gets a Media row with NuvioDeck, YouTube, Spotify, Kodi (if you have it), Audio Lab, and tiles for the
+NuvioDeck patch and for updates.
+
+NuvioDeck gets a patch that makes its audio and subtitle menus work with a controller and, for PlayStation pads,
+shows PlayStation button icons. The patch re-applies itself after NuvioDeck updates. The mouse pointer hides itself
+in NuvioDeck, and the screensaver streams a shared Google Photos album (LB+RB hides a photo you don't want).
 
 ![Playnite fullscreen, media](docs/playnite-media.jpg)
 
-**Sound**
-- "Dolby Atmos for Home Theater" sends everything to the TV as lossless Dolby MAT; an eARC TV passes it to the
-  soundbar. Real 5.1/7.1 stays discrete.
-- Equalizer APO upmixes stereo-only apps (YouTube, Spotify, web streaming) to every speaker.
-- Audio Lab (Playnite > Media) tests each speaker, shows what every app is playing, tunes the upmix and has a
-  lip-sync clip.
+### Sound
 
-**Power**
-- Sleeps after 30 minutes idle, wakes with Wake-on-LAN.
+Windows' "Dolby Atmos for Home Theater" sends everything to the TV as Dolby MAT, which the TV passes to the soundbar
+over eARC. Movies with real 5.1 or 7.1 keep their channels, and Equalizer APO spreads stereo apps like YouTube and
+Spotify across all the speakers. Audio Lab (in Media) plays a test sound on each speaker, shows what every app is sending, sets the upmix levels and has a lip-sync clip.
 
-## Your own setup
+### Power
 
-- **Settings** are in `C:\ProgramData\my-console\settings.json`; `defaults.psd1` lists every option (any of them
-  can be overridden there, e.g. `"sleep_minutes": 60` or `"spotify": false`).
-- **Private repo**: keep `settings.json` and an `assets\` folder (`intro.frames`, `bootlogo.png`, `media\<tile>\`
-  art) in a private repo cloned as `private\` next to `setup.ps1`; setup imports it.
-- **Extra Media tiles**: `C:\ProgramData\my-console\media.json`, same format as
-  `files\playnite\ConsoleMedia\entries.json`.
-- **Snapshot**: to copy your Playnite library, DS4Windows and JoyXoff profiles and sign-ins from a PC that's already
-  set up, run `tools\capture.ps1` there (admin PowerShell) and give setup the `.tgz` it makes. It holds sign-ins:
-  keep it private.
+The PC sleeps after 30 minutes and wakes with Wake-on-LAN.
+
+## Your own settings
+
+Your answers are saved in `C:\ProgramData\my-console\settings.json`. Any option in `defaults.psd1` can go there too,
+for example `"sleep_minutes": 60` or `"spotify": false`.
+
+To keep them in git, make a private repo with `settings.json` and an `assets` folder (`intro.frames`, `bootlogo.png`,
+and art in `media\<tile name>\`) and clone it as `private` next to `setup.ps1`. Setup picks it up from there.
+
+More Media tiles go in `C:\ProgramData\my-console\media.json`, in the same format as
+`files\playnite\ConsoleMedia\entries.json`.
+
+To bring your Playnite library, controller profiles and sign-ins from a PC that's already set up, run
+`tools\capture.ps1` on it in an admin PowerShell and give setup the `.tgz` file it writes. That file contains your
+sign-ins, so keep it to yourself.
 
 ## Notes
 
-- Some boards (e.g. ASUS Pro B550M-C) need BIOS > Boot Option #1 = HackBGRT for the boot logo, and Boot Logo Display
-  off to hide their own logo.
-- With the TV off, setup can't find the TV's sound output: run it again with the TV on.
-- `setup.cmd -Only sound` runs just the matching steps (`steps\`); logs are in `C:\ProgramData\my-console\logs`.
-- SSH (asked during setup) uses its own admin account with key login only, on Private networks.
-- Releases: bump `VERSION`, commit, push, then `GITHUB_TOKEN=... tools/release.sh` (Linux/WSL; builds the NuvioDeck
-  keyboard-fix DLLs too). `tools/build-nuviodeck-ps.sh` rebuilds the hint-bar classes when NuvioDeck changes them.
+On some boards (the ASUS Pro B550M-C, for one) the boot logo only shows after you set Boot Option #1 to HackBGRT in
+the BIOS and turn Boot Logo Display off.
+
+Setup finds the sound output through the TV, so run it with the TV on.
+
+`setup.cmd -Only sound` runs only the steps in `steps\` whose names match. Logs go to
+`C:\ProgramData\my-console\logs`.
+
+If you give setup an SSH public key, it makes a separate admin account that only accepts that key, reachable on
+private networks.
+
+To publish a release, bump `VERSION`, commit and push, then run `GITHUB_TOKEN=... tools/release.sh` from Linux or WSL.
+It also builds the DLLs for NuvioDeck's keyboard fix. `tools/build-nuviodeck-ps.sh` rebuilds the hint-bar classes when
+a NuvioDeck release changes them.
