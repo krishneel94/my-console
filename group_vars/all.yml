@@ -61,13 +61,7 @@ rustdesk_password: "{{ lookup('ansible.builtin.env', 'RUSTDESK_PASSWORD') }}"
 
 # ---- NuvioDeck: latest release of this repo (pin with nuviodeck_msi_url / nuviodeck_msi_sha256)
 nuviodeck_repo: kllakm/NuvioDeck
-# PlayStation button glyphs in NuvioDeck's hint bar: pins the MSI to the version the patched jar is built
-# from and swaps in files/build/composeApp-desktop-*.jar (run ./build-nuviodeck-ps.sh once to build it).
-nuviodeck_ps_glyphs: true
-nuviodeck_ps_version: 0.1.36
-nuviodeck_ps_msi_url: https://github.com/kllakm/NuvioDeck/releases/download/v0.1.36/NuvioDeck-Windows-x64-0.1.36.msi
-nuviodeck_ps_msi_sha256: cf9004b99bb0eab3d955e5bfdf9f4595c911c082aa6c9658cf098b49f6a5663a
-nuviodeck_ps_stock_jar_sha256: d49d3b7caf12b6e8e9b4b7c379800b30cc7032a06f1479a9729fbbe7ac1b81bb
+nuviodeck_patch: true         # PlayStation glyphs + player controller fix, re-applied after NuvioDeck updates (files/nuviodeck)
 
 # ---- sound: Windows "Dolby Atmos for Home Theater" to the TV + Equalizer APO stereo upmix (tasks/audio.yml)
 # audio_output_match: SAMSUNG            # optional: pick the TV / soundbar output by name if several qualify
