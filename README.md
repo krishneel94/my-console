@@ -24,7 +24,7 @@ It runs Ansible over SSH from Linux or WSL.
 | **SSH admin** | `bootstrap-newpc.ps1` creates a dedicated local admin (default `krish`, hidden from the sign-in screen). It has a random, never-shown password and is used only with your key. |
 | **RustDesk** | Latest release, installed as a service. The new PC's ID is printed at the end. The permanent password comes from `RUSTDESK_PASSWORD` at run time. RustDesk config is never copied, because it holds a per-PC ID and keys. |
 | **Boot intro** | A 5-second waving red-on-black Straw Hat flag (`files/apps/intro.frames`, plain JPEG frames, so no codecs are needed) plays before Playnite. Any button skips it. `ConsoleIntro` is the user's shell and starts Playnite. |
-| **Boot logo** (opt-in) | HackBGRT replaces the Windows boot logo with `files/apps/bootlogo.png`. It changes boot entries, so it is off by default (`-e enable_boot_logo=true`) and refuses to run with Secure Boot or BitLocker on. Undo with `C:\ProgramData\HackBGRT\setup.exe batch uninstall`. |
+| **Boot logo** (optional) | HackBGRT replaces the Windows boot logo with your `boot_logo_image`. It changes boot entries, so it only runs when that is set, and refuses to run with Secure Boot or BitLocker on. Undo with `C:\ProgramData\HackBGRT\setup.exe batch uninstall`. |
 | **Sleep / wake** | Sleeps after 30 min idle (`sleep_after_minutes`), even with the HDMI audio stream held open; playing video still keeps it awake. Wake-on-LAN (magic packet only); the MAC address is printed at the end for a phone WoL app. |
 | **Surround sound** | Windows **Dolby Atmos for Home Theater** sends every app's audio to the TV as lossless Dolby MAT over HDMI; an eARC TV passes it to the soundbar/AVR (measured ~600 ms less delay than the old VB-CABLE + Dolby Digital encoder route, which was removed). **Equalizer APO** upmixes stereo-only streams (YouTube, Prime web, Spotify) to all speakers; real 5.1/7.1 passes untouched (`files/apps/eqapo-upmix.txt`). Two one-time clicks remain (turning on Atmos, attaching Equalizer APO); the run's summary lists them. |
 | **Audio Lab** | A controller-friendly sound panel in Playnite > Media: speaker-by-speaker test (generated in the app), live per-app levels, stereo-upmix centre/surround/sub levels (rewrites the Equalizer APO config live), a lip-sync flash+beep clip (`files/apps/synctest.mp4`), and "fix sound". Works without any agent. |
@@ -35,7 +35,7 @@ Everything is idempotent. Settings (DS4Windows/JoyXoff profiles, Playnite librar
 
 ```bash
 ./setup.sh                 # venv + Ansible + zig, builds the keyboard-fix DLLs, writes files/bootstrap-newpc.ps1
-$EDITOR inventory.ini      # your source PC (created from inventory.example.ini)
+$EDITOR private/inventory.ini   # your source PC (created from inventory.example.ini)
 ./capture.sh               # snapshot the source PC -> files/captured.tgz (read-only on the source)
 ```
 
@@ -53,7 +53,7 @@ RUSTDESK_PASSWORD='...' ./rollout.sh <new-pc-ip> krish <desktop-user>   # passwo
 ./rollout.sh 192.168.1.80 admin player -e force_settings=true        # re-restore settings
 ```
 
-Toggles: `enable_playnite`, `enable_nuviodeck`, `nuviodeck_patch`, `enable_spotify`, `enable_surround`, `enable_rustdesk`, `enable_sleep`, `enable_intro`, `enable_boot_logo`, `kiosk_autologon`, `kiosk_passwordless`, `kiosk_playnite_shell`, `capture_playnite` (on `./capture.sh`).
+Toggles: `enable_playnite`, `enable_nuviodeck`, `nuviodeck_patch`, `enable_spotify`, `enable_surround`, `enable_rustdesk`, `enable_sleep`, `kiosk_autologon`, `kiosk_passwordless`, `kiosk_playnite_shell`, `capture_playnite` (on `./capture.sh`).
 Pinned versions and URLs are in `group_vars/all.yml`.
 
 ## Secrets
@@ -61,7 +61,7 @@ Pinned versions and URLs are in `group_vars/all.yml`.
 Nothing secret lives in this repo.
 
 - **The capture can contain secrets.** `files/captured*` includes the Nuvio/NuvioDeck sign-in, debrid API keys, the screensaver album link and Playnite's library. It is git-ignored, written `chmod 600`, and only ever copied to the PCs you roll out to.
-- **Machine details stay local.** `inventory.ini` (IPs, user names) is git-ignored. Commit `inventory.example.ini` only.
+- **Personal things live in `private/`** (git-ignored): `inventory.ini` (IPs, user names), `settings.yml` (name, greeting, album link, intro and boot-logo paths) and their assets. `./rollout.sh` asks for the settings on first run (`--configure` to change them). Keep `private/` in its own private repo.
 - **The SSH key is injected, not committed.** `files/bootstrap-newpc.ps1` is generated from your public key and is git-ignored.
 - **The album link has two sources.** It comes from the capture, or from `-e album_link=...` at run time.
 

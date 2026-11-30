@@ -1,5 +1,5 @@
 ---
-# Custom boot logo with HackBGRT (replaces the logo shown while Windows boots). Opt-in: enable_boot_logo=true.
+# Custom boot logo with HackBGRT (replaces the logo shown while Windows boots). Runs when boot_logo_image is set.
 # It changes the PC's boot entries, so it only runs when Secure Boot and BitLocker are off; HackBGRT's own
 # installer refuses otherwise. Undo: C:\ProgramData\HackBGRT\setup.exe batch uninstall
 # If the PC ever fails to boot, pick "Windows Boot Manager" in the firmware boot menu (F8/F11/F12).
@@ -12,7 +12,7 @@
 
 - name: Boot logo image
   ansible.windows.win_copy:
-    src: files/apps/bootlogo.png
+    src: "{{ boot_logo_image }}"
     dest: "{{ bundle_dir }}\\bootlogo.png"
 
 - name: Unpack HackBGRT and make the 24-bit BMP it needs

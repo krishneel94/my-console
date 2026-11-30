@@ -44,19 +44,21 @@
       }
 
 - name: Boot launcher (waving-flag intro, Playnite layout) - files
-  when: kiosk_playnite_shell | bool and (enable_intro | bool or playnite_horizontal_layout | bool) and enable_playnite | bool and (m.playnite | default(none))
+  when: kiosk_playnite_shell | bool and (intro_frames | length > 0 or playnite_horizontal_layout | bool) and enable_playnite | bool and (m.playnite | default(none))
   ansible.windows.win_copy:
-    src: "files/apps/{{ item }}"
-    dest: 'C:\ProgramData\ConsoleIntro\'
-  loop: "{{ ['ConsoleIntro.cs'] + (['intro.frames'] if enable_intro | bool else []) }}"
+    src: "{{ item.src }}"
+    dest: 'C:\ProgramData\ConsoleIntro\{{ item.dest }}'
+  loop: "{{ [{'src': 'files/apps/ConsoleIntro.cs', 'dest': 'ConsoleIntro.cs'}] + ([{'src': intro_frames, 'dest': 'intro.frames'}] if intro_frames | length > 0 else []) }}"
+  loop_control:
+    label: "{{ item.dest }}"
   register: intro_files
 
 - name: Boot launcher - build it
-  when: kiosk_playnite_shell | bool and (enable_intro | bool or playnite_horizontal_layout | bool) and enable_playnite | bool and (m.playnite | default(none))
+  when: kiosk_playnite_shell | bool and (intro_frames | length > 0 or playnite_horizontal_layout | bool) and enable_playnite | bool and (m.playnite | default(none))
   ansible.windows.win_powershell:
     parameters:
       Force: "{{ intro_files is changed }}"
-      Intro: "{{ enable_intro | bool }}"
+      Intro: "{{ intro_frames | length > 0 }}"
     script: |
       param([bool]$Force, [bool]$Intro)
       $Ansible.Changed = $false
@@ -76,7 +78,7 @@
     parameters:
       Sid: "{{ target_sid }}"
       ProfileDir: "{{ target_profile }}"
-      Intro: "{{ enable_intro | bool }}"
+      Intro: "{{ intro_frames | length > 0 }}"
       Horizontal: "{{ playnite_horizontal_layout | bool }}"
       ExplorerBehind: "{{ kiosk_explorer_behind | bool }}"
     script: |

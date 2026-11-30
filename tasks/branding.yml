@@ -1,0 +1,29 @@
+---
+# Solaris (Playnite fullscreen theme): profile name and lock-screen greeting.
+- name: Solaris name and greeting
+  ansible.windows.win_powershell:
+    parameters:
+      Data: "{{ target_profile }}\\AppData\\Roaming\\Playnite"
+      Name: "{{ console_name }}"
+      Welcome: "{{ console_welcome }}"
+    script: |
+      param($Data, $Name, $Welcome)
+      $Ansible.Changed = $false
+      $theme = Get-ChildItem "$Data\Themes\Fullscreen" -Directory -Filter 'Solaris_*' -ErrorAction SilentlyContinue | Select-Object -First 1
+      if (-not $theme) { 'Solaris is not installed'; return }
+      $esc = { param($t) [Security.SecurityElement]::Escape($t) }
+      $files = @("$($theme.FullName)\Constants.xaml") + @(Get-ChildItem "$($theme.FullName)\Localization" -Filter *.xaml | ForEach-Object FullName)
+      foreach ($f in $files) {
+          $x = Get-Content $f -Raw; $n = $x
+          if ($Name) { $n = $n -replace '(x:Key="TO_UserName">)[^<]*', "`${1}$(& $esc $Name)" }
+          if ($Welcome) { $n = $n -replace '(x:Key="LOC_WelcomeMessage">)[^<]*', "`${1}$(& $esc $Welcome)" }
+          if ($n -ne $x) { [IO.File]::WriteAllText($f, $n); $Ansible.Changed = $true }
+      }
+      # Theme Options keeps its own copy of the name
+      $cfg = Get-ChildItem "$Data\ExtensionsData\904cbf3b-573f-48f8-9642-0a09d05c64ef\config.json" -ErrorAction SilentlyContinue
+      if ($Name -and $cfg) {
+          $j = Get-Content $cfg.FullName -Raw | ConvertFrom-Json
+          $u = $j.UserSettings.($theme.Name)
+          if ($u -and $u.TO_UserName -and $u.TO_UserName.Value -ne $Name) { $u.TO_UserName.Value = $Name; $j | ConvertTo-Json -Depth 20 | Set-Content $cfg.FullName -Encoding UTF8; $Ansible.Changed = $true }
+      }
+      "name '$Name', greeting '$Welcome'"

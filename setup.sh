@@ -28,7 +28,8 @@ pub=${SSH_PUBKEY:-$HOME/.ssh/id_ed25519.pub}
 key=$(cat "$pub")
 sed "s|__PUBKEY__|$key|" files/scripts/bootstrap-newpc.ps1.in > files/bootstrap-newpc.ps1
 
-[ -f inventory.ini ] || { cp inventory.example.ini inventory.ini; echo "Created inventory.ini from the example - edit it for your source PC."; }
+mkdir -p private
+[ -f private/inventory.ini ] || { cp inventory.example.ini private/inventory.ini; echo "Created private/inventory.ini from the example - edit it for your source PC."; }
 echo "Ready."
 echo "  New-PC bootstrap script: $(pwd)/files/bootstrap-newpc.ps1"
 echo "  Keyboard-fix DLLs:       $(pwd)/files/build/"
