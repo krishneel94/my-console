@@ -7,6 +7,7 @@ $tv = $null
 
 Step 'Sound tools' {
     if (-not $Cfg.sound) { Skip 'off'; return }
+    Protect-Dir (Split-Path $surround)
     Build-CSharp "$Root\files\apps\Surround.cs" $surround -Target exe -Extra '/platform:x64'
     Copy-Changed "$Root\files\apps\synctest.mp4" 'C:\ProgramData\AudioLab\synctest.mp4'
 }

@@ -3,7 +3,7 @@
 @{
     # ---- personal (asked on the first run; blank = off / leave as is)
     user            = ''          # account that signs in and uses the controller (default: whoever runs setup)
-    console_name    = ''          # Solaris profile name, e.g. "Krish & Vee"
+    console_name    = ''          # Solaris profile name, e.g. "Living Room"
     console_welcome = ''          # Solaris lock-screen greeting, e.g. "Welcome back"
     album_link      = ''          # shared Google Photos album for the screensaver
     intro           = $false      # boot intro (assets\intro.frames, see files/apps/ConsoleIntro.cs)
@@ -24,7 +24,7 @@
     display_off_minutes = 0       # 0 = never; Windows stops the photo screensaver when the display turns off
     block_windows_updates = $false  # asked on the first run
     xbox_mode       = $true       # Windows' Xbox mode via ViVeTool (build 26200.8457+)
-    autologon       = $true       # sign in automatically, no password (local accounts only)
+    autologon       = $true       # sign in automatically with no password, like a console (asked on the first run)
     console_shell   = $true       # boot straight into Playnite fullscreen (Explorer starts behind it)
     horizontal_layout = $true     # Playnite fullscreen always starts in the horizontal layout
     console_desktop = $true       # auto-hide taskbar, black desktop, no icons, trimmed startup apps
@@ -33,13 +33,13 @@
     boot_logo_width = 640
     updates         = $true       # "Update my-console" in Playnite installs new releases of this repo
 
-    # ---- startup items disabled for the user (the Task Manager way; Task Manager > Startup re-enables them)
-    startup_disable_run        = @('OneDrive', 'Free Download Manager', 'NordVPN', 'EpicGamesLauncher', 'Steam', 'nefarius_HidHide_Updater',
-                                   'AMDNoiseSuppression', 'IDMan', 'Discord', 'utweb', 'ut', 'Joyxoff')
+    # ---- startup items disabled for the user (the Task Manager way; Task Manager > Startup re-enables them).
+    # Launchers Playnite starts when needed; add your own in settings.json.
+    startup_disable_run        = @('OneDrive', 'Steam', 'EpicGamesLauncher', 'Discord', 'nefarius_HidHide_Updater')
     startup_disable_run_prefix = @('MicrosoftEdgeAutoLaunch_')
     startup_disable_folder     = @('Playnite.lnk', 'DS4Windows.lnk')
-    startup_disable_common     = @('Tailscale.lnk')
-    startup_disable_tasks      = @('AMDInstallUEP', 'ModifyLinkUpdate', 'StartDVR', 'OneDrive Startup Task-*')
+    startup_disable_common     = @()
+    startup_disable_tasks      = @('OneDrive Startup Task-*')
 
     # ---- sources (latest GitHub releases unless pinned with a url + sha256)
     repo             = 'krishneel94/my-console'

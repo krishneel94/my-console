@@ -26,10 +26,10 @@ Step 'Sign in automatically, no password' {
 Step 'Boot into Playnite (intro, Explorer behind it)' {
     if (-not ($Cfg.console_shell -and (Test-Path $pnExe))) { Skip 'off or no Playnite'; return }
     $fw = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
+    Protect-Dir $intro
     Build-CSharp "$Root\files\apps\ConsoleIntro.cs" "$intro\ConsoleIntro.exe" 'PresentationFramework.dll', 'PresentationCore.dll', 'WindowsBase.dll', 'System.Xaml.dll' -Extra "/lib:$fw\WPF"
     if ($Cfg.intro -and (Test-Path "$Data\assets\intro.frames")) { Copy-Changed "$Data\assets\intro.frames" "$intro\intro.frames" }
     elseif (Test-Path "$intro\intro.frames") { Remove-Item "$intro\intro.frames"; Changed }
-    & icacls $intro /reset /T /C /Q | Out-Null
     $flags = @(if ($Cfg.horizontal_layout) { '--playnite-horizontal' }) + '--start-explorer'
     $shell = "`"$intro\ConsoleIntro.exe`" $($flags -join ' ') `"$pnExe`""
     Use-UserHive { param($U) Set-Reg "$U\Software\Microsoft\Windows NT\CurrentVersion\Winlogon" Shell $shell String }

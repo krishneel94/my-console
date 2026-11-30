@@ -57,6 +57,7 @@ Step 'Boot logo (HackBGRT)' {
         Remove-Item $d, "$Cache\hackbgrt" -Recurse -Force -ErrorAction SilentlyContinue
         Expand-Archive $zip "$Cache\hackbgrt" -Force
         Move-Item (Get-ChildItem "$Cache\hackbgrt" -Directory | Select-Object -First 1).FullName $d
+        Protect-Dir $d
         $src = [Drawing.Image]::FromFile("$Data\assets\bootlogo.png"); $w = $Cfg.boot_logo_width; $h = [int]($src.Height * $w / $src.Width)
         $bmp = New-Object Drawing.Bitmap $w, $h, ([Drawing.Imaging.PixelFormat]::Format24bppRgb)
         $g = [Drawing.Graphics]::FromImage($bmp); $g.Clear([Drawing.Color]::Black); $g.InterpolationMode = 'HighQualityBicubic'

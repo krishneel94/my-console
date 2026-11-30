@@ -53,8 +53,6 @@ changed on the PC. It runs through a scheduled task, so no admin prompt.
   PlayStation pads). The patch re-applies itself after NuvioDeck updates.
 - Mouse pointer auto-hide in NuvioDeck; a screensaver that streams a shared Google Photos album (LB+RB hides a photo).
 
-![Playnite fullscreen, media](docs/playnite-media.jpg)
-
 **Sound**
 - "Dolby Atmos for Home Theater" sends everything to the TV as lossless Dolby MAT; an eARC TV passes it to the
   soundbar. Real 5.1/7.1 stays discrete.
