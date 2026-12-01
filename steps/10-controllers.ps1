@@ -1,10 +1,11 @@
 # Controllers. PlayStation / Switch pads: ViGEmBus + HidHide (latest), DS4Windows (snapshot copy or latest release)
 # turning them into an Xbox pad, HidHide hiding the real one from games. Xbox (XInput) pads need none of that.
-# JoyXoff and its profiles come from the snapshot only (it's a paid app), as do its logon tasks.
+# JoyXoff (free) maps the pad to mouse and keyboard in apps; its profiles are in files\joyxoff.
 $hidhideCli = 'C:\Program Files\Nefarius Software Solutions\HidHide\x64\HidHideCLI.exe'
 $ds4Dir = 'C:\Program Files\DS4Windows'
 $ds4Exe = "$ds4Dir\DS4Windows.exe"
 $xinput = $Cfg.controller -eq 'xbox'
+$jxExe = "${env:ProgramFiles(x86)}\Joyxoff\Joyxoff.exe"
 
 Step '.NET Desktop Runtime (DS4Windows)' {
     if ($xinput) { Skip 'Xbox controller: not needed'; return }
@@ -85,25 +86,44 @@ Step 'HidHide: allow DS4Windows, hide the controllers' {
     if (-not (& $hidhideCli --dev-list)) { Note 'No controller was connected, so HidHide hides nothing yet: connect it (Bluetooth or USB) and it is hidden automatically.' }
 }
 
-Step 'JoyXoff (from the snapshot)' {
-    if (-not ($M -and $M.joyxoff)) { Skip 'not in the snapshot'; return }
-    $jx = $M.joyxoff
-    if (-not (Get-Service JoyXoffSvc -ErrorAction SilentlyContinue)) {
-        if ($jx.installer -and $jx.installerArgs) { Install-Exe 'msiexec.exe' "/i `"$Snap\installers\$($jx.installer)`" $($jx.installerArgs)" }
-        else {
-            Copy-Changed "$Snap\Joyxoff\program" $jx.programDir
-            foreach ($r in Get-ChildItem "$Snap\reg" -Filter *.reg -ErrorAction SilentlyContinue) { & reg import $r.FullName 2>&1 | Out-Null }
-            if ($jx.service) { New-Service -Name $jx.service.name -DisplayName $jx.service.displayName -BinaryPathName $jx.service.pathName -StartupType Automatic | Out-Null }
-            Changed
-        }
+Step 'JoyXoff (controller to mouse and keyboard)' {
+    if (-not $Cfg.joyxoff) { Skip 'off'; return }
+    if (-not (Test-Path $jxExe)) {
+        $msi = Get-Download "https://joyxoff.com/download.php?culture=en&version=$($Cfg.joyxoff_version)" "Joyxoff-$($Cfg.joyxoff_version).msi" $Cfg.joyxoff_sha256
+        Install-Exe 'msiexec.exe' "/i `"$msi`" /qn /norestart"
     }
-    if ($Restore) {
+    if ($Restore -and $M.joyxoff) {   # per-app rules and anything else from the snapshot
         Stop-Service JoyXoffSvc -Force -ErrorAction SilentlyContinue; Stop-App Joyxoff
         $dst = "$env:ProgramData\Joyxoff"
         if (Test-Path $dst) { $bak = "$dst\backup-$(Get-Date -Format yyyyMMdd-HHmmss)"; New-Item -ItemType Directory $bak | Out-Null; Get-ChildItem $dst -File | Copy-Item -Destination $bak }
         Copy-Changed "$Snap\Joyxoff\data" $dst
     }
     Set-Service JoyXoffSvc -StartupType Automatic; Start-Service JoyXoffSvc
+}
+
+# Profiles live as text in files\joyxoff (and private\joyxoff, which wins on the same name); JoyXoff's own command line
+# exports what it has and imports the ones that differ.
+Step 'JoyXoff profiles' {
+    if (-not ($Cfg.joyxoff -and (Test-Path $jxExe))) { Skip 'JoyXoff is off or not installed'; return }
+    . "$Root\lib\joyxoff.ps1"
+    $files = @{}; foreach ($d in "$Root\files\joyxoff", "$Data\joyxoff") { Get-ChildItem "$d\*.txt" -ErrorAction SilentlyContinue | ForEach-Object { $files[$_.Name] = $_.FullName } }
+    $tmp = "$env:TEMP\my-console-joyx"; New-Item -ItemType Directory $tmp -Force | Out-Null
+    $jx = { param([string[]]$a) Start-Process $jxExe -ArgumentList $a -Wait -WindowStyle Hidden }
+    foreach ($f in $files.Values | Sort-Object) {
+        $lines = Get-Content $f
+        $field = { param($n) foreach ($l in $lines) { if ($l -match "^$n (.+)") { return $Matches[1] } }; '' }
+        $path = (& $field path).Replace('%APPDATA%', $Roaming).Replace('%LOCALAPPDATA%', $Local)
+        $sel = switch (& $field target) { 'desktop' { '-desktop' } 'keyboard' { '-vk' } default { "-procpath `"$path`"" } }
+        if ($path -and -not (Test-Path $path)) { continue }   # the app isn't installed
+        $want = ConvertTo-Joyx $lines; $have = "$tmp\have.joyx"; Remove-Item $have -ErrorAction SilentlyContinue
+        & $jx "-export -destpath `"$have`" $sel"
+        if (-not (Test-Path $have)) { & $jx "-add $sel -procname `"$(& $field name)`"" }
+        elseif ([Convert]::ToBase64String([IO.File]::ReadAllBytes($have)[10..3209]) -eq [Convert]::ToBase64String($want[10..3209])) { continue }
+        [IO.File]::WriteAllBytes("$tmp\want.joyx", $want)
+        & $jx "-import -srcpath `"$tmp\want.joyx`" $sel"
+        "$(Split-Path $f -Leaf)"; Changed
+    }
+    Remove-Item $tmp -Recurse -ErrorAction SilentlyContinue
 }
 
 Step 'Logon tasks from the snapshot' {
