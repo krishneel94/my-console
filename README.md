@@ -57,8 +57,8 @@ also works on the sign-in screen and admin prompts. Its profiles are text files 
 
 ### Apps
 
-Playnite gets a Media row with NuvioDeck, YouTube, Spotify, Kodi (if you have it), Audio Lab, and tiles for the
-NuvioDeck patch and for updates. YouTube is VacuumTube, YouTube's TV interface for the PC, so it works with the
+Playnite gets a Media row with YouTube and NuvioDeck first, then Spotify, Kodi (if you have it), Audio Lab, and tiles
+for the NuvioDeck patch and for updates. YouTube is VacuumTube, YouTube's TV interface for the PC, so it works with the
 controller like on a console.
 
 The mouse pointer hides itself in NuvioDeck, and the screensaver streams a shared Google Photos album (LB+RB hides a
@@ -102,12 +102,15 @@ The PC sleeps after 30 minutes and wakes with Wake-on-LAN.
 
 Buttons are named the Xbox way; on a PlayStation pad A is Cross, B is Circle, X is Square and Y is Triangle.
 
-The button layout is the author's own setup with a PS5 DualSense, and that's what you get when you pick `playstation` in setup. There are no tuned defaults for Xbox or Switch pads yet: an Xbox pad skips DS4Windows, so the PlayStation row below doesn't apply to it, and a Switch Pro pad gets the PlayStation profile untested.
+The button layout is the author's own setup with a PS5 DualSense, and that's what you get when you pick `playstation`
+in setup. There are no tuned defaults for Xbox or Switch pads yet: an Xbox pad skips DS4Windows, so the PlayStation row
+below doesn't apply to it, and a Switch Pro pad gets the PlayStation profile untested.
 
 | App | Controls |
 |---|---|
 | Playnite | X starts a tile, A opens its details, Y searches, B goes back. |
 | NuvioDeck | Y searches (Windows' touch keyboard opens and works with the pad). In the player, X opens audio tracks and Y opens subtitles. |
+| YouTube | VacuumTube reads the controller itself, like YouTube on a TV. Mute (Alt+F4) closes it. |
 | Kodi | A selects, B goes back. While a video plays, X opens the on-screen menu, where you can change audio and subtitles. |
 | Other apps | JoyXoff: left stick moves the pointer, A clicks, B goes back. |
 | Everywhere | L3+View opens the on-screen keyboard: A types, X deletes, Y adds a space, LB/RB move the cursor, Start types it into the app and presses Enter, B closes it. L3+X opens JoyXoff's keyboard instead, which also works on the sign-in screen. |
@@ -126,7 +129,8 @@ and art in `media\<tile name>\`) and clone it as `private` next to `setup.ps1`. 
 
 More Media tiles go in `C:\ProgramData\my-console\media.json` (or `private\media.json`), in the same format as
 `files\playnite\ConsoleMedia\entries.json`. Playnite keeps each tile starting the way the file says, and a tile there
-with the same name as a built-in one replaces it.
+with the same name as a built-in one replaces it. The row is in name order; give a tile `"sort": "03"` to move it to
+the front (YouTube is `01` and NuvioDeck `02`).
 
 To bring your Playnite library, controller profiles and sign-ins from a PC that's already set up, run
 `tools\capture.ps1` on it in an admin PowerShell and give setup the `.tgz` file it writes. That file contains your
