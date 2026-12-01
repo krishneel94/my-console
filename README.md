@@ -116,3 +116,7 @@ private networks.
 To publish a release, bump `VERSION`, commit and push, then run `GITHUB_TOKEN=... tools/release.sh` from Linux or WSL.
 It also builds the DLLs for NuvioDeck's keyboard fix. `tools/build-nuviodeck-ps.sh` rebuilds the hint-bar classes when
 a NuvioDeck release changes them.
+
+## License
+
+GPL-3.0, the same as NuvioDeck, which the NuvioDeck patch modifies.
