@@ -101,7 +101,8 @@ Buttons are named the Xbox way; on a PlayStation pad A is Cross, B is Circle, X 
 | Playnite | X starts a tile, A opens its details, Y searches, B goes back. |
 | NuvioDeck | Y searches (Windows' touch keyboard opens and works with the pad). In the player, X opens audio tracks and Y opens subtitles. |
 | Kodi | A selects, B goes back. While a video plays, X opens the on-screen menu, where you can change audio and subtitles. |
-| Spotify | Left stick moves the pointer, A clicks, B goes back, X plays or pauses, LB/RB skip tracks, LT/RT change the volume, the right stick scrolls. Y or View opens search with an on-screen keyboard: A types, X deletes, Y adds a space, Start searches, B closes it. A card listing these buttons shows when Spotify comes to the front; Start hides it or brings it back. |
+| Other apps | JoyXoff: left stick moves the pointer, A clicks, B goes back, L3 opens the on-screen keyboard (L3+View in Spotify). |
+| Spotify | Left stick moves the pointer, A clicks, B goes back, X plays or pauses, LB/RB skip tracks, LT/RT change the volume, the right stick scrolls. Y or View opens a search keyboard: A types, X deletes, Y adds a space, LB/RB move the cursor, Start searches, B closes it. A card listing these buttons shows when Spotify comes to the front; Start hides it or brings it back. |
 | Audio Lab | D-pad picks a row, left and right change it, A runs it, B closes. |
 | Photo screensaver | LB+RB together hides the photo on screen for good. |
 

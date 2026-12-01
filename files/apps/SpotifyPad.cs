@@ -5,29 +5,29 @@ using System.Runtime.InteropServices;
 using System.Drawing;
 using System.Threading;
 using System.Windows.Forms;
-using Windows.Media.Control;
 
-// Controller support for the Spotify desktop app, which has none: while Spotify is the app in front, the pad drives
-// Spotify's own shortcuts and the mouse pointer. Does nothing in other apps, or while JoyXoff is running (its profiles
-// act on the pad in every app, so both would act on every press).
-//   Left stick pointer · A click · B back · X play/pause · Y search (on-screen keyboard) · LB/RB previous/next track
-//   LT/RT volume · D-pad arrows · right stick scroll · View search too (it opens the keyboard elsewhere) · Start shows/hides the hints
-//   Keyboard: D-pad/stick move · A type · X backspace · Y space · Start search · B close
-// A controller-driven keyboard that never takes focus, so what it types goes to Spotify's search box.
+// Spotify extras next to JoyXoff's Spotify profile (files\joyxoff\spotify.txt), which does the pointer, clicks, media and
+// volume: a card in the corner listing those buttons (Start hides or shows it), and an on-screen keyboard for search
+// on Y or View. The keyboard takes focus while it is open, so JoyXoff switches to its own empty profile
+// (spotify-keyboard.txt) and leaves the pad to it; on Enter it types the text into Spotify's search box.
+//   Keyboard: D-pad/stick move · A type · X delete · Y space · LB/RB move the cursor · Start search · B or View close
 class Osk : Form
 {
     public static readonly string[] Rows = { "1234567890", "qwertyuiop", "asdfghjkl'", "zxcvbnm,.-" };
     public static readonly string[] Specials = { "\u2190", "\u2192", "space", "delete", "enter" };
-    public int Row, Col;
+    public int Row, Col, Caret;
+    public string Typed = "";
     public Osk()
     {
         FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true; DoubleBuffered = true;
         BackColor = Color.FromArgb(24, 24, 24); StartPosition = FormStartPosition.Manual;
-        var sc = Screen.PrimaryScreen.Bounds; Width = sc.Width * 55 / 100; Height = Width * 32 / 100;
+        var sc = Screen.PrimaryScreen.Bounds; Width = sc.Width * 55 / 100; Height = Width * 38 / 100;
         Location = new Point(sc.X + (sc.Width - Width) / 2, sc.Bottom - Height - sc.Height / 20);
     }
-    protected override bool ShowWithoutActivation { get { return true; } }
-    protected override CreateParams CreateParams { get { var p = base.CreateParams; p.ExStyle |= 0x08000000 | 0x80 | 0x8; return p; } }   // no activate, tool window, topmost
+    protected override CreateParams CreateParams { get { var p = base.CreateParams; p.ExStyle |= 0x80 | 0x8; return p; } }   // tool window, topmost
+    public void Insert(string t) { Typed = Typed.Insert(Caret, t); Caret += t.Length; Invalidate(); }
+    public void Delete() { if (Caret > 0) { Typed = Typed.Remove(--Caret, 1); Invalidate(); } }
+    public void MoveCaret(int d) { Caret = Math.Max(0, Math.Min(Typed.Length, Caret + d)); Invalidate(); }
     public int Cols(int row) { return row < Rows.Length ? Rows[row].Length : Specials.Length; }
     public void Step(int dr, int dc)
     {
@@ -39,9 +39,15 @@ class Osk : Form
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics; g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-        float pad = Width / 80f, kh = (Height - pad * 7) / 5.6f;
+        float pad = Width / 80f, kh = (Height - pad * 8) / 6.6f;
         using (var f = new Font("Segoe UI", kh * 0.38f, GraphicsUnit.Pixel))
         {
+            // what has been typed, with the cursor
+            using (var box = new SolidBrush(Color.FromArgb(40, 40, 40))) g.FillRectangle(box, pad, pad, Width - 2 * pad, kh);
+            var before = g.MeasureString(Typed.Substring(0, Caret) + ".", f).Width - g.MeasureString(".", f).Width;
+            g.DrawString(Typed, f, Brushes.White, pad * 2, pad + (kh - f.Height) / 2);
+            using (var caret = new Pen(Color.FromArgb(30, 215, 96), kh / 24)) g.DrawLine(caret, pad * 2 + before + 2, pad + kh * 0.2f, pad * 2 + before + 2, pad + kh * 0.8f);
+            g.TranslateTransform(0, kh + pad);
             for (int r = 0; r <= Rows.Length; r++)
                 for (int c = 0; c < Cols(r); c++)
                 {
@@ -53,7 +59,7 @@ class Osk : Form
                 }
             // shortcut bar, with the same button icons as the hints card
             g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-            float bh = kh * 0.42f, cy = pad + 5 * (kh + pad) + bh * 0.6f, bx = pad;
+            float bh = kh * 0.55f, cy = pad + 5 * (kh + pad) + bh * 0.6f, bx = pad;
             using (var label = new Font("Segoe UI", bh * 0.62f, GraphicsUnit.Pixel)) using (var tiny = new Font("Segoe UI Semibold", bh * 0.5f, GraphicsUnit.Pixel))
                 foreach (var h in new[] { new[] { "A", "Type" }, new[] { "X", "Delete" }, new[] { "Y", "Space" }, new[] { "LB RB", "Move cursor" }, new[] { "Start", "Enter" }, new[] { "B", "Close" } })
                 {
@@ -181,14 +187,17 @@ public static class SpotifyPad
     [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr h);
     [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+    [DllImport("user32.dll")] static extern bool AttachThreadInput(uint a, uint b, bool attach);
+    [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
     struct RECT { public int Left, Top, Right, Bottom; }
 
     [StructLayout(LayoutKind.Sequential)] struct MOUSEINPUT { public int dx, dy; public uint data, flags, time; public IntPtr extra; }
     [StructLayout(LayoutKind.Sequential)] struct KEYBDINPUT { public ushort vk, scan; public uint flags, time; public IntPtr extra; }
     [StructLayout(LayoutKind.Explicit)] struct INPUT { [FieldOffset(0)] public uint type; [FieldOffset(8)] public MOUSEINPUT mi; [FieldOffset(8)] public KEYBDINPUT ki; }
 
-    const ushort UP = 0x1, DOWN = 0x2, LEFT = 0x4, RIGHT = 0x8, START = 0x10, BACK = 0x20, LB = 0x100, RB = 0x200, A = 0x1000, B = 0x2000, X = 0x4000, Y = 0x8000;
-    const ushort VK_CTRL = 0x11, VK_ALT = 0x12;
+    const ushort UP = 0x1, DOWN = 0x2, LEFT = 0x4, RIGHT = 0x8, START = 0x10, BACK = 0x20, L3 = 0x40, LB = 0x100, RB = 0x200, A = 0x1000, B = 0x2000, X = 0x4000, Y = 0x8000;
+    const ushort VK_CTRL = 0x11;
     static readonly int Size = Marshal.SizeOf(typeof(INPUT));
 
     static void Mouse(uint flags, int dx = 0, int dy = 0, int data = 0)
@@ -212,23 +221,6 @@ public static class SpotifyPad
         if (mod != 0) list.Add(Key(mod, true));
         SendInput((uint)list.Count, list.ToArray(), Size);
     }
-    // Play/pause and track changes go through Windows' media controls, aimed at Spotify's session: its Space shortcut
-    // is swallowed whenever a button has keyboard focus.
-    static T Wait<T>(Windows.Foundation.IAsyncOperation<T> op)
-    {
-        for (int i = 0; i < 200 && op.Status == Windows.Foundation.AsyncStatus.Started; i++) Thread.Sleep(10);
-        return op.Status == Windows.Foundation.AsyncStatus.Completed ? op.GetResults() : default(T);
-    }
-    static void Media(Func<GlobalSystemMediaTransportControlsSession, Windows.Foundation.IAsyncOperation<bool>> act)
-    {
-        try
-        {
-            var mgr = Wait(GlobalSystemMediaTransportControlsSessionManager.RequestAsync());
-            if (mgr != null) foreach (var s in mgr.GetSessions())
-                if (s.SourceAppUserModelId.IndexOf("Spotify", StringComparison.OrdinalIgnoreCase) >= 0) { Wait(act(s)); return; }
-        }
-        catch { }
-    }
     // Spotify's search box sits at the top centre of its window; its keyboard shortcut changes between versions
     static void ClickSearch()
     {
@@ -241,76 +233,75 @@ public static class SpotifyPad
         uint pid; GetWindowThreadProcessId(GetForegroundWindow(), out pid);
         try { return Process.GetProcessById((int)pid).ProcessName.Equals("Spotify", StringComparison.OrdinalIgnoreCase); } catch { return false; }
     }
-    static double Axis(short v) { double a = Math.Abs((double)v) / 32767; if (a < 0.24) return 0; a = (a - 0.24) / 0.76; return Math.Sign(v) * a * a; }
+    // Windows only lets the app in front hand over focus; joining its input queue for a moment makes this process count.
+    static void Front(IntPtr h)
+    {
+        uint pid, them = GetWindowThreadProcessId(GetForegroundWindow(), out pid), me = GetCurrentThreadId();
+        AttachThreadInput(me, them, true); SetForegroundWindow(h); AttachThreadInput(me, them, false);
+    }
 
     [STAThread]
     public static void Main(string[] args)
     {
         SetProcessDPIAware(); Hints.PlayStation = Array.IndexOf(args, "--playstation") >= 0;
-        var osk = new Osk(); osk.CreateControl(); var hints = new Hints(); hints.CreateControl(); bool wantHints = false;
-        ushort last = 0; DateTime repeat = DateTime.MaxValue; ushort held = 0; double sx = 0, sy = 0, scroll = 0;
-        int frame = 0; bool active = false;
+        var osk = new Osk(); osk.CreateControl(); var hints = new Hints(); hints.CreateControl();
+        bool wantHints = false, spotify = false; IntPtr spotifyWindow = IntPtr.Zero;
+        ushort last = 0, held = 0; DateTime repeat = DateTime.MaxValue; int frame = 0;
+        Action close = () => { Press(0x12); SetForegroundWindow(spotifyWindow); osk.Hide(); };   // an Alt tap makes Windows let us hand focus back
         while (true)
         {
-            Thread.Sleep(16);
+            Thread.Sleep(16); Application.DoEvents();
             if (frame++ % 30 == 0)
             {
-                bool was = active; active = SpotifyInFront() && Process.GetProcessesByName("Joyxoff").Length == 0;
-                if (active && !was) wantHints = true;
+                bool was = spotify; spotify = SpotifyInFront();
+                if (spotify && !was) wantHints = true;
+                if (osk.Visible && GetForegroundWindow() != osk.Handle) osk.Hide();   // another app came to the front
             }
-            XSTATE s; ushort b = 0; XGAMEPAD p = new XGAMEPAD(); bool any = false;
-            for (int i = 0; i < 4; i++) if (XInputGetState(i, out s) == 0)
-            {
-                any = true; b |= s.Pad.Buttons; p.LT = Math.Max(p.LT, s.Pad.LT); p.RT = Math.Max(p.RT, s.Pad.RT);   // any connected pad
-                if (Math.Abs((int)s.Pad.LX) > Math.Abs((int)p.LX)) p.LX = s.Pad.LX; if (Math.Abs((int)s.Pad.LY) > Math.Abs((int)p.LY)) p.LY = s.Pad.LY;
-                if (Math.Abs((int)s.Pad.RY) > Math.Abs((int)p.RY)) p.RY = s.Pad.RY;
-            }
-            ushort down = (ushort)(b & ~last), up = (ushort)(~b & last); last = b;
-            Application.DoEvents();
-            if (!active && osk.Visible) osk.Hide();
-            bool show = active && wantHints && !osk.Visible;   // out of the way while the keyboard is open
+            bool show = spotify && wantHints && !osk.Visible;
             if (show != hints.Visible) { if (show) hints.Show(); else hints.Hide(); }
-            if (!active || !any) { if ((up & A) != 0) Mouse(0x4); continue; }   // never leave the button held
-            if (osk.Visible)
+
+            XSTATE s; ushort b = 0; short lx = 0, ly = 0;
+            for (int i = 0; i < 4; i++) if (XInputGetState(i, out s) == 0)   // any connected pad
             {
-                int dr = 0, dc = 0; bool kfire = false; ushort kdir = (ushort)(b & (UP | DOWN | LEFT | RIGHT));
-                if (p.LY > 16000) kdir |= UP; if (p.LY < -16000) kdir |= DOWN; if (p.LX < -16000) kdir |= LEFT; if (p.LX > 16000) kdir |= RIGHT;
-                if (kdir != held) { held = kdir; repeat = DateTime.Now.AddMilliseconds(350); kfire = kdir != 0; }
-                else if (kdir != 0 && DateTime.Now >= repeat) { repeat = DateTime.Now.AddMilliseconds(90); kfire = true; }
-                if (kfire) { if ((kdir & UP) != 0) dr = -1; if ((kdir & DOWN) != 0) dr = 1; if ((kdir & LEFT) != 0) dc = -1; if ((kdir & RIGHT) != 0) dc = 1; osk.Step(dr, dc); }
-                if ((down & A) != 0) { var k = osk.Current; if (k == "space") Type(' '); else if (k == "delete") Press(0x08); else if (k == "\u2190") Press(0x25); else if (k == "\u2192") Press(0x27); else if (k == "enter") { Press(0x0D); osk.Hide(); } else Type(k[0]); }
-                if ((down & LB) != 0) Press(0x25); if ((down & RB) != 0) Press(0x27);   // text cursor
-                if ((down & X) != 0) Press(0x08);
-                if ((down & Y) != 0) Type(' ');
-                if ((down & START) != 0) { Press(0x0D); osk.Hide(); }
-                if ((down & (B | BACK)) != 0) { Press(0x1B); osk.Hide(); }   // Escape also closes Spotify's search list
+                b |= s.Pad.Buttons;
+                if (Math.Abs((int)s.Pad.LX) > Math.Abs((int)lx)) lx = s.Pad.LX; if (Math.Abs((int)s.Pad.LY) > Math.Abs((int)ly)) ly = s.Pad.LY;
+            }
+            ushort down = (ushort)(b & ~last); last = b;
+
+            if (!osk.Visible)
+            {
+                if (!spotify) continue;
+                if ((down & START) != 0) wantHints = !wantHints;
+                if ((down & (Y | BACK)) != 0 && (b & L3) == 0)   // L3+View opens JoyXoff's own keyboard
+                {
+                    spotifyWindow = GetForegroundWindow(); osk.Typed = ""; osk.Caret = 0; osk.Row = 1; osk.Col = 0; held = 0;
+                    osk.Show(); Front(osk.Handle); spotify = false;
+                }
                 continue;
             }
-
-            // pointer and scroll
-            sx += Axis(p.LX) * 22; sy -= Axis(p.LY) * 22;
-            if ((int)sx != 0 || (int)sy != 0) { Mouse(0x1, (int)sx, (int)sy); sx -= (int)sx; sy -= (int)sy; }
-            scroll += Axis(p.RY) * 40; if (Math.Abs(scroll) >= 40) { Mouse(0x800, data: (int)scroll); scroll = 0; }
-
-            if ((down & A) != 0) Mouse(0x2); if ((up & A) != 0) Mouse(0x4);   // left button follows A
-            if ((down & B) != 0) Press(0x25, VK_ALT);                          // back
-            if ((down & X) != 0) Media(m => m.TryTogglePlayPauseAsync());      // play / pause
-            if ((down & (Y | BACK)) != 0) { ClickSearch(); osk.Row = 1; osk.Col = 0; osk.Show(); held = 0; }   // search
-            if ((down & LB) != 0) Media(m => m.TrySkipPreviousAsync());        // previous track
-            if ((down & RB) != 0) Media(m => m.TrySkipNextAsync());            // next track
-            if ((down & START) != 0) wantHints = !wantHints;
-
-            // D-pad and triggers repeat while held
-            ushort dir = (ushort)(b & (UP | DOWN | LEFT | RIGHT)); bool nlt = p.LT > 120, nrt = p.RT > 120;
-            ushort state = (ushort)(dir | (nlt ? 0x40 : 0) | (nrt ? 0x80 : 0));
+            ushort dir = (ushort)(b & (UP | DOWN | LEFT | RIGHT));
+            if (ly > 16000) dir |= UP; if (ly < -16000) dir |= DOWN; if (lx < -16000) dir |= LEFT; if (lx > 16000) dir |= RIGHT;
             bool fire = false;
-            if (state != held) { held = state; repeat = DateTime.Now.AddMilliseconds(400); fire = state != 0; }
-            else if (state != 0 && DateTime.Now >= repeat) { repeat = DateTime.Now.AddMilliseconds(110); fire = true; }
-            if (fire)
+            if (dir != held) { held = dir; repeat = DateTime.Now.AddMilliseconds(350); fire = dir != 0; }
+            else if (dir != 0 && DateTime.Now >= repeat) { repeat = DateTime.Now.AddMilliseconds(90); fire = true; }
+            if (fire) osk.Step((dir & UP) != 0 ? -1 : (dir & DOWN) != 0 ? 1 : 0, (dir & LEFT) != 0 ? -1 : (dir & RIGHT) != 0 ? 1 : 0);
+            bool search = (down & START) != 0;
+            if ((down & A) != 0)
             {
-                if ((dir & UP) != 0) Press(0x26); if ((dir & DOWN) != 0) Press(0x28);
-                if ((dir & LEFT) != 0) Press(0x25); if ((dir & RIGHT) != 0) Press(0x27);
-                if (nlt) Press(0x28, VK_CTRL); if (nrt) Press(0x26, VK_CTRL);   // volume down / up
+                var k = osk.Current;
+                if (k == "space") osk.Insert(" "); else if (k == "delete") osk.Delete(); else if (k == "\u2190") osk.MoveCaret(-1);
+                else if (k == "\u2192") osk.MoveCaret(1); else if (k == "enter") search = true; else osk.Insert(k);
+            }
+            if ((down & X) != 0) osk.Delete();
+            if ((down & Y) != 0) osk.Insert(" ");
+            if ((down & LB) != 0) osk.MoveCaret(-1); if ((down & RB) != 0) osk.MoveCaret(1);
+            if ((down & (B | BACK)) != 0) close();
+            else if (search)
+            {
+                var text = osk.Typed; close(); Thread.Sleep(200);
+                ClickSearch(); Press(0x41, VK_CTRL);   // select whatever was in the box
+                foreach (var ch in text) Type(ch);
+                Press(0x0D);
             }
         }
     }
