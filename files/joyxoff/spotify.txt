@@ -1,8 +1,8 @@
 target process
 path %APPDATA%\Spotify\Spotify.exe
 name Spotify
-# Pointer, click and scroll as on the desktop, media and volume on the shoulders. Select, Y and Start are left free
-# for my-console's Spotify keyboard and button card. L3+Select opens JoyXoff's keyboard, as in every profile.
+mod+Back = show keyboard
+mod+Start = toggle bindings
 A = click
 B = key BrowserBack (tap)
 X = key MediaPlayPause (tap)
@@ -15,8 +15,6 @@ Right = key Right (repeat)
 Down = key Down (repeat)
 Up = key Up (repeat)
 L3 = modifier
-mod+Back = show keyboard
-mod+Start = toggle bindings
 R3 = right click
 mod+R3 = close keyboard
 LS.Left = pointer left
