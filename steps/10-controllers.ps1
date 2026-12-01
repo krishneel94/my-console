@@ -1,10 +1,11 @@
 # Controllers. PlayStation / Switch pads: ViGEmBus + HidHide (latest), DS4Windows (snapshot copy or latest release)
 # turning them into an Xbox pad, HidHide hiding the real one from games. Xbox (XInput) pads need none of that.
-# JoyXoff and its profiles come from the snapshot only (it's a paid app), as do its logon tasks.
+# JoyXoff (free) maps the pad to mouse and keyboard in apps; its profiles are in files\joyxoff.
 $hidhideCli = 'C:\Program Files\Nefarius Software Solutions\HidHide\x64\HidHideCLI.exe'
 $ds4Dir = 'C:\Program Files\DS4Windows'
 $ds4Exe = "$ds4Dir\DS4Windows.exe"
 $xinput = $Cfg.controller -eq 'xbox'
+$jxExe = "${env:ProgramFiles(x86)}\Joyxoff\Joyxoff.exe"
 
 Step '.NET Desktop Runtime (DS4Windows)' {
     if ($xinput) { Skip 'Xbox controller: not needed'; return }
@@ -85,19 +86,13 @@ Step 'HidHide: allow DS4Windows, hide the controllers' {
     if (-not (& $hidhideCli --dev-list)) { Note 'No controller was connected, so HidHide hides nothing yet: connect it (Bluetooth or USB) and it is hidden automatically.' }
 }
 
-Step 'JoyXoff (from the snapshot)' {
-    if (-not ($M -and $M.joyxoff)) { Skip 'not in the snapshot'; return }
-    $jx = $M.joyxoff
-    if (-not (Get-Service JoyXoffSvc -ErrorAction SilentlyContinue)) {
-        if ($jx.installer -and $jx.installerArgs) { Install-Exe 'msiexec.exe' "/i `"$Snap\installers\$($jx.installer)`" $($jx.installerArgs)" }
-        else {
-            Copy-Changed "$Snap\Joyxoff\program" $jx.programDir
-            foreach ($r in Get-ChildItem "$Snap\reg" -Filter *.reg -ErrorAction SilentlyContinue) { & reg import $r.FullName 2>&1 | Out-Null }
-            if ($jx.service) { New-Service -Name $jx.service.name -DisplayName $jx.service.displayName -BinaryPathName $jx.service.pathName -StartupType Automatic | Out-Null }
-            Changed
-        }
+Step 'JoyXoff (controller to mouse and keyboard)' {
+    if (-not $Cfg.joyxoff) { Skip 'off'; return }
+    if (-not (Test-Path $jxExe)) {
+        $msi = Get-Download "https://joyxoff.com/download.php?culture=en&version=$($Cfg.joyxoff_version)" "Joyxoff-$($Cfg.joyxoff_version).msi" $Cfg.joyxoff_sha256
+        Install-Exe 'msiexec.exe' "/i `"$msi`" /qn /norestart"
     }
-    if ($Restore) {
+    if ($Restore -and $M.joyxoff) {   # per-app rules and anything else from the snapshot
         Stop-Service JoyXoffSvc -Force -ErrorAction SilentlyContinue; Stop-App Joyxoff
         $dst = "$env:ProgramData\Joyxoff"
         if (Test-Path $dst) { $bak = "$dst\backup-$(Get-Date -Format yyyyMMdd-HHmmss)"; New-Item -ItemType Directory $bak | Out-Null; Get-ChildItem $dst -File | Copy-Item -Destination $bak }

@@ -1,11 +1,13 @@
 #pragma once
 #include <windows.h>
-// ---- is the JoyXoff keyboard on screen? Its window class is JoyXboxVkWindow (other themes: Joy*VkWindow).
+// ---- is an on-screen keyboard up? JoyXoff's window class is JoyXboxVkWindow (other themes: Joy*VkWindow);
+// my-console's own keyboard (ConsolePad) is the window titled "Console keyboard".
 static BOOL found;
 static BOOL CALLBACK enumProc(HWND w, LPARAM l)
 {
     WCHAR c[64];
     if (!IsWindowVisible(w) || !GetClassNameW(w, c, 64)) return TRUE;
+    WCHAR t[32]; if (GetWindowTextW(w, t, 32) && lstrcmpW(t, L"Console keyboard") == 0) { found = TRUE; return FALSE; }
     int n = lstrlenW(c);
     if (n > 11 && c[0] == L'J' && c[1] == L'o' && c[2] == L'y' && lstrcmpW(c + n - 8, L"VkWindow") == 0) { found = TRUE; return FALSE; }
     return TRUE;

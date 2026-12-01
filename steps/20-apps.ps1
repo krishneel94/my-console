@@ -39,6 +39,14 @@ Step 'Spotify' {
     Changed
 }
 
+Step 'On-screen keyboard (L3+View) and Spotify button card' {
+    if (-not $Cfg.keyboard) { Skip 'off'; return }
+    Protect-Dir 'C:\ProgramData\ConsolePad'
+    Build-CSharp "$Root\files\apps\ConsolePad.cs" 'C:\ProgramData\ConsolePad\ConsolePad.exe' $forms
+    $flags = @(if ($Cfg.controller -ne 'xbox') { '--playstation' }) + @(if ($Cfg.spotify -and $Cfg.spotify_card) { '--spotify' })
+    Set-LogonTask 'Console Pad' 'C:\ProgramData\ConsolePad\ConsolePad.exe' ($flags -join ' ') 10
+}
+
 Step 'Spotify allowed on private networks' {
     # Spotify Connect listens on the network; without a rule Windows asks the first time Spotify opens, mid-couch
     $exe = "$Roaming\Spotify\Spotify.exe"
