@@ -2,6 +2,7 @@
 #   apps -> Equalizer APO (upmixes stereo-only streams) -> Windows mixer -> "Dolby Atmos for Home Theater"
 #        -> Dolby MAT (lossless) over HDMI -> TV (eARC) -> soundbar.
 # Without an output that takes Dolby MAT, the TV still becomes the default output and the Atmos parts are skipped.
+# Kodi and NuvioDeck send Dolby / DTS movie tracks as passthrough (exclusive, so they skip the upmix and the mixer).
 $surround = 'C:\ProgramData\SurroundKeeper\Surround.exe'
 $tv = $null
 
@@ -49,10 +50,12 @@ Step 'Equalizer APO stereo upmix' {
         Changed
     }
     if (-not (Test-Path "$eapo\qt.conf")) { Set-Content "$eapo\qt.conf" "[Paths]`r`nPlugins = qt"; Changed }   # DeviceSelector finds its Qt plugins
-    if (-not (Test-Path "$eapo\config\config.txt") -or -not (Select-String "$eapo\config\config.txt" -Pattern 'Audio Lab|controller-pc' -Quiet)) {
-        Copy-Item "$Root\files\apps\eqapo-upmix.txt" "$eapo\config\config.txt" -Force; Changed      # Audio Lab rewrites it from here on
+    $conf = "$eapo\config\config.txt"   # ours unless someone else wrote it; the old one only touched 2-channel streams, which never come through
+    if (-not (Test-Path $conf) -or -not (Select-String $conf -Pattern 'Audio Lab|controller-pc|my-console' -Quiet) -or (Select-String $conf -Pattern 'inputChannelCount == 2' -Quiet)) {
+        Copy-Item "$Root\files\apps\eqapo-upmix.txt" $conf -Force; Changed      # Audio Lab rewrites it from here on
+        if (Test-Path 'C:\ProgramData\AudioLab\upmix.ini') { Start-Process 'C:\ProgramData\AudioLab\AudioLab.exe' '--write-config' -Wait }   # keep the saved levels
     }
-    & icacls "$eapo\config\config.txt" /grant '*S-1-5-32-545:M' /C /Q | Out-Null
+    & icacls $conf /grant '*S-1-5-32-545:M' /C /Q | Out-Null
     if ($Restore -and $M.audio -and $M.audio.upmixIni) { Copy-Changed "$Snap\upmix.ini" 'C:\ProgramData\AudioLab\upmix.ini' }
     if (-not (Get-ChildItem 'HKLM:\SOFTWARE\EqualizerAPO\Child APOs' -ErrorAction SilentlyContinue)) {
         Note "Attach Equalizer APO once: run $eapo\DeviceSelector.exe, tick $($tv.Name), OK, restart."
@@ -63,6 +66,26 @@ Step 'Spatial sound' {
     if (-not ($Cfg.sound -and $tv -and $tv.Mat)) { Skip 'no Atmos output'; return }
     $on = @(Get-Process audiodg -ErrorAction SilentlyContinue | ForEach-Object { $_.Modules } | Where-Object ModuleName -match 'DolbyMat').Count -gt 0
     if (-not $on) { Note "Turn on Dolby Atmos once: Settings > System > Sound > $($tv.Name) > Spatial sound = Dolby Atmos for Home Theater. Then try Audio Lab (Playnite > Media)." }
+}
+
+Step 'Kodi sound (7.1, passthrough)' {
+    $gui = "$Roaming\Kodi\userdata\guisettings.xml"
+    if (-not ($Cfg.sound -and (Test-Path $gui))) { Skip 'no Kodi settings yet'; return }
+    if (Get-Process kodi -ErrorAction SilentlyContinue) { Skip 'Kodi is open: updated on the next run'; return }
+    # Normal sound stays on DirectSound (shared, so it goes through Dolby Atmos for Home Theater and the upmix);
+    # Kodi's WASAPI output is exclusive, which is what passthrough needs.
+    $want = [ordered]@{ 'audiooutput.channels' = '10' }   # 7.1, the output's own layout
+    if ($Cfg.passthrough -and $tv -and $tv.Dd) {
+        $want['audiooutput.passthrough'] = 'true'; $want['audiooutput.passthroughdevice'] = 'WASAPI:default'
+        foreach ($c in 'ac3', 'eac3', 'truehd', 'dts', 'dtshd') { $want["audiooutput.$($c)passthrough"] = 'true' }
+    }
+    [xml]$x = Get-Content $gui -Raw; $dirty = $false
+    foreach ($id in $want.Keys) {
+        $n = $x.settings.SelectSingleNode("setting[@id='$id']")
+        if (-not $n) { $n = $x.settings.AppendChild($x.CreateElement('setting')); $n.SetAttribute('id', $id) }
+        if ($n.InnerText -ne $want[$id] -or $n.HasAttribute('default')) { $n.InnerText = $want[$id]; $n.RemoveAttribute('default'); $dirty = $true }
+    }
+    if ($dirty) { $x.Save($gui); Changed }
 }
 
 Step 'MPC-HC outputs all channels' {

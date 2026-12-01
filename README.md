@@ -72,14 +72,17 @@ NuvioDeck Patch tile in Media.
 
 This part is built for a soundbar or AV receiver with Dolby Atmos, connected to the TV's eARC port or straight to the
 PC. Windows' "Dolby Atmos for Home Theater" then wraps all of the PC's audio in Dolby MAT, a lossless Dolby format
-that eARC carries, so whatever plays (stereo, 5.1 or 7.1) reaches the soundbar with its channels intact. Equalizer
-APO spreads stereo apps like YouTube and Spotify across all the speakers.
+that eARC carries, so games, browsers and apps reach the soundbar with their channels intact. Equalizer APO spreads
+front left/right sound to the centre, surrounds and sub, so YouTube and Spotify fill the room.
 
-Without that (no Atmos device, or a TV with plain ARC, which can't carry MAT), setup only makes the TV or receiver the
-default output and the sound stays normal PCM.
+Kodi and NuvioDeck send a movie's own Dolby or DTS track to the soundbar untouched (passthrough), so Atmos films keep
+their height channels and skip the upmix. During those, use the TV remote for volume; Windows can't change it.
 
-Audio Lab (in Media) plays a test sound on each speaker, shows what every app is sending, sets the upmix levels and
-has a lip-sync clip.
+Without an Atmos device (or with a TV that only has plain ARC, which can't carry MAT), setup only makes the TV or
+receiver the default output and the sound stays normal PCM.
+
+Audio Lab (in Media) plays a test sound on each speaker, shows what every app is sending, has upmix presets and an
+on/off comparison, checks that the upmix reaches the right speakers, and has a lip-sync clip.
 
 ### Power
 

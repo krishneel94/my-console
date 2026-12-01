@@ -1,6 +1,7 @@
 # NuvioDeck (latest release), the JoyXoff keyboard fix (stand-in xinput1_4.dll / winmm.dll that hide the controller
 # from NuvioDeck while the on-screen keyboard is open), and our patch (files\nuviodeck), which a SYSTEM task
-# re-applies at startup and daily so NuvioDeck updates get re-patched.
+# re-applies at startup and daily so NuvioDeck updates get re-patched. Also a stand-in libmpv
+# (files\apps\nuviodeck-passthrough) that turns on Dolby / DTS passthrough, which NuvioDeck has no setting for.
 $ndDir = 'C:\Program Files\NuvioDeck'
 $patchDir = 'C:\ProgramData\NuvioDeckPatch'
 
@@ -22,6 +23,14 @@ Step 'NuvioDeck keyboard fix' {
     if (Get-Process NuvioDeck -ErrorAction SilentlyContinue) { Skip 'NuvioDeck is open: updated on the next run'; return }
     foreach ($f in 'xinput1_4.dll', 'winmm.dll') { Copy-Changed "$Root\files\build\$f" "$ndDir\$f" }
     Copy-Changed "$env:WINDIR\System32\winmm.dll" "$ndDir\winmm_sys.dll"    # the real one the stand-in forwards to
+}
+
+Step 'NuvioDeck audio passthrough' {
+    if (-not ($Cfg.nuviodeck -and $Cfg.sound -and $Cfg.passthrough)) { Skip 'off'; return }
+    if (-not (Test-Path "$Root\files\build\mpv-passthrough.dll")) { Skip 'not in this copy (release zips include it)'; return }
+    New-Item -ItemType Directory $patchDir -Force | Out-Null; Protect-Dir $patchDir
+    Copy-Changed "$Root\files\build\mpv-passthrough.dll" "$patchDir\mpv-passthrough.dll"
+    Use-UserHive { param($U) Set-Reg "$U\Environment" NUVIO_LIBMPV_PATH "$patchDir\mpv-passthrough.dll" String }   # NuvioDeck loads its player library from here
 }
 
 Step 'NuvioDeck patch (controller menus, PlayStation icons)' {

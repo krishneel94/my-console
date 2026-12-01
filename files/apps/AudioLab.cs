@@ -8,6 +8,7 @@
 //   * Compare upmix: a stereo test sound that switches the upmix off and on every few seconds.
 //   * Check upmix: plays stereo with the upmix on, then off, and checks which speakers got sound.
 //   * Lip-sync clip (synctest.mp4 next to the exe) and a "fix sound" button.
+//   AudioLab.exe --write-config     rewrite the Equalizer APO config from upmix.ini (setup runs this after an update)
 //   AudioLab.exe --selftest [file]  runs the checks without the panel and writes them to selftest.txt (exit code 1 = a check failed).
 // The TV output's name comes from C:\ProgramData\AudioLab\output.txt (written by the playbook), e.g. "SAMSUNG".
 using System;
@@ -250,15 +251,16 @@ static class Setup
             Func<string, double> g = k => Math.Pow(10, u[k] / 20.0);
             Func<double, string> f = x => x.ToString("0.###", CultureInfo.InvariantCulture);
             double c = 0.42 * g("center"), s = 0.42 * g("surround"), sx = 0.30 * g("surround"), r = 0.30 * g("surround"), rx = 0.22 * g("surround"), b = 0.22 * g("sub");
+            // Windows hands every stream over already in the output's 7.1 layout, so the upmix can't single out stereo:
+            // it adds to whatever the stream has. Movies sent as passthrough (Kodi, NuvioDeck) skip it entirely.
+            // Equalizer APO needs negative factors written as "+-0.3*R"; "-0.3*R" is misread and clips.
             var lines = new List<string> {
-                "# Written by Audio Lab (C:\\ProgramData\\AudioLab\\upmix.ini). Stereo-only upmix; real 5.1/7.1 streams are left alone.",
+                "# Written by Audio Lab (C:\\ProgramData\\AudioLab\\upmix.ini). Spreads front left/right to the other speakers.",
                 "Stage: pre-mix" };
             if (u["on"] > 0)
                 lines.AddRange(new[] {
-                "If: inputChannelCount == 2",
-                "  Copy: C=" + f(c) + "*L+" + f(c) + "*R SL=" + f(s) + "*L-" + f(sx) + "*R SR=" + f(s) + "*R-" + f(sx) + "*L RL=" + f(r) + "*L-" + f(rx) + "*R RR=" + f(r) + "*R-" + f(rx) + "*L SUB=" + f(b) + "*L+" + f(b) + "*R",
-                "  Channel: SL SR RL RR", "  Delay: 12 ms", "  Channel: SUB", "  Filter: ON LP Fc 100 Hz", "  Channel: L R", "  Preamp: -2 dB", "  Channel: all",
-                "EndIf:" });
+                "Copy: C=C+" + f(c) + "*L+" + f(c) + "*R SL=SL+" + f(s) + "*L+-" + f(sx) + "*R SR=SR+" + f(s) + "*R+-" + f(sx) + "*L RL=RL+" + f(r) + "*L+-" + f(rx) + "*R RR=RR+" + f(r) + "*R+-" + f(rx) + "*L SUB=SUB+" + f(b) + "*L+" + f(b) + "*R",
+                "Channel: SL SR RL RR", "Delay: 12 ms", "Channel: SUB", "Filter: ON LP Fc 100 Hz", "Channel: L R", "Preamp: -2 dB", "Channel: all" });
             File.WriteAllLines(EapoConfig, lines);
             return null;
         }
@@ -296,6 +298,7 @@ static class Setup
             float on = peak(a, g.Item2), off = peak(b, g.Item2); bool pass = on > 0.005f && off < on * 0.25f; ok &= pass;
             report.Add((pass ? "PASS " : "FAIL ") + g.Item1 + ": " + db(on) + " with upmix, " + db(off) + " without");
         }
+        if (a.Max() > 1f) { ok = false; report.Add("FAIL clipping: a channel goes over full scale (" + db(a.Max()) + ") with the upmix"); }
         return ok;
     }
 }
@@ -453,6 +456,7 @@ class Lab : Form
     static int Main(string[] args)
     {
         if (args.Length > 0 && args[0] == "--apply") { Setup.Apply(); return 0; }
+        if (args.Length > 0 && args[0] == "--write-config") { Setup.SaveUpmix(Setup.LoadUpmix()); return 0; }
         if (args.Length > 1 && args[0] == "--measure") { File.WriteAllText(args[1], string.Join(" ", Setup.Measure().Select(x => x.ToString("0.000", CultureInfo.InvariantCulture)))); return 0; }
         if (args.Length > 0 && args[0] == "--selftest")
         {

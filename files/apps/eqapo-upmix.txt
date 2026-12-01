@@ -1,14 +1,12 @@
-# Managed by controller-pc. Stereo-only upmix for the soundbar (real 5.1/7.1 streams are left alone).
-# Runs per app stream before Windows mixes them, so only 2-channel sources (Prime web, YouTube, Spotify) are changed.
+# Managed by my-console (Audio Lab rewrites this from C:\ProgramData\AudioLab\upmix.ini).
+# Spreads front left/right to the other speakers. Windows hands every app stream over in the output's 7.1 layout,
+# so this adds to whatever a stream already has; movies sent as passthrough (Kodi, NuvioDeck) skip it.
 Stage: pre-mix
-If: inputChannelCount == 2
-  # centre: the part common to left and right (voices); surrounds: the difference (ambience), softer and delayed
-  Copy: C=0.42*L+0.42*R SL=0.42*L-0.30*R SR=0.42*R-0.30*L RL=0.30*L-0.22*R RR=0.30*R-0.22*L SUB=0.22*L+0.22*R
-  Channel: SL SR RL RR
-  Delay: 12 ms
-  Channel: SUB
-  Filter: ON LP Fc 100 Hz
-  Channel: L R
-  Preamp: -2 dB
-  Channel: all
-EndIf:
+Copy: C=C+0.42*L+0.42*R SL=SL+0.42*L+-0.3*R SR=SR+0.42*R+-0.3*L RL=RL+0.3*L+-0.22*R RR=RR+0.3*R+-0.22*L SUB=SUB+0.22*L+0.22*R
+Channel: SL SR RL RR
+Delay: 12 ms
+Channel: SUB
+Filter: ON LP Fc 100 Hz
+Channel: L R
+Preamp: -2 dB
+Channel: all
