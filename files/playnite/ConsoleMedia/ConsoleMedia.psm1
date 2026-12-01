@@ -1,5 +1,6 @@
 # Media row for the console: adds the tiles in entries.json (and C:\ProgramData\my-console\media.json, your own, which
-# wins on the same name) when the app is installed, keeps their launch command as listed, puts them in the Media category / filter preset, and applies art from media\<name>\
+# wins on the same name) when the app is installed, keeps their launch command as listed, puts them in the Media category / filter preset
+# (an entry's "sort" is its sorting name, so "01" puts it first), and applies art from media\<name>\
 # (or C:\ProgramData\my-console\assets\media\<name>\) to any game with that name. Bump art.txt to replace art.
 function OnApplicationStarted()
 {
@@ -31,6 +32,7 @@ function OnApplicationStarted()
             if (-not $game) {
                 $game = New-Object 'Playnite.SDK.Models.Game' $e.name
                 $game.IsInstalled = $true; $game.InstallDirectory = Split-Path $exe; $game.Description = $e.description
+                if ($e.sort) { $game.SortingName = $e.sort }
                 $a = New-Object 'Playnite.SDK.Models.GameAction'
                 $a.Name = 'Open'; $a.Type = [Playnite.SDK.Models.GameActionType]::File; $a.IsPlayAction = $true
                 $a.Path = $exe; $a.Arguments = $args_; $a.WorkingDir = Split-Path $exe
@@ -45,6 +47,7 @@ function OnApplicationStarted()
                     $a.Path = $exe; $a.Arguments = $args_; $a.WorkingDir = Split-Path $exe; $changed = $true
                     $__logger.Info("ConsoleMedia: updated how '$($e.name)' starts")
                 }
+                if ($e.sort -and $game.SortingName -ne $e.sort) { $game.SortingName = $e.sort; $changed = $true }
                 if (-not $game.CategoryIds -or -not $game.CategoryIds.Contains($cat.Id)) {
                     if (-not $game.CategoryIds) { $game.CategoryIds = New-Object 'System.Collections.Generic.List[Guid]' }
                     $game.CategoryIds.Add($cat.Id); $changed = $true
