@@ -199,6 +199,25 @@ public static class ConsolePad
     struct RECT { public int Left, Top, Right, Bottom; }
     [DllImport("user32.dll")] static extern bool AttachThreadInput(uint a, uint b, bool attach);
     [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+    delegate IntPtr HookProc(int code, IntPtr w, IntPtr l);
+    [DllImport("user32.dll")] static extern IntPtr SetWindowsHookEx(int id, HookProc proc, IntPtr mod, uint thread);
+    [DllImport("user32.dll")] static extern IntPtr CallNextHookEx(IntPtr h, int code, IntPtr w, IntPtr l);
+    [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
+    [DllImport("kernel32.dll")] static extern IntPtr GetModuleHandle(string name);
+
+    // Apps that swallow Alt+F4 (VacuumTube's TV interface takes every key) but close when asked:
+    // the controller's close button (Alt+F4) still closes them.
+    static readonly string[] IgnoreAltF4 = { "VacuumTube" };
+    static HookProc altF4Hook;   // kept referenced so it isn't garbage collected
+    static IntPtr OnKey(int code, IntPtr w, IntPtr l)
+    {
+        if (code >= 0 && (int)w == 0x104 && Marshal.ReadInt32(l) == 0x73)   // WM_SYSKEYDOWN F4, i.e. Alt+F4
+        {
+            IntPtr front = GetForegroundWindow(); uint pid; GetWindowThreadProcessId(front, out pid);
+            try { if (Array.IndexOf(IgnoreAltF4, Process.GetProcessById((int)pid).ProcessName) >= 0) PostMessage(front, 0x10, IntPtr.Zero, IntPtr.Zero); } catch { }
+        }
+        return CallNextHookEx(IntPtr.Zero, code, w, l);
+    }
 
     [StructLayout(LayoutKind.Sequential)] struct MOUSEINPUT { public int dx, dy; public uint data, flags, time; public IntPtr extra; }
     [StructLayout(LayoutKind.Sequential)] struct KEYBDINPUT { public ushort vk, scan; public uint flags, time; public IntPtr extra; }
@@ -252,6 +271,7 @@ public static class ConsolePad
         SetProcessDPIAware(); Pad.PlayStation = Array.IndexOf(args, "--playstation") >= 0;
         bool spotifyCard = Array.IndexOf(args, "--spotify") >= 0, wantCard = false, spotify = false;
         var kb = new Keyboard(); kb.CreateControl(); var card = new Card(); card.CreateControl();
+        altF4Hook = OnKey; SetWindowsHookEx(13, altF4Hook, GetModuleHandle(null), 0);   // WH_KEYBOARD_LL
         IntPtr target = IntPtr.Zero; ushort last = 0, held = 0; DateTime repeat = DateTime.MaxValue; int frame = 0;
         Action close = () => { Press(0x12); SetForegroundWindow(target); kb.Hide(); };   // an Alt tap lets us hand focus back
         while (true)
