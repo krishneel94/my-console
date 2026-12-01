@@ -39,6 +39,23 @@ Step 'Spotify' {
     Changed
 }
 
+Step 'Spotify allowed on private networks' {
+    # Spotify Connect listens on the network; without a rule Windows asks the first time Spotify opens, mid-couch
+    $exe = "$Roaming\Spotify\Spotify.exe"
+    if (-not ($Cfg.spotify -and (Test-Path $exe))) { Skip 'no Spotify'; return }
+    if (Get-NetFirewallApplicationFilter -Program $exe -ErrorAction SilentlyContinue) { return }   # already decided
+    New-NetFirewallRule -DisplayName 'Spotify (my-console)' -Direction Inbound -Program $exe -Action Allow -Profile Private | Out-Null
+    Changed
+}
+
+Step 'Remove Edge Game Assist' {
+    # It keeps Edge running in the background, so the YouTube tile's full-screen Edge opens as a normal window behind Playnite
+    if (-not $Cfg.remove_edge_game_assist) { Skip 'off'; return }
+    foreach ($p in Get-AppxPackage -AllUsers Microsoft.Edge.GameAssist) { Remove-AppxPackage $p.PackageFullName -AllUsers; Changed }
+    foreach ($p in Get-AppxProvisionedPackage -Online | Where-Object DisplayName -eq 'Microsoft.Edge.GameAssist') { Remove-AppxProvisionedPackage -Online -PackageName $p.PackageName | Out-Null; Changed }
+    Get-Process EdgeGameAssist -ErrorAction SilentlyContinue | Stop-Process -Force
+}
+
 Step 'Game preferences (button prompts)' {
     # Longshot (Ocarina of Time port): 0 Auto 1 Switch 2 Xbox 3 PS4 4 PS5 5 Steam Deck 6 Keyboard
     $want = if ($Cfg.controller -eq 'xbox') { 2 } else { $Cfg.longshot_button_prompts }
