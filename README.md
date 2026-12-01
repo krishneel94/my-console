@@ -51,11 +51,31 @@ or anything else that speaks XInput, work without any of that.
 Playnite gets a Media row with NuvioDeck, YouTube, Spotify, Kodi (if you have it), Audio Lab, and tiles for the
 NuvioDeck patch and for updates.
 
-NuvioDeck gets a patch that makes its audio and subtitle menus work with a controller and, for PlayStation pads,
-shows PlayStation button icons. The patch re-applies itself after NuvioDeck updates. The mouse pointer hides itself
-in NuvioDeck, and the screensaver streams a shared Google Photos album (LB+RB hides a photo you don't want).
+The mouse pointer hides itself in NuvioDeck, and the screensaver streams a shared Google Photos album (LB+RB hides a
+photo you don't want).
 
 ![Playnite fullscreen, media](docs/playnite-media.jpg)
+
+### NuvioDeck patch
+
+Out of the box, NuvioDeck's audio and subtitle menus don't work with a controller. You can scroll the list, but
+pressing A (or X on a PlayStation pad) closes the menu without picking anything. There are two causes. The player
+rebuilds the audio list on every playback update, which drops the highlighted row. And while you use a controller,
+NuvioDeck sends fake mouse input to the top-left corner of the screen, which steals focus. The patch keeps the
+highlighted row in place and ignores mouse input in that corner. With a PlayStation pad it also swaps the Xbox button
+icons in the player and the hint bar for PlayStation ones.
+
+It works by editing NuvioDeck's app jar, and keeps the original in `C:\ProgramData\NuvioDeckPatch\backup`. Each edit
+first checks that the code it replaces is still there. If a NuvioDeck update changes that code, that edit is skipped
+and noted in `patch.log`, and the rest still goes in.
+
+A scheduled task runs the patch at startup and every day at 4am, so a NuvioDeck update gets patched within a day. If
+NuvioDeck is open at the time, it waits for the next run. To patch right away, open Playnite > Media > NuvioDeck
+Patch, which closes NuvioDeck first. To undo it, copy the jar from the backup folder over the one in
+`C:\Program Files\NuvioDeck\app`, or reinstall NuvioDeck.
+
+Setup also adds a small keyboard fix: while NuvioDeck's on-screen keyboard is open, NuvioDeck doesn't see the
+controller.
 
 ### Sound
 
