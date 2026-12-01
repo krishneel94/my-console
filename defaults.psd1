@@ -26,6 +26,7 @@
     sound           = $true       # Dolby Atmos for Home Theater + Equalizer APO stereo upmix + Audio Lab
     stereo_upmix    = $true
     passthrough     = $true       # Kodi and NuvioDeck send Dolby / DTS tracks to the receiver untouched
+    keep_soundbar_awake = $true   # an inaudible sound keeps the soundbar out of standby while nothing plays
     rustdesk        = $false      # remote access (asked on the first run)
     ssh_key         = ''          # SSH public key: turns on SSH for its own key-only admin account (asked on the first run)
     ssh_user        = 'sshadmin'
