@@ -102,6 +102,8 @@ The PC sleeps after 30 minutes and wakes with Wake-on-LAN.
 
 Buttons are named the Xbox way; on a PlayStation pad A is Cross, B is Circle, X is Square and Y is Triangle.
 
+The button layout is the author's own setup with a PS5 DualSense, and that's what you get when you pick `playstation` in setup. There are no tuned defaults for Xbox or Switch pads yet: an Xbox pad skips DS4Windows, so the PlayStation row below doesn't apply to it, and a Switch Pro pad gets the PlayStation profile untested.
+
 | App | Controls |
 |---|---|
 | Playnite | X starts a tile, A opens its details, Y searches, B goes back. |
