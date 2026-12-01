@@ -46,6 +46,10 @@ Setup asks which controller you use. PlayStation and Switch pads go through DS4W
 controller, and HidHide stops them seeing the pad twice. DS4Windows starts minimized once Playnite is up. Xbox pads,
 or anything else that speaks XInput, work without any of that.
 
+JoyXoff turns the pad into a mouse and keyboard in apps that don't support it: the left stick moves the pointer, A
+clicks, B goes back and L3 opens an on-screen keyboard. Its profiles are text files in `files\joyxoff` (yours can go in
+`private\joyxoff`). Setup imports them, and `tools\joyxoff-export.ps1` writes back changes you make in JoyXoff's window.
+
 ### Apps
 
 Playnite gets a Media row with NuvioDeck, YouTube, Spotify, Kodi (if you have it), Audio Lab, and tiles for the
