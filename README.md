@@ -54,7 +54,8 @@ also works on the sign-in screen and admin prompts. Its profiles are text files 
 ### Apps
 
 Playnite gets a Media row with NuvioDeck, YouTube, Spotify, Kodi (if you have it), Audio Lab, and tiles for the
-NuvioDeck patch and for updates.
+NuvioDeck patch and for updates. YouTube is VacuumTube, YouTube's TV interface for the PC, so it works with the
+controller like on a console.
 
 The mouse pointer hides itself in NuvioDeck, and the screensaver streams a shared Google Photos album (LB+RB hides a
 photo you don't want).
