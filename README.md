@@ -111,6 +111,7 @@ Buttons are named the Xbox way; on a PlayStation pad A is Cross, B is Circle, X 
 | Everywhere | L3+View opens the on-screen keyboard: A types, X deletes, Y adds a space, LB/RB move the cursor, Start types it into the app and presses Enter, B closes it. L3+X opens JoyXoff's keyboard instead, which also works on the sign-in screen. |
 | Spotify | Left stick moves the pointer, A clicks, B goes back, X plays or pauses, LB/RB skip tracks, LT/RT change the volume, the right stick scrolls. Y or View opens the on-screen keyboard in Spotify's search box. A card listing these buttons shows when Spotify comes to the front; Start hides it or brings it back. |
 | Audio Lab | D-pad picks a row, left and right change it, A runs it, B closes. |
+| PlayStation pad (DS4Windows) | Mute closes the app in front (Alt+F4), PS switches apps (Alt+Tab), swiping the touchpad left or right changes the volume. |
 | Photo screensaver | LB+RB together hides the photo on screen for good. |
 
 ## Your own settings
