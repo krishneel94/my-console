@@ -13,6 +13,7 @@
 
     # ---- what to set up
     playnite        = $true
+    keyboard        = $true       # on-screen keyboard on L3+View in every app (JoyXoff's stays on L3+X)
     joyxoff         = $true       # mouse and keyboard from the pad in apps (profiles in files\joyxoff)
     joyxoff_version = '3.65.10.1'
     joyxoff_sha256  = 'e43e0efcd63f0b53ce74e4ca2c3bb6dfcd4301b087a1637de7e060a60c923e9a'

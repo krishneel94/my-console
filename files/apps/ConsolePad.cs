@@ -1,0 +1,213 @@
+using System;
+using System.Runtime.InteropServices;
+using System.Drawing;
+using System.Threading;
+using System.Windows.Forms;
+
+// On-screen keyboard for the controller, in any app: L3+View opens it over the app in front (JoyXoff's own keyboard
+// stays on L3+X, for the sign-in screen and admin prompts this one can't reach). It takes focus while open, so JoyXoff
+// switches to its empty profile (files\joyxoff\console-keyboard.txt) and leaves the pad to it. Start types the text
+// into the app and presses Enter; B or View closes it.
+//   D-pad/left stick move · A type · X delete · Y space · LB/RB move the cursor · Start enter · B close
+class Keyboard : Form
+{
+    public static readonly string[] Rows = { "1234567890", "qwertyuiop", "asdfghjkl'", "zxcvbnm,.-" };
+    public static readonly string[] Specials = { "\u2190", "\u2192", "space", "delete", "enter" };
+    public int Row, Col, Caret;
+    public string Typed = "";
+    public Keyboard()
+    {
+        FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true; DoubleBuffered = true;
+        Text = "Console keyboard";   // the NuvioDeck keyboard fix looks for this window
+        BackColor = Color.FromArgb(24, 24, 24); StartPosition = FormStartPosition.Manual;
+        var sc = Screen.PrimaryScreen.Bounds; Width = sc.Width * 55 / 100; Height = Width * 38 / 100;
+        Location = new Point(sc.X + (sc.Width - Width) / 2, sc.Bottom - Height - sc.Height / 20);
+    }
+    protected override CreateParams CreateParams { get { var p = base.CreateParams; p.ExStyle |= 0x80 | 0x8; return p; } }   // tool window, topmost
+    public void Insert(string t) { Typed = Typed.Insert(Caret, t); Caret += t.Length; Invalidate(); }
+    public void Delete() { if (Caret > 0) { Typed = Typed.Remove(--Caret, 1); Invalidate(); } }
+    public void MoveCaret(int d) { Caret = Math.Max(0, Math.Min(Typed.Length, Caret + d)); Invalidate(); }
+    public int Cols(int row) { return row < Rows.Length ? Rows[row].Length : Specials.Length; }
+    public void Step(int dr, int dc)
+    {
+        int n = Rows.Length + 1, frac = (Col * 1000 + 500) / Cols(Row);
+        if (dr != 0) { Row = (Row + dr + n) % n; Col = Math.Min(Cols(Row) - 1, frac * Cols(Row) / 1000); }
+        Col = (Col + dc + Cols(Row)) % Cols(Row); Invalidate();
+    }
+    public string Current { get { return Row < Rows.Length ? Rows[Row][Col].ToString() : Specials[Col]; } }
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics; g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+        float pad = Width / 80f, kh = (Height - pad * 8) / 6.6f;
+        using (var f = new Font("Segoe UI", kh * 0.38f, GraphicsUnit.Pixel))
+        {
+            // what has been typed, with the cursor
+            using (var box = new SolidBrush(Color.FromArgb(40, 40, 40))) g.FillRectangle(box, pad, pad, Width - 2 * pad, kh);
+            var before = g.MeasureString(Typed.Substring(0, Caret) + ".", f).Width - g.MeasureString(".", f).Width;
+            g.DrawString(Typed, f, Brushes.White, pad * 2, pad + (kh - f.Height) / 2);
+            using (var caret = new Pen(Color.FromArgb(30, 215, 96), kh / 24)) g.DrawLine(caret, pad * 2 + before + 2, pad + kh * 0.2f, pad * 2 + before + 2, pad + kh * 0.8f);
+            g.TranslateTransform(0, kh + pad);
+            for (int r = 0; r <= Rows.Length; r++)
+                for (int c = 0; c < Cols(r); c++)
+                {
+                    float kw = (Width - pad * (Cols(r) + 1)) / Cols(r), x = pad + c * (kw + pad), y = pad + r * (kh + pad);
+                    bool on = r == Row && c == Col;
+                    using (var b = new SolidBrush(on ? Color.FromArgb(30, 215, 96) : Color.FromArgb(48, 48, 48))) g.FillRectangle(b, x, y, kw, kh);
+                    var t = r < Rows.Length ? Rows[r][c].ToString() : Specials[c]; var sz = g.MeasureString(t, f);
+                    g.DrawString(t, f, on ? Brushes.Black : Brushes.White, x + (kw - sz.Width) / 2, y + (kh - sz.Height) / 2);
+                }
+            // shortcut bar, with the same button icons as the hints card
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            float bh = kh * 0.55f, cy = pad + 5 * (kh + pad) + bh * 0.6f, bx = pad;
+            using (var label = new Font("Segoe UI", bh * 0.62f, GraphicsUnit.Pixel)) using (var tiny = new Font("Segoe UI Semibold", bh * 0.5f, GraphicsUnit.Pixel))
+                foreach (var h in new[] { new[] { "A", "Type" }, new[] { "X", "Delete" }, new[] { "Y", "Space" }, new[] { "LB RB", "Move cursor" }, new[] { "Start", "Enter" }, new[] { "B", "Close" } })
+                {
+                    string text = h[1]; bx = Pad.Badge(g, h[0], bx, cy, bh, tiny) + bh * 0.25f;
+                    g.DrawString(text, label, Brushes.Gray, bx, cy - g.MeasureString(text, label).Height / 2);
+                    bx += g.MeasureString(text, label).Width + bh * 0.9f;
+                }
+        }
+    }
+}
+
+
+// Button names and icons: PlayStation shapes and names with --playstation, otherwise the Xbox letters.
+static class Pad
+{
+    public static bool PlayStation;
+    public static string Label(string k)
+    {
+        if (!PlayStation) return k;
+        switch (k) { case "LB": return "L1"; case "RB": return "R1"; case "LT": return "L2"; case "RT": return "R2"; case "LS": return "L"; case "RS": return "R"; case "View": return "Create"; case "Start": return "Options";
+            case "A": return "Cross"; case "B": return "Circle"; case "X": return "Square"; case "Y": return "Triangle"; }
+        return k;
+    }
+    // face buttons: Xbox letter colours, or the PlayStation shape colours
+    static Color Face(string k)
+    {
+        if (PlayStation) switch (k) { case "A": return Color.FromArgb(124, 178, 232); case "B": return Color.FromArgb(255, 102, 102); case "X": return Color.FromArgb(255, 105, 180); default: return Color.FromArgb(64, 226, 160); }
+        switch (k) { case "A": return Color.FromArgb(107, 190, 70); case "B": return Color.FromArgb(230, 72, 72); case "X": return Color.FromArgb(64, 140, 230); default: return Color.FromArgb(240, 190, 40); }
+    }
+    public static System.Drawing.Drawing2D.GraphicsPath Round(RectangleF r, float rad)
+    {
+        var p = new System.Drawing.Drawing2D.GraphicsPath(); float d = rad * 2;
+        p.AddArc(r.X, r.Y, d, d, 180, 90); p.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+        p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90); p.AddArc(r.X, r.Bottom - d, d, d, 90, 90); p.CloseFigure(); return p;
+    }
+    public static float Badge(Graphics g, string k, float x, float cy, float h, Font f)
+    {
+        if (k.Length == 1)   // face button
+        {
+            var c = Face(k); var r = new RectangleF(x, cy - h / 2, h, h);
+            using (var b = new SolidBrush(Color.FromArgb(200, 40, 40, 40))) g.FillEllipse(b, r);
+            using (var pen = new Pen(c, h / 12))
+            {
+                float m = h * 0.26f, l = r.X + m, t = r.Y + m, w = h - 2 * m;
+                if (!PlayStation) { var sz = g.MeasureString(k, f); using (var b = new SolidBrush(c)) g.DrawString(k, f, b, r.X + (h - sz.Width) / 2, r.Y + (h - sz.Height) / 2); }
+                else if (k == "A") { g.DrawLine(pen, l, t, l + w, t + w); g.DrawLine(pen, l + w, t, l, t + w); }
+                else if (k == "B") g.DrawEllipse(pen, l, t, w, w);
+                else if (k == "X") g.DrawRectangle(pen, l, t, w, w);
+                else g.DrawPolygon(pen, new[] { new PointF(l + w / 2, t), new PointF(l + w, t + w * 0.9f), new PointF(l, t + w * 0.9f) });
+            }
+            return x + h;
+        }
+        foreach (var part in k.Split(' '))   // shoulder buttons, sticks, View: grey pills
+        {
+            var t = Label(part); var sz = g.MeasureString(t, f); float w = Math.Max(h, sz.Width + h * 0.5f);
+            using (var path = Round(new RectangleF(x, cy - h / 2, w, h), h / 2)) using (var b = new SolidBrush(Color.FromArgb(200, 52, 52, 52))) g.FillPath(b, path);
+            g.DrawString(t, f, Brushes.WhiteSmoke, x + (w - sz.Width) / 2, cy - sz.Height / 2);
+            x += w + h * 0.2f;
+        }
+        return x - h * 0.2f;
+    }
+}
+
+public static class ConsolePad
+{
+    [StructLayout(LayoutKind.Sequential)] struct XGAMEPAD { public ushort Buttons; public byte LT, RT; public short LX, LY, RX, RY; }
+    [StructLayout(LayoutKind.Sequential)] struct XSTATE { public uint Packet; public XGAMEPAD Pad; }
+    [DllImport("xinput1_4.dll", EntryPoint = "XInputGetState")] static extern int XInputGetState(int i, out XSTATE s);
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+    [DllImport("user32.dll")] static extern uint SendInput(uint n, INPUT[] inputs, int size);
+    [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+    [DllImport("user32.dll")] static extern bool AttachThreadInput(uint a, uint b, bool attach);
+    [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+
+    [StructLayout(LayoutKind.Sequential)] struct MOUSEINPUT { public int dx, dy; public uint data, flags, time; public IntPtr extra; }
+    [StructLayout(LayoutKind.Sequential)] struct KEYBDINPUT { public ushort vk, scan; public uint flags, time; public IntPtr extra; }
+    [StructLayout(LayoutKind.Explicit)] struct INPUT { [FieldOffset(0)] public uint type; [FieldOffset(8)] public MOUSEINPUT mi; [FieldOffset(8)] public KEYBDINPUT ki; }
+
+    const ushort UP = 0x1, DOWN = 0x2, LEFT = 0x4, RIGHT = 0x8, START = 0x10, BACK = 0x20, L3 = 0x40, LB = 0x100, RB = 0x200, A = 0x1000, B = 0x2000, X = 0x4000, Y = 0x8000;
+    const ushort VK_CTRL = 0x11;
+    static readonly int Size = Marshal.SizeOf(typeof(INPUT));
+
+    static void Type(char ch)
+    {
+        SendInput(2, new[] { new INPUT { type = 1, ki = new KEYBDINPUT { scan = ch, flags = 4 } }, new INPUT { type = 1, ki = new KEYBDINPUT { scan = ch, flags = 6 } } }, Size);
+    }
+    static INPUT Key(ushort vk, bool up)
+    {
+        bool ext = vk >= 0x21 && vk <= 0x28;   // page/arrow keys
+        return new INPUT { type = 1, ki = new KEYBDINPUT { vk = vk, flags = (ext ? 1u : 0) | (up ? 2u : 0) } };
+    }
+    static void Press(ushort vk, ushort mod = 0)
+    {
+        var list = new System.Collections.Generic.List<INPUT>();
+        if (mod != 0) list.Add(Key(mod, false));
+        list.Add(Key(vk, false)); list.Add(Key(vk, true));
+        if (mod != 0) list.Add(Key(mod, true));
+        SendInput((uint)list.Count, list.ToArray(), Size);
+    }
+    // Windows only lets the app in front hand over focus; joining its input queue for a moment makes this process count.
+    static void Front(IntPtr h)
+    {
+        uint pid, them = GetWindowThreadProcessId(GetForegroundWindow(), out pid), me = GetCurrentThreadId();
+        AttachThreadInput(me, them, true); SetForegroundWindow(h); AttachThreadInput(me, them, false);
+    }
+
+    [STAThread]
+    public static void Main(string[] args)
+    {
+        SetProcessDPIAware(); Pad.PlayStation = Array.IndexOf(args, "--playstation") >= 0;
+        var kb = new Keyboard(); kb.CreateControl();
+        IntPtr target = IntPtr.Zero; ushort last = 0, held = 0; DateTime repeat = DateTime.MaxValue; int frame = 0;
+        Action close = () => { Press(0x12); SetForegroundWindow(target); kb.Hide(); };   // an Alt tap lets us hand focus back
+        while (true)
+        {
+            Thread.Sleep(16); Application.DoEvents();
+            if (frame++ % 30 == 0 && kb.Visible && GetForegroundWindow() != kb.Handle) kb.Hide();   // another app came to the front
+            XSTATE s; ushort b = 0; short lx = 0, ly = 0;
+            for (int i = 0; i < 4; i++) if (XInputGetState(i, out s) == 0)   // any connected pad
+            {
+                b |= s.Pad.Buttons;
+                if (Math.Abs((int)s.Pad.LX) > Math.Abs((int)lx)) lx = s.Pad.LX; if (Math.Abs((int)s.Pad.LY) > Math.Abs((int)ly)) ly = s.Pad.LY;
+            }
+            ushort down = (ushort)(b & ~last); last = b;
+            if (!kb.Visible)
+            {
+                if ((down & BACK) != 0 && (b & L3) != 0) { target = GetForegroundWindow(); kb.Typed = ""; kb.Caret = 0; kb.Row = 1; kb.Col = 0; held = 0; kb.Show(); Front(kb.Handle); }
+                continue;
+            }
+            ushort dir = (ushort)(b & (UP | DOWN | LEFT | RIGHT));
+            if (ly > 16000) dir |= UP; if (ly < -16000) dir |= DOWN; if (lx < -16000) dir |= LEFT; if (lx > 16000) dir |= RIGHT;
+            bool fire = false;
+            if (dir != held) { held = dir; repeat = DateTime.Now.AddMilliseconds(350); fire = dir != 0; }
+            else if (dir != 0 && DateTime.Now >= repeat) { repeat = DateTime.Now.AddMilliseconds(90); fire = true; }
+            if (fire) kb.Step((dir & UP) != 0 ? -1 : (dir & DOWN) != 0 ? 1 : 0, (dir & LEFT) != 0 ? -1 : (dir & RIGHT) != 0 ? 1 : 0);
+            bool enter = (down & START) != 0;
+            if ((down & A) != 0)
+            {
+                var k = kb.Current;
+                if (k == "space") kb.Insert(" "); else if (k == "delete") kb.Delete(); else if (k == "\u2190") kb.MoveCaret(-1);
+                else if (k == "\u2192") kb.MoveCaret(1); else if (k == "enter") enter = true; else kb.Insert(k);
+            }
+            if ((down & X) != 0) kb.Delete();
+            if ((down & Y) != 0) kb.Insert(" ");
+            if ((down & LB) != 0) kb.MoveCaret(-1); if ((down & RB) != 0) kb.MoveCaret(1);
+            if ((down & (B | BACK)) != 0) close();
+            else if (enter) { var text = kb.Typed; close(); Thread.Sleep(200); foreach (var ch in text) Type(ch); Press(0x0D); }
+        }
+    }
+}
