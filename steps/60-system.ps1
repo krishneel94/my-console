@@ -38,7 +38,7 @@ Step 'SSH access (key only)' {
     Add-ToAdmins $name
     Set-Reg 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon\SpecialAccounts\UserList' $name 0      # not on the sign-in screen
     $keys = "$env:ProgramData\ssh\administrators_authorized_keys"
-    if (-not ((Test-Path $keys) -and (Select-String $keys -SimpleMatch $Cfg.ssh_key.Trim() -Quiet))) { Add-Content $keys $Cfg.ssh_key.Trim() -Encoding Ascii; Changed }
+    if (-not ((Test-Path $keys) -and (Select-String -Path $keys -Pattern $Cfg.ssh_key.Trim() -SimpleMatch -Quiet))) { Add-Content $keys $Cfg.ssh_key.Trim() -Encoding Ascii; Changed }
     & icacls $keys /inheritance:r /grant '*S-1-5-32-544:F' /grant '*S-1-5-18:F' /C /Q | Out-Null
     $conf = "$env:ProgramData\ssh\sshd_config"
     if ((Get-Content $conf -Raw) -notmatch '(?m)^PasswordAuthentication no') {
