@@ -157,7 +157,6 @@ class Hints : Form
                 g.DrawString(Rows[i, 1].Replace("View", Label("View")), f, grey, pad + Width * 0.3f, cy - sz.Height / 2);
             }
     }
-    public void Toggle() { if (Visible) Hide(); else Show(); }
 }
 
 public static class SpotifyPad
@@ -238,7 +237,7 @@ public static class SpotifyPad
     public static void Main(string[] args)
     {
         SetProcessDPIAware(); Hints.PlayStation = Array.IndexOf(args, "--playstation") >= 0;
-        var osk = new Osk(); osk.CreateControl(); var hints = new Hints(); hints.CreateControl();
+        var osk = new Osk(); osk.CreateControl(); var hints = new Hints(); hints.CreateControl(); bool wantHints = false;
         ushort last = 0; DateTime repeat = DateTime.MaxValue; ushort held = 0; double sx = 0, sy = 0, scroll = 0;
         int frame = 0; bool active = false;
         while (true)
@@ -247,7 +246,7 @@ public static class SpotifyPad
             if (frame++ % 30 == 0)
             {
                 bool was = active; active = SpotifyInFront() && Process.GetProcessesByName("Joyxoff").Length == 0;
-                if (active && !was) hints.Show();
+                if (active && !was) wantHints = true;
             }
             XSTATE s; ushort b = 0; XGAMEPAD p = new XGAMEPAD(); bool any = false;
             for (int i = 0; i < 4; i++) if (XInputGetState(i, out s) == 0)
@@ -259,7 +258,8 @@ public static class SpotifyPad
             ushort down = (ushort)(b & ~last), up = (ushort)(~b & last); last = b;
             Application.DoEvents();
             if (!active && osk.Visible) osk.Hide();
-            if (hints.Visible && (!active || osk.Visible)) hints.Hide();
+            bool show = active && wantHints && !osk.Visible;   // out of the way while the keyboard is open
+            if (show != hints.Visible) { if (show) hints.Show(); else hints.Hide(); }
             if (!active || !any) { if ((up & A) != 0) Mouse(0x4); continue; }   // never leave the button held
             if (osk.Visible)
             {
@@ -287,7 +287,7 @@ public static class SpotifyPad
             if ((down & (Y | BACK)) != 0) { ClickSearch(); osk.Row = 1; osk.Col = 0; osk.Show(); held = 0; }   // search
             if ((down & LB) != 0) Media(m => m.TrySkipPreviousAsync());        // previous track
             if ((down & RB) != 0) Media(m => m.TrySkipNextAsync());            // next track
-            if ((down & START) != 0) hints.Toggle();
+            if ((down & START) != 0) wantHints = !wantHints;
 
             // D-pad and triggers repeat while held
             ushort dir = (ushort)(b & (UP | DOWN | LEFT | RIGHT)); bool nlt = p.LT > 120, nrt = p.RT > 120;
