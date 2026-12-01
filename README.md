@@ -93,6 +93,21 @@ on/off comparison, checks that the upmix reaches the right speakers, and has a l
 
 The PC sleeps after 30 minutes and wakes with Wake-on-LAN.
 
+## Controls
+
+Buttons are named the Xbox way; on a PlayStation pad A is Cross, B is Circle, X is Square and Y is Triangle.
+
+| App | Controls |
+|---|---|
+| Playnite | X starts a tile, A opens its details, Y searches, B goes back. |
+| NuvioDeck | Y searches (Windows' touch keyboard opens and works with the pad). In the player, X opens audio tracks and Y opens subtitles. |
+| Kodi | A selects, B goes back. While a video plays, X opens the on-screen menu, where you can change audio and subtitles. |
+| Other apps | JoyXoff: left stick moves the pointer, A clicks, B goes back. |
+| Everywhere | L3+View opens the on-screen keyboard: A types, X deletes, Y adds a space, LB/RB move the cursor, Start types it into the app and presses Enter, B closes it. L3+X opens JoyXoff's keyboard instead, which also works on the sign-in screen. |
+| Spotify | Left stick moves the pointer, A clicks, B goes back, X plays or pauses, LB/RB skip tracks, LT/RT change the volume, the right stick scrolls. Y or View opens the on-screen keyboard in Spotify's search box. A card listing these buttons shows when Spotify comes to the front; Start hides it or brings it back. |
+| Audio Lab | D-pad picks a row, left and right change it, A runs it, B closes. |
+| Photo screensaver | LB+RB together hides the photo on screen for good. |
+
 ## Your own settings
 
 Your answers are saved in `C:\ProgramData\my-console\settings.json`. Any option in `defaults.psd1` can go there too,
