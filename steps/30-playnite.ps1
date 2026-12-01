@@ -55,7 +55,7 @@ Step 'Playnite Media row' {
     if ($Run.Changed) { Give-ToUser "$ext\ConsoleMedia" }
     $Run.Changed = $Run.Changed -or $before
     # the single-tile extensions it replaces
-    foreach ($old in 'AddAudioLab', 'AddNuvioDeckPatch', 'AddSpotify', 'MediaArt', 'AddNuvioDeck') {
+    foreach ($old in 'AddAudioLab', 'AddNuvioDeckPatch', 'AddSpotify', 'MediaArt', 'AddNuvioDeck', 'AddOnePace') {
         if (Test-Path "$ext\$old") { Remove-Item "$ext\$old" -Recurse -Force; Changed }
     }
     if (Test-Path "$Data\assets\media") { & icacls "$Data\assets\media" /grant '*S-1-5-32-545:(OI)(CI)RX' /C /Q | Out-Null }
