@@ -19,6 +19,7 @@
     nuviodeck       = $true
     nuviodeck_patch = $true       # PlayStation glyphs + player controller fixes, re-applied after NuvioDeck updates
     spotify         = $true
+    spotify_pad     = $true       # controller support in Spotify (stays idle while JoyXoff runs)
     remove_edge_game_assist = $true   # it keeps Edge running in the background, so YouTube opens behind Playnite
     sound           = $true       # Dolby Atmos for Home Theater + Equalizer APO stereo upmix + Audio Lab
     stereo_upmix    = $true
