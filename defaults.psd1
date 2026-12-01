@@ -16,6 +16,7 @@
     nuviodeck       = $true
     nuviodeck_patch = $true       # PlayStation glyphs + player controller fixes, re-applied after NuvioDeck updates
     spotify         = $true
+    remove_edge_game_assist = $true   # it keeps Edge running in the background, so YouTube opens behind Playnite
     sound           = $true       # Dolby Atmos for Home Theater + Equalizer APO stereo upmix + Audio Lab
     stereo_upmix    = $true
     rustdesk        = $false      # remote access (asked on the first run)
