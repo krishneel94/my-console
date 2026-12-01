@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Special Actions Configuration Data. 03/12/2025 19:28:31 -->
+
+<Actions>
+  <Action Name="Disconnect Controller">
+    <Trigger>Options/Share</Trigger>
+    <Type>DisconnectBT</Type>
+    <Details />
+  </Action>
+</Actions>
