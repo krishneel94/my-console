@@ -17,7 +17,7 @@ using Windows.Media.Control;
 class Osk : Form
 {
     public static readonly string[] Rows = { "1234567890", "qwertyuiop", "asdfghjkl'", "zxcvbnm,.-" };
-    public static readonly string[] Specials = { "space", "delete", "search" };
+    public static readonly string[] Specials = { "\u2190", "\u2192", "space", "delete", "enter" };
     public int Row, Col;
     public Osk()
     {
@@ -40,7 +40,7 @@ class Osk : Form
     {
         var g = e.Graphics; g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
         float pad = Width / 80f, kh = (Height - pad * 7) / 5.6f;
-        using (var f = new Font("Segoe UI", kh * 0.38f, GraphicsUnit.Pixel)) using (var small = new Font("Segoe UI", kh * 0.2f, GraphicsUnit.Pixel))
+        using (var f = new Font("Segoe UI", kh * 0.38f, GraphicsUnit.Pixel))
         {
             for (int r = 0; r <= Rows.Length; r++)
                 for (int c = 0; c < Cols(r); c++)
@@ -51,7 +51,16 @@ class Osk : Form
                     var t = r < Rows.Length ? Rows[r][c].ToString() : Specials[c]; var sz = g.MeasureString(t, f);
                     g.DrawString(t, f, on ? Brushes.Black : Brushes.White, x + (kw - sz.Width) / 2, y + (kh - sz.Height) / 2);
                 }
-            g.DrawString(string.Format("{0} type    {1} delete    {2} space    {3} search    {4} close", Hints.Label("A"), Hints.Label("X"), Hints.Label("Y"), Hints.Label("Start"), Hints.Label("B")), small, Brushes.Gray, pad, pad + 5 * (kh + pad));
+            // shortcut bar, with the same button icons as the hints card
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            float bh = kh * 0.42f, cy = pad + 5 * (kh + pad) + bh * 0.6f, bx = pad;
+            using (var label = new Font("Segoe UI", bh * 0.62f, GraphicsUnit.Pixel)) using (var tiny = new Font("Segoe UI Semibold", bh * 0.5f, GraphicsUnit.Pixel))
+                foreach (var h in new[] { new[] { "A", "Type" }, new[] { "X", "Delete" }, new[] { "Y", "Space" }, new[] { "LB RB", "Move cursor" }, new[] { "Start", "Enter" }, new[] { "B", "Close" } })
+                {
+                    string text = h[1]; bx = Hints.Badge(g, h[0], bx, cy, bh, tiny) + bh * 0.25f;
+                    g.DrawString(text, label, Brushes.Gray, bx, cy - g.MeasureString(text, label).Height / 2);
+                    bx += g.MeasureString(text, label).Width + bh * 0.9f;
+                }
         }
     }
 }
@@ -92,7 +101,7 @@ class Hints : Form
         p.AddArc(r.X, r.Y, d, d, 180, 90); p.AddArc(r.Right - d, r.Y, d, d, 270, 90);
         p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90); p.AddArc(r.X, r.Bottom - d, d, d, 90, 90); p.CloseFigure(); return p;
     }
-    void Badge(Graphics g, string k, float x, float cy, float h, Font f)
+    public static float Badge(Graphics g, string k, float x, float cy, float h, Font f)
     {
         if (k.Length == 1)   // face button
         {
@@ -107,7 +116,7 @@ class Hints : Form
                 else if (k == "X") g.DrawRectangle(pen, l, t, w, w);
                 else g.DrawPolygon(pen, new[] { new PointF(l + w / 2, t), new PointF(l + w, t + w * 0.9f), new PointF(l, t + w * 0.9f) });
             }
-            return;
+            return x + h;
         }
         foreach (var part in k.Split(' '))   // shoulder buttons, sticks, View: grey pills
         {
@@ -116,6 +125,7 @@ class Hints : Form
             g.DrawString(t, f, Brushes.WhiteSmoke, x + (w - sz.Width) / 2, cy - sz.Height / 2);
             x += w + h * 0.2f;
         }
+        return x - h * 0.2f;
     }
     [StructLayout(LayoutKind.Sequential, Pack = 1)] struct BLEND { public byte Op, Flags, Alpha, Format; }
     [DllImport("user32.dll")] static extern bool UpdateLayeredWindow(IntPtr w, IntPtr dst, ref Point at, ref Size size, IntPtr src, ref Point from, int key, ref BLEND b, int flags);
@@ -268,7 +278,8 @@ public static class SpotifyPad
                 if (kdir != held) { held = kdir; repeat = DateTime.Now.AddMilliseconds(350); kfire = kdir != 0; }
                 else if (kdir != 0 && DateTime.Now >= repeat) { repeat = DateTime.Now.AddMilliseconds(90); kfire = true; }
                 if (kfire) { if ((kdir & UP) != 0) dr = -1; if ((kdir & DOWN) != 0) dr = 1; if ((kdir & LEFT) != 0) dc = -1; if ((kdir & RIGHT) != 0) dc = 1; osk.Step(dr, dc); }
-                if ((down & A) != 0) { var k = osk.Current; if (k == "space") Type(' '); else if (k == "delete") Press(0x08); else if (k == "search") { Press(0x0D); osk.Hide(); } else Type(k[0]); }
+                if ((down & A) != 0) { var k = osk.Current; if (k == "space") Type(' '); else if (k == "delete") Press(0x08); else if (k == "\u2190") Press(0x25); else if (k == "\u2192") Press(0x27); else if (k == "enter") { Press(0x0D); osk.Hide(); } else Type(k[0]); }
+                if ((down & LB) != 0) Press(0x25); if ((down & RB) != 0) Press(0x27);   // text cursor
                 if ((down & X) != 0) Press(0x08);
                 if ((down & Y) != 0) Type(' ');
                 if ((down & START) != 0) { Press(0x0D); osk.Hide(); }
