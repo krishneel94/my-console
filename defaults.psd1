@@ -16,6 +16,7 @@
     nuviodeck       = $true
     nuviodeck_patch = $true       # PlayStation glyphs + player controller fixes, re-applied after NuvioDeck updates
     spotify         = $true
+    youtube         = $true       # YouTube's TV interface (VacuumTube), with its own controller support
     remove_edge_game_assist = $true   # it keeps Edge running in the background, so YouTube opens behind Playnite
     sound           = $true       # Dolby Atmos for Home Theater + Equalizer APO stereo upmix + Audio Lab
     stereo_upmix    = $true
@@ -53,6 +54,7 @@
     vigembus_repo    = 'nefarius/ViGEmBus'
     hidhide_repo     = 'nefarius/HidHide'
     nuviodeck_repo   = 'kllakm/NuvioDeck'
+    vacuumtube_repo  = 'shy1132/VacuumTube'
     rustdesk_repo    = 'rustdesk/rustdesk'
     playnite_addons  = @(
         @{ id = 'Solaris_b6e50d04-24ae-4ecd-bd3a-080367930992'; kind = 'Themes\Fullscreen'; manifest = 'https://raw.githubusercontent.com/And360red/Solaris/main/InstallerManifest.yaml' }

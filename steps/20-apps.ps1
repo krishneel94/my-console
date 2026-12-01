@@ -48,6 +48,21 @@ Step 'Spotify allowed on private networks' {
     Changed
 }
 
+Step 'YouTube (VacuumTube, the TV interface)' {
+    if (-not $Cfg.youtube) { Skip 'off'; return }
+    $exe = "$Local\Programs\VacuumTube\VacuumTube.exe"
+    if (-not (Test-Path $exe)) {
+        $a = Get-GitHubAsset $Cfg.vacuumtube_repo '^VacuumTube-Setup\.exe$'
+        Invoke-AsUser (Get-Download $a.Url $a.Name $a.Sha256) '/S' 300 | Out-Null   # per-user install
+        if (-not (Test-Path $exe)) { throw 'VacuumTube did not install' }
+        Changed
+    }
+    # casting from a phone listens on the network; without a rule Windows asks the first time it opens
+    if (-not (Get-NetFirewallApplicationFilter -Program $exe -ErrorAction SilentlyContinue)) {
+        New-NetFirewallRule -DisplayName 'VacuumTube (my-console)' -Direction Inbound -Program $exe -Action Allow -Profile Private | Out-Null; Changed
+    }
+}
+
 Step 'Remove Edge Game Assist' {
     # It keeps Edge running in the background, so the YouTube tile's full-screen Edge opens as a normal window behind Playnite
     if (-not $Cfg.remove_edge_game_assist) { Skip 'off'; return }
