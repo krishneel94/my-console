@@ -11,7 +11,7 @@ using Windows.Media.Control;
 // Spotify's own shortcuts and the mouse pointer. Does nothing in other apps, or while JoyXoff is running (its profiles
 // act on the pad in every app, so both would act on every press).
 //   Left stick pointer · A click · B back · X play/pause · Y search (on-screen keyboard) · LB/RB previous/next track
-//   LT/RT volume · D-pad arrows · right stick scroll · Start Enter · View Escape
+//   LT/RT volume · D-pad arrows · right stick scroll · Start Enter · View shows/hides these hints
 //   Keyboard: D-pad/stick move · A type · X backspace · Y space · Start search · B close
 // A controller-driven keyboard that never takes focus, so what it types goes to Spotify's search box.
 class Osk : Form
@@ -54,6 +54,37 @@ class Osk : Form
             g.DrawString("A type    X delete    Y space    Start search    B close", small, Brushes.Gray, pad, pad + 5 * (kh + pad));
         }
     }
+}
+
+// The button list, shown in a corner when Spotify comes to the front and on View.
+class Hints : Form
+{
+    static readonly string[] Lines = { "Left stick  pointer", "A  click", "B  back", "X  play / pause", "Y  search", "LB / RB  previous / next",
+        "LT / RT  volume", "Right stick  scroll", "View  hide this" };
+    public DateTime Until = DateTime.MaxValue;
+    public Hints()
+    {
+        FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true; DoubleBuffered = true;
+        BackColor = Color.FromArgb(24, 24, 24); Opacity = 0.96; StartPosition = FormStartPosition.Manual;
+        var sc = Screen.PrimaryScreen.Bounds; Width = sc.Width * 24 / 100; Height = Width * 80 / 100;
+        Location = new Point(sc.Right - Width - sc.Width / 40, sc.Bottom - Height - sc.Height / 8);
+    }
+    protected override bool ShowWithoutActivation { get { return true; } }
+    protected override CreateParams CreateParams { get { var p = base.CreateParams; p.ExStyle |= 0x08000000 | 0x80 | 0x8 | 0x20; return p; } }   // also click-through
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics; g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+        float pad = Width / 14f, lh = (Height - pad * 2) / Lines.Length;
+        using (var f = new Font("Segoe UI", lh * 0.6f, GraphicsUnit.Pixel)) using (var bold = new Font("Segoe UI", lh * 0.6f, FontStyle.Bold, GraphicsUnit.Pixel))
+            for (int i = 0; i < Lines.Length; i++)
+            {
+                var parts = Lines[i].Split(new[] { "  " }, 2, StringSplitOptions.None); float y = pad + i * lh;
+                g.DrawString(parts[0], bold, Brushes.LightGreen, pad, y);
+                g.DrawString(parts[1], f, Brushes.White, pad + Width * 0.4f, y);
+            }
+    }
+    public void Toggle() { if (Visible) Hide(); else Flash(DateTime.MaxValue); }
+    public void Flash(DateTime until) { Until = until; Show(); }
 }
 
 public static class SpotifyPad
@@ -134,13 +165,17 @@ public static class SpotifyPad
     public static void Main()
     {
         SetProcessDPIAware();
-        var osk = new Osk(); osk.CreateControl();
+        var osk = new Osk(); osk.CreateControl(); var hints = new Hints(); hints.CreateControl();
         ushort last = 0; DateTime repeat = DateTime.MaxValue; ushort held = 0; double sx = 0, sy = 0, scroll = 0;
         int frame = 0; bool active = false;
         while (true)
         {
             Thread.Sleep(16);
-            if (frame++ % 30 == 0) active = SpotifyInFront() && Process.GetProcessesByName("Joyxoff").Length == 0;
+            if (frame++ % 30 == 0)
+            {
+                bool was = active; active = SpotifyInFront() && Process.GetProcessesByName("Joyxoff").Length == 0;
+                if (active && !was) hints.Flash(DateTime.Now.AddSeconds(8));
+            }
             XSTATE s; ushort b = 0; XGAMEPAD p = new XGAMEPAD(); bool any = false;
             for (int i = 0; i < 4; i++) if (XInputGetState(i, out s) == 0)
             {
@@ -151,6 +186,7 @@ public static class SpotifyPad
             ushort down = (ushort)(b & ~last), up = (ushort)(~b & last); last = b;
             Application.DoEvents();
             if (!active && osk.Visible) osk.Hide();
+            if (hints.Visible && (!active || osk.Visible || DateTime.Now >= hints.Until)) hints.Hide();
             if (!active || !any) { if ((up & A) != 0) Mouse(0x4); continue; }   // never leave the button held
             if (osk.Visible)
             {
@@ -163,7 +199,7 @@ public static class SpotifyPad
                 if ((down & X) != 0) Press(0x08);
                 if ((down & Y) != 0) Type(' ');
                 if ((down & START) != 0) { Press(0x0D); osk.Hide(); }
-                if ((down & B) != 0) osk.Hide();
+                if ((down & B) != 0) { Press(0x1B); osk.Hide(); }   // Escape also closes Spotify's search list
                 continue;
             }
 
@@ -179,7 +215,7 @@ public static class SpotifyPad
             if ((down & LB) != 0) Media(m => m.TrySkipPreviousAsync());        // previous track
             if ((down & RB) != 0) Media(m => m.TrySkipNextAsync());            // next track
             if ((down & START) != 0) Press(0x0D);
-            if ((down & BACK) != 0) Press(0x1B);
+            if ((down & BACK) != 0) hints.Toggle();
 
             // D-pad and triggers repeat while held
             ushort dir = (ushort)(b & (UP | DOWN | LEFT | RIGHT)); bool nlt = p.LT > 120, nrt = p.RT > 120;
