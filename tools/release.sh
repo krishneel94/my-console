@@ -18,11 +18,13 @@ for dll in xinput1_4:xinput_gate winmm:winmm_gate; do
   .venv/bin/python -m ziglang cc -target x86_64-windows-gnu -shared -O2 ${GATE_LOG:+-DGATE_LOG} \
     -o "files/build/${dll%%:*}.dll" "$src/${dll##*:}.c" "$src/${dll%%:*}.def" -luser32 -lkernel32
 done
+.venv/bin/python -m ziglang cc -target x86_64-windows-gnu -shared -O2 -o files/build/mpv-passthrough.dll \
+  files/apps/nuviodeck-passthrough/mpv_passthrough.c -lpsapi
 rm -f files/build/*.lib files/build/*.pdb
 
 zip=dist/my-console-$ver.zip
 git archive --format=zip -o "$zip" HEAD
-python3 -I -c "import sys,zipfile; z=zipfile.ZipFile(sys.argv[1],'a'); [z.write(f) for f in sys.argv[2:]]" "$zip" files/build/xinput1_4.dll files/build/winmm.dll
+python3 -I -c "import sys,zipfile; z=zipfile.ZipFile(sys.argv[1],'a'); [z.write(f) for f in sys.argv[2:]]" "$zip" files/build/xinput1_4.dll files/build/winmm.dll files/build/mpv-passthrough.dll
 echo "built $zip"
 
 [ -n "${GITHUB_TOKEN:-}" ] || exit 0

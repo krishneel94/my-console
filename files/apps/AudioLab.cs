@@ -4,8 +4,12 @@
 // What it does (sound goes: apps -> Equalizer APO stereo upmix -> Dolby Atmos for Home Theater -> TV -> soundbar):
 //   * Speaker test: noise bursts on one speaker at a time, in the device's own channel layout.
 //   * Live per-app levels: which apps play, with how many channels (stereo or 5.1/7.1), and how loud.
-//   * Stereo upmix (Equalizer APO): on/off and centre / surround / sub levels, written to config.txt live.
+//   * Stereo upmix (Equalizer APO): presets, centre / surround / sub levels, written to config.txt live.
+//   * Compare upmix: a stereo test sound that switches the upmix off and on every few seconds.
+//   * Check upmix: plays stereo with the upmix on, then off, and checks which speakers got sound.
 //   * Lip-sync clip (synctest.mp4 next to the exe) and a "fix sound" button.
+//   AudioLab.exe --write-config     rewrite the Equalizer APO config from upmix.ini (setup runs this after an update)
+//   AudioLab.exe --selftest [file]  runs the checks without the panel and writes them to selftest.txt (exit code 1 = a check failed).
 // The TV output's name comes from C:\ProgramData\AudioLab\output.txt (written by the playbook), e.g. "SAMSUNG".
 using System;
 using System.Collections.Generic;
@@ -39,6 +43,8 @@ interface IAudioClient
 }
 [ComImport, Guid("F294ACFC-3146-4483-A7BF-ADDCA7C260E2"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
 interface IAudioRenderClient { [PreserveSig] int GetBuffer(uint n, out IntPtr d); [PreserveSig] int ReleaseBuffer(uint n, uint f); }
+[ComImport, Guid("C8ADBD64-E71E-48a0-A4DE-185C395CD317"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IAudioCaptureClient { [PreserveSig] int GetBuffer(out IntPtr d, out uint n, out uint flags, out ulong pos, out ulong qpc); [PreserveSig] int ReleaseBuffer(uint n); [PreserveSig] int GetNextPacketSize(out uint n); }
 [ComImport, Guid("C02216F6-8C67-4B5B-9D00-D008E73E0064"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
 interface IAudioMeterInformation { int GetPeakValue(out float p); int GetMeteringChannelCount(out int n); int GetChannelsPeakValues(int n, [MarshalAs(UnmanagedType.LPArray, SizeParamIndex = 0)] float[] p); }
 [ComImport, Guid("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -66,7 +72,7 @@ static class Audio
         }
         catch { return "?"; }
     }
-    public class Stream { public string Name; public int Channels; public float[] Peaks; }
+    public class Stream { public string Name; public int Pid, Channels; public float[] Peaks; }
     // Per-app sessions on the default output: these still report levels when Dolby Atmos bypasses the device meter.
     public static List<Stream> Sessions()
     {
@@ -83,11 +89,75 @@ static class Audio
                 var pk = new float[ch]; m.GetChannelsPeakValues(ch, pk);
                 uint pid; s.GetProcessId(out pid); string name = "System sounds";
                 if (pid != 0) { try { name = Process.GetProcessById((int)pid).ProcessName; } catch { name = "pid " + pid; } }
-                list.Add(new Stream { Name = name, Channels = ch, Peaks = pk });
+                list.Add(new Stream { Name = name, Pid = (int)pid, Channels = ch, Peaks = pk });
             }
         }
         catch { }
         return list;
+    }
+    // Records what the output is sending (after Equalizer APO and the mix) and keeps the loudest level per channel.
+    public class Loopback
+    {
+        IAudioClient ac; IAudioCaptureClient cc; int ch; public float[] Max;
+        public Loopback()
+        {
+            IMMDevice d; En().GetDefaultAudioEndpoint(0, 1, out d);
+            Guid iid = typeof(IAudioClient).GUID; object o; d.Activate(ref iid, 23, IntPtr.Zero, out o); ac = (IAudioClient)o;
+            IntPtr mixp; ac.GetMixFormat(out mixp); var mix = (WFX)Marshal.PtrToStructure(mixp, typeof(WFX)); ch = mix.nChannels;
+            if (mix.wBitsPerSample != 32) throw new Exception("device mix is not 32-bit float");
+            int hr = ac.Initialize(0, 0x20000, 2000000, 0, mixp, IntPtr.Zero); if (hr != 0) throw new Exception("loopback init failed 0x" + hr.ToString("X"));
+            Guid cid = typeof(IAudioCaptureClient).GUID; object co; ac.GetService(ref cid, out co); cc = (IAudioCaptureClient)co;
+            Max = new float[ch]; ac.Start();
+        }
+        public void Read(bool keep)
+        {
+            uint n; var buf = new float[0];
+            while (cc.GetNextPacketSize(out n) == 0 && n > 0)
+            {
+                IntPtr p; uint frames, flags; ulong a, b; cc.GetBuffer(out p, out frames, out flags, out a, out b);
+                if (keep && (flags & 2) == 0) { if (buf.Length < frames * ch) buf = new float[frames * ch]; Marshal.Copy(p, buf, 0, (int)frames * ch); for (int i = 0; i < frames * ch; i++) Max[i % ch] = Math.Max(Max[i % ch], Math.Abs(buf[i])); }
+                cc.ReleaseBuffer(frames);
+            }
+        }
+        public void Stop() { ac.Stop(); }
+    }
+    // Plays a 2-channel test sound (so Equalizer APO treats it like YouTube or Spotify): 0 = voices (same on L and R),
+    // 1 = wide ambience (different on L and R), 2 = bass (40 Hz). tick(seconds) is called while it plays.
+    public static string PlayStereo(int signal, double seconds, Action<double> tick)
+    {
+        try
+        {
+            IMMDevice d; En().GetDefaultAudioEndpoint(0, 1, out d);
+            Guid iid = typeof(IAudioClient).GUID; object o; d.Activate(ref iid, 23, IntPtr.Zero, out o); var ac = (IAudioClient)o;
+            const int rate = 48000;
+            var fmt = new WFX { wFormatTag = 0xFFFE, nChannels = 2, nSamplesPerSec = rate, nAvgBytesPerSec = rate * 8, nBlockAlign = 8, wBitsPerSample = 32, cbSize = 22, wValidBitsPerSample = 32, dwChannelMask = 3, SubFormat = new Guid("00000003-0000-0010-8000-00aa00389b71") };
+            IntPtr fp = Marshal.AllocHGlobal(Marshal.SizeOf(fmt)); Marshal.StructureToPtr(fmt, fp, false);
+            int hr = ac.Initialize(0, unchecked((int)0x88000000), 2000000, 0, fp, IntPtr.Zero);   // auto-convert to the device format
+            Marshal.FreeHGlobal(fp); if (hr != 0) return "audio init failed 0x" + hr.ToString("X");
+            uint size; ac.GetBufferSize(out size);
+            Guid rid = typeof(IAudioRenderClient).GUID; object ro; ac.GetService(ref rid, out ro); var rc = (IAudioRenderClient)ro;
+            var rnd = new Random(7); var pink = new double[2, 3]; int frames = (int)(rate * seconds), pos = 0; var buf = new float[size * 2]; bool started = false;
+            Func<int, double> noise = c => { double w = rnd.NextDouble() * 2 - 1; pink[c, 0] = 0.99765 * pink[c, 0] + w * 0.0990460; pink[c, 1] = 0.96300 * pink[c, 1] + w * 0.2965164; pink[c, 2] = 0.57000 * pink[c, 2] + w * 1.0526913; return (pink[c, 0] + pink[c, 1] + pink[c, 2] + w * 0.1848) * 0.12; };
+            while (pos < frames)
+            {
+                uint pad; ac.GetCurrentPadding(out pad); int take = (int)Math.Min(size - pad, frames - pos);
+                for (int i = 0; i < take; i++)
+                {
+                    double t = (double)(pos + i) / rate, l, r;
+                    if (signal == 2) l = r = Math.Sin(2 * Math.PI * 40 * t) * 0.4;
+                    else if (signal == 1) { l = noise(0); r = noise(1); }
+                    else l = r = noise(0);
+                    buf[i * 2] = (float)l; buf[i * 2 + 1] = (float)r;
+                }
+                if (take > 0) { IntPtr p; rc.GetBuffer((uint)take, out p); Marshal.Copy(buf, 0, p, take * 2); rc.ReleaseBuffer((uint)take, 0); pos += take; }
+                if (!started) { ac.Start(); started = true; }
+                if (tick != null) tick((double)pos / rate);
+                Thread.Sleep(15);
+            }
+            Thread.Sleep(300); ac.Stop();
+            return null;
+        }
+        catch (Exception e) { return e.Message; }
     }
     // Plays pink-ish noise bursts on the given speaker bits (WAVEFORMATEXTENSIBLE mask), in the device's mix format.
     public static string PlayBurst(uint[] speakerBits, double seconds)
@@ -151,6 +221,21 @@ static class Setup
     }
     // ---- stereo upmix (Equalizer APO)
     public static bool EapoInstalled() { return File.Exists(EapoConfig); }
+    public static bool EapoAttached() { using (var k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\EqualizerAPO\Child APOs")) return k != null && k.GetSubKeyNames().Length > 0; }
+    public static readonly string[] PresetNames = { "Off", "Balanced", "Clear voices", "Wide" };
+    static readonly double[][] Presets = { null, new[] { 0.0, 0, 0 }, new[] { 3.0, -3, -2 }, new[] { -2.0, 3, 0 } };   // centre, surround, sub (dB)
+    static readonly string[] Levels = { "center", "surround", "sub" };
+    public static int PresetIndex(Dictionary<string, double> u)
+    {
+        if (u["on"] <= 0) return 0;
+        for (int i = 1; i < Presets.Length; i++) if (Enumerable.Range(0, 3).All(j => u[Levels[j]] == Presets[i][j])) return i;
+        return -1;   // custom levels
+    }
+    public static void UsePreset(Dictionary<string, double> u, int i)
+    {
+        u["on"] = i == 0 ? 0 : 1;
+        if (i > 0) for (int j = 0; j < 3; j++) u[Levels[j]] = Presets[i][j];
+    }
     public static Dictionary<string, double> LoadUpmix()
     {
         var d = new Dictionary<string, double> { { "on", 1 }, { "center", 0 }, { "surround", 0 }, { "sub", 0 } };
@@ -166,19 +251,55 @@ static class Setup
             Func<string, double> g = k => Math.Pow(10, u[k] / 20.0);
             Func<double, string> f = x => x.ToString("0.###", CultureInfo.InvariantCulture);
             double c = 0.42 * g("center"), s = 0.42 * g("surround"), sx = 0.30 * g("surround"), r = 0.30 * g("surround"), rx = 0.22 * g("surround"), b = 0.22 * g("sub");
+            // Windows hands every stream over already in the output's 7.1 layout, so the upmix can't single out stereo:
+            // it adds to whatever the stream has. Movies sent as passthrough (Kodi, NuvioDeck) skip it entirely.
+            // Equalizer APO needs negative factors written as "+-0.3*R"; "-0.3*R" is misread and clips.
             var lines = new List<string> {
-                "# Written by Audio Lab (C:\\ProgramData\\AudioLab\\upmix.ini). Stereo-only upmix; real 5.1/7.1 streams are left alone.",
+                "# Written by Audio Lab (C:\\ProgramData\\AudioLab\\upmix.ini). Spreads front left/right to the other speakers.",
                 "Stage: pre-mix" };
             if (u["on"] > 0)
                 lines.AddRange(new[] {
-                "If: inputChannelCount == 2",
-                "  Copy: C=" + f(c) + "*L+" + f(c) + "*R SL=" + f(s) + "*L-" + f(sx) + "*R SR=" + f(s) + "*R-" + f(sx) + "*L RL=" + f(r) + "*L-" + f(rx) + "*R RR=" + f(r) + "*R-" + f(rx) + "*L SUB=" + f(b) + "*L+" + f(b) + "*R",
-                "  Channel: SL SR RL RR", "  Delay: 12 ms", "  Channel: SUB", "  Filter: ON LP Fc 100 Hz", "  Channel: L R", "  Preamp: -2 dB", "  Channel: all",
-                "EndIf:" });
+                "Copy: C=C+" + f(c) + "*L+" + f(c) + "*R SL=SL+" + f(s) + "*L+-" + f(sx) + "*R SR=SR+" + f(s) + "*R+-" + f(sx) + "*L RL=RL+" + f(r) + "*L+-" + f(rx) + "*R RR=RR+" + f(r) + "*R+-" + f(rx) + "*L SUB=SUB+" + f(b) + "*L+" + f(b) + "*R",
+                "Channel: SL SR RL RR", "Delay: 12 ms", "Channel: SUB", "Filter: ON LP Fc 100 Hz", "Channel: L R", "Preamp: -2 dB", "Channel: all" });
             File.WriteAllLines(EapoConfig, lines);
             return null;
         }
         catch (Exception e) { return "could not write the upmix config: " + e.Message; }
+    }
+    // Plays the wide stereo test sound and returns the loudest level the output sent on each channel.
+    public static float[] Measure()
+    {
+        var loop = new Audio.Loopback();
+        var err = Audio.PlayStereo(1, 2.5, t => loop.Read(t > 0.8)); loop.Stop();
+        if (err != null) throw new Exception(err);
+        return loop.Max;
+    }
+    // Plays stereo with the upmix on, then off, and reads what Windows reports for Audio Lab's own stream.
+    // On: centre, surrounds and sub should get sound. Off: only front left/right.
+    public static bool CheckUpmix(Dictionary<string, double> u, List<string> report)
+    {
+        report.Add("Output: " + Audio.DefaultName());
+        if (!EapoInstalled()) { report.Add("FAIL Equalizer APO is not installed"); return false; }
+        if (!EapoAttached()) { report.Add("FAIL Equalizer APO is not attached to the output (run DeviceSelector.exe once)"); return false; }
+        var saved = new Dictionary<string, double>(u);
+        Func<bool, float[]> measure = on => { u["on"] = on ? 1 : 0; SaveUpmix(u); Thread.Sleep(400); return Measure(); };
+        float[] a, b;
+        try { if (saved["on"] <= 0) UsePreset(u, 1); a = measure(true); b = measure(false); }
+        catch (Exception e) { report.Add("FAIL " + e.Message); return false; }
+        finally { foreach (var kv in saved) u[kv.Key] = kv.Value; SaveUpmix(u); }
+        if (a.Length < 6) { report.Add("SKIP the output mixes to " + a.Length + " channels, so the speakers can't be told apart"); return true; }
+        Func<float[], string> raw = p => string.Join(" ", p.Select(x => x.ToString("0.000", CultureInfo.InvariantCulture)));
+        report.Add("Levels per channel (FL FR C LFE BL BR SL SR) with upmix: " + raw(a) + ", without: " + raw(b));
+        Func<float[], int[], float> peak = (p, idx) => idx.Where(i => i < p.Length).Select(i => p[i]).DefaultIfEmpty(0).Max();
+        Func<float, string> db = x => x < 0.0001f ? "silent" : (20 * Math.Log10(x)).ToString("0") + " dB";
+        bool ok = true;
+        foreach (var g in new[] { Tuple.Create("centre", new[] { 2 }), Tuple.Create("surrounds", new[] { 4, 5, 6, 7 }), Tuple.Create("sub", new[] { 3 }) })
+        {
+            float on = peak(a, g.Item2), off = peak(b, g.Item2); bool pass = on > 0.005f && off < on * 0.25f; ok &= pass;
+            report.Add((pass ? "PASS " : "FAIL ") + g.Item1 + ": " + db(on) + " with upmix, " + db(off) + " without");
+        }
+        if (a.Max() > 1f) { ok = false; report.Add("FAIL clipping: a channel goes over full scale (" + db(a.Max()) + ") with the upmix"); }
+        return ok;
     }
 }
 
@@ -191,7 +312,8 @@ class Lab : Form
     class Row { public string Label; public Func<string> Value; public Action<int> Change; public Action Activate; public string Hint; }
     readonly List<Row> rows = new List<Row>();
     int sel; string status = ""; List<Audio.Stream> streams = new List<Audio.Stream>();
-    int speaker; Dictionary<string, double> upmix = Setup.LoadUpmix();
+    int speaker, signal; Dictionary<string, double> upmix = Setup.LoadUpmix();
+    static readonly string[] SignalNames = { "Voices", "Wide ambience", "Bass" };
     ushort lastButtons; DateTime repeatAt = DateTime.MaxValue; int heldDir;
     static readonly string[] SpeakerNames = { "Front left", "Centre", "Front right", "Surround left", "Surround right", "Sub", "All in turn" };
     static readonly uint[][] SpeakerBits = { new[] { 0x1u }, new[] { 0x4u }, new[] { 0x2u }, new[] { 0x200u, 0x10u }, new[] { 0x400u, 0x20u }, new[] { 0x8u } };
@@ -208,12 +330,14 @@ class Lab : Form
     {
         Text = "Audio Lab"; FormBorderStyle = FormBorderStyle.None; WindowState = FormWindowState.Maximized; BackColor = bg; DoubleBuffered = true; KeyPreview = true; TopMost = true;
         rows.Add(new Row { Label = "Speaker test", Value = () => SpeakerNames[speaker], Change = d => speaker = (speaker + d + SpeakerNames.Length) % SpeakerNames.Length, Activate = TestSpeaker, Hint = "Left/Right to pick a speaker, A to play" });
-        rows.Add(new Row { Label = "Stereo upmix", Value = () => !Setup.EapoInstalled() ? "Equalizer APO not installed" : upmix["on"] > 0 ? "On" : "Off", Change = d => { upmix["on"] = upmix["on"] > 0 ? 0 : 1; SaveUpmix(); }, Activate = () => { upmix["on"] = upmix["on"] > 0 ? 0 : 1; SaveUpmix(); }, Hint = "Spreads stereo (YouTube, Prime web, Spotify) to all speakers" });
+        rows.Add(new Row { Label = "Stereo upmix", Value = () => { if (!Setup.EapoInstalled()) return "Equalizer APO not installed"; int i = Setup.PresetIndex(upmix); return i < 0 ? "Custom" : Setup.PresetNames[i]; }, Change = d => { int i = Math.Max(0, Setup.PresetIndex(upmix)), n = Setup.PresetNames.Length; Setup.UsePreset(upmix, (i + d + n) % n); SaveUpmix(); }, Activate = () => { upmix["on"] = upmix["on"] > 0 ? 0 : 1; SaveUpmix(); }, Hint = "Spreads stereo (YouTube, Spotify) to all speakers. Left/Right: preset, A: on/off" });
         foreach (var k in new[] { "center", "surround", "sub" })
         {
             var key = k;
             rows.Add(new Row { Label = "  " + char.ToUpper(k[0]) + k.Substring(1) + (k == "center" ? " (voices)" : k == "sub" ? " (bass)" : " (ambience)"), Value = () => (upmix[key] > 0 ? "+" : "") + upmix[key].ToString("0") + " dB", Change = d => { upmix[key] = Math.Max(-20, Math.Min(6, upmix[key] + d)); SaveUpmix(); }, Activate = () => { upmix[key] = 0; SaveUpmix(); }, Hint = "Left/Right 1 dB, A resets to 0 dB" });
         }
+        rows.Add(new Row { Label = "Compare upmix", Value = () => SignalNames[signal], Change = d => signal = (signal + d + SignalNames.Length) % SignalNames.Length, Activate = Compare, Hint = "Plays a stereo test sound, switching the upmix off and on every 4 s" });
+        rows.Add(new Row { Label = "Check upmix", Value = () => "automatic, 6 s", Activate = () => Busy("Checking the upmix...", () => { var r = new List<string>(); Setup.CheckUpmix(upmix, r); return string.Join("\n", r); }), Hint = "Plays stereo with and without the upmix and checks which speakers got sound" });
         rows.Add(new Row { Label = "Lip-sync clip", Value = () => "flash + beep every second", Activate = PlayClip, Hint = "Plays full screen; the beep should land on the flash" });
         rows.Add(new Row { Label = "Fix sound", Value = () => "TV as the sound output", Activate = () => Busy("Fixing...", Setup.Apply), Hint = "Puts the TV back as the sound output (use if a player goes silent)" });
         rows.Add(new Row { Label = "Close", Value = () => "", Activate = Close });
@@ -246,6 +370,24 @@ class Lab : Form
             if (which < 6) return Audio.PlayBurst(SpeakerBits[which], 3) ?? (SpeakerNames[which] + " played. Did it come from the right speaker?");
             for (int i = 0; i < 6; i++) { status = "Now: " + SpeakerNames[i]; BeginInvoke((Action)Invalidate); var e = Audio.PlayBurst(SpeakerBits[i], 2); if (e != null) return SpeakerNames[i] + ": " + e; Thread.Sleep(400); }
             return "Order was: front left, centre, front right, surround left, surround right, sub";
+        });
+    }
+    void Compare()
+    {
+        int sig = signal; double was = upmix["on"]; bool shown = false, on = false;
+        Busy("Upmix OFF", () =>
+        {
+            if (was <= 0 && Setup.PresetIndex(upmix) == 0) Setup.UsePreset(upmix, 1);
+            try
+            {
+                return Audio.PlayStereo(sig, 16, t =>
+                {
+                    bool now = ((int)(t / 4)) % 2 == 1; if (shown && now == on) return;
+                    shown = true; on = now; upmix["on"] = on ? 1 : 0; Setup.SaveUpmix(upmix);
+                    status = on ? "Upmix ON  (centre, surrounds and sub join in)" : "Upmix OFF  (front left/right only)"; BeginInvoke((Action)Invalidate);
+                }) ?? "Done. The upmix is back to " + (was > 0 ? "on" : "off") + ".";
+            }
+            finally { upmix["on"] = was; Setup.SaveUpmix(upmix); }
         });
     }
     void PlayClip()
@@ -314,6 +456,13 @@ class Lab : Form
     static int Main(string[] args)
     {
         if (args.Length > 0 && args[0] == "--apply") { Setup.Apply(); return 0; }
+        if (args.Length > 0 && args[0] == "--write-config") { Setup.SaveUpmix(Setup.LoadUpmix()); return 0; }
+        if (args.Length > 1 && args[0] == "--measure") { File.WriteAllText(args[1], string.Join(" ", Setup.Measure().Select(x => x.ToString("0.000", CultureInfo.InvariantCulture)))); return 0; }
+        if (args.Length > 0 && args[0] == "--selftest")
+        {
+            var r = new List<string> { DateTime.Now.ToString("s") }; bool ok = Setup.CheckUpmix(Setup.LoadUpmix(), r);
+            File.WriteAllLines(args.Length > 1 ? args[1] : Path.Combine(Setup.Dir, "selftest.txt"), r); return ok ? 0 : 1;
+        }
         Application.EnableVisualStyles(); Application.Run(new Lab()); return 0;
     }
 }
