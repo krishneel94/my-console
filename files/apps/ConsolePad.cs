@@ -195,6 +195,7 @@ public static class ConsolePad
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
     [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr h);
+    [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
     struct RECT { public int Left, Top, Right, Bottom; }
     [DllImport("user32.dll")] static extern bool AttachThreadInput(uint a, uint b, bool attach);
     [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
@@ -234,7 +235,8 @@ public static class ConsolePad
     }
     static bool SpotifyInFront()
     {
-        uint pid; GetWindowThreadProcessId(GetForegroundWindow(), out pid);
+        IntPtr w = GetForegroundWindow(); uint pid; GetWindowThreadProcessId(w, out pid);
+        if (IsIconic(w)) return false;   // a minimized window can still count as the one in front
         try { return Process.GetProcessById((int)pid).ProcessName.Equals("Spotify", StringComparison.OrdinalIgnoreCase); } catch { return false; }
     }
     // Windows only lets the app in front hand over focus; joining its input queue for a moment makes this process count.
