@@ -13,9 +13,14 @@
 
     # ---- what to set up
     playnite        = $true
+    keyboard        = $true       # on-screen keyboard on L3+View in every app (JoyXoff's stays on L3+X)
+    joyxoff         = $true       # mouse and keyboard from the pad in apps (profiles in files\joyxoff)
+    joyxoff_version = '3.65.10.1'
+    joyxoff_sha256  = 'e43e0efcd63f0b53ce74e4ca2c3bb6dfcd4301b087a1637de7e060a60c923e9a'
     nuviodeck       = $true
     nuviodeck_patch = $true       # PlayStation glyphs + player controller fixes, re-applied after NuvioDeck updates
     spotify         = $true
+    spotify_card    = $true       # Spotify: card listing the buttons, and Y / View open the keyboard in its search box
     remove_edge_game_assist = $true   # it keeps Edge running in the background, so YouTube opens behind Playnite
     sound           = $true       # Dolby Atmos for Home Theater + Equalizer APO stereo upmix + Audio Lab
     stereo_upmix    = $true
