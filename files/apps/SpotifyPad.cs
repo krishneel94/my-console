@@ -11,7 +11,7 @@ using Windows.Media.Control;
 // Spotify's own shortcuts and the mouse pointer. Does nothing in other apps, or while JoyXoff is running (its profiles
 // act on the pad in every app, so both would act on every press).
 //   Left stick pointer · A click · B back · X play/pause · Y search (on-screen keyboard) · LB/RB previous/next track
-//   LT/RT volume · D-pad arrows · right stick scroll · Start Enter · View shows/hides these hints
+//   LT/RT volume · D-pad arrows · right stick scroll · View search too (it opens the keyboard elsewhere) · Start shows/hides the hints
 //   Keyboard: D-pad/stick move · A type · X backspace · Y space · Start search · B close
 // A controller-driven keyboard that never takes focus, so what it types goes to Spotify's search box.
 class Osk : Form
@@ -56,14 +56,14 @@ class Osk : Form
     }
 }
 
-// The button list: a see-through card in the corner that shows when Spotify comes to the front; View hides it or
+// The button list: a see-through card in the corner that shows when Spotify comes to the front; Start hides it or
 // brings it back. PlayStation pads get their shapes and names, others the Xbox letters.
 class Hints : Form
 {
     public static bool PlayStation;
     static readonly string[,] Rows = {
-        { "A", "Click" }, { "B", "Back" }, { "X", "Play / pause" }, { "Y", "Search" }, { "LS", "Move pointer" }, { "RS", "Scroll" },
-        { "LB RB", "Previous / next" }, { "LT RT", "Volume" }, { "View", "Hide this" } };
+        { "A", "Click" }, { "B", "Back" }, { "X", "Play / pause" }, { "Y", "Search (or View)" }, { "LS", "Move pointer" }, { "RS", "Scroll" },
+        { "LB RB", "Previous / next" }, { "LT RT", "Volume" }, { "Start", "Hide this" } };
     public static string Label(string k)
     {
         if (!PlayStation) return k;
@@ -153,8 +153,8 @@ class Hints : Form
             {
                 float cy = pad + head + i * lh + lh / 2;
                 Badge(g, Rows[i, 0], pad, cy, h, small);
-                var sz = g.MeasureString(Rows[i, 1], f);
-                g.DrawString(Rows[i, 1], f, grey, pad + Width * 0.3f, cy - sz.Height / 2);
+                var sz = g.MeasureString(Rows[i, 1].Replace("View", Label("View")), f);
+                g.DrawString(Rows[i, 1].Replace("View", Label("View")), f, grey, pad + Width * 0.3f, cy - sz.Height / 2);
             }
     }
     public void Toggle() { if (Visible) Hide(); else Show(); }
@@ -272,7 +272,7 @@ public static class SpotifyPad
                 if ((down & X) != 0) Press(0x08);
                 if ((down & Y) != 0) Type(' ');
                 if ((down & START) != 0) { Press(0x0D); osk.Hide(); }
-                if ((down & B) != 0) { Press(0x1B); osk.Hide(); }   // Escape also closes Spotify's search list
+                if ((down & (B | BACK)) != 0) { Press(0x1B); osk.Hide(); }   // Escape also closes Spotify's search list
                 continue;
             }
 
@@ -284,11 +284,10 @@ public static class SpotifyPad
             if ((down & A) != 0) Mouse(0x2); if ((up & A) != 0) Mouse(0x4);   // left button follows A
             if ((down & B) != 0) Press(0x25, VK_ALT);                          // back
             if ((down & X) != 0) Media(m => m.TryTogglePlayPauseAsync());      // play / pause
-            if ((down & Y) != 0) { ClickSearch(); osk.Row = 1; osk.Col = 0; osk.Show(); held = 0; }   // search
+            if ((down & (Y | BACK)) != 0) { ClickSearch(); osk.Row = 1; osk.Col = 0; osk.Show(); held = 0; }   // search
             if ((down & LB) != 0) Media(m => m.TrySkipPreviousAsync());        // previous track
             if ((down & RB) != 0) Media(m => m.TrySkipNextAsync());            // next track
-            if ((down & START) != 0) Press(0x0D);
-            if ((down & BACK) != 0) hints.Toggle();
+            if ((down & START) != 0) hints.Toggle();
 
             // D-pad and triggers repeat while held
             ushort dir = (ushort)(b & (UP | DOWN | LEFT | RIGHT)); bool nlt = p.LT > 120, nrt = p.RT > 120;
