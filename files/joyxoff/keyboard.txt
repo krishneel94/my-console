@@ -1,0 +1,33 @@
+target keyboard
+Back = modifier
+Start = key Return (repeat)
+mod+Start = toggle bindings
+A = key Cancel /67 (repeat)
+B = raw 4400070004
+mod+B = key Delete (repeat)
+X = key Back (repeat)
+mod+X = nothing (tap)
+Y = key Space (repeat)
+LB = key Left (repeat)
+RB = key Right (repeat)
+LT = raw 0300070008
+mod+LT = key VolumeDown /28 (repeat)
+RT = raw 4100070001
+mod+RT = key VolumeUp /27 (repeat)
+Left = raw 600007000a mode 1
+Right = raw 610007000b mode 1
+Down = raw 620007000c mode 1
+Up = raw 630007000d mode 1
+L3 = raw 460007
+R3 = raw 4200070002
+mod+R3 = close keyboard
+LS.Left = raw 3f00070006
+LS.Right = raw 3f00070006
+LS.Down = raw 3f00070006
+LS.Up = raw 3f00070006
+RS.Left = key Left /58 (repeat)
+RS.Right = key Right /58 (repeat)
+RS.Down = key Down /58 (repeat)
+RS.Up = key Up /58 (repeat)
+Guide = turn off controller
+settings 201001000000000000000000000000000000000000000000000000002700000000000000030000000000000000000000000024400000000000004e408151aac9e3ce723fabaaaaaaaaaaca3f427b09ed25b4d73f000000000000e03f000000000000e03f011f0000f40100001900000000000000

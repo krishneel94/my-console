@@ -13,6 +13,9 @@
 
     # ---- what to set up
     playnite        = $true
+    joyxoff         = $true       # mouse and keyboard from the pad in apps (profiles in files\joyxoff)
+    joyxoff_version = '3.65.10.1'
+    joyxoff_sha256  = 'e43e0efcd63f0b53ce74e4ca2c3bb6dfcd4301b087a1637de7e060a60c923e9a'
     nuviodeck       = $true
     nuviodeck_patch = $true       # PlayStation glyphs + player controller fixes, re-applied after NuvioDeck updates
     spotify         = $true
