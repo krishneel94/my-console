@@ -96,8 +96,9 @@ for example `"sleep_minutes": 60` or `"spotify": false`.
 To keep them in git, make a private repo with `settings.json` and an `assets` folder (`intro.frames`, `bootlogo.png`,
 and art in `media\<tile name>\`) and clone it as `private` next to `setup.ps1`. Setup picks it up from there.
 
-More Media tiles go in `C:\ProgramData\my-console\media.json`, in the same format as
-`files\playnite\ConsoleMedia\entries.json`.
+More Media tiles go in `C:\ProgramData\my-console\media.json` (or `private\media.json`), in the same format as
+`files\playnite\ConsoleMedia\entries.json`. Playnite keeps each tile starting the way the file says, and a tile there
+with the same name as a built-in one replaces it.
 
 To bring your Playnite library, controller profiles and sign-ins from a PC that's already set up, run
 `tools\capture.ps1` on it in an admin PowerShell and give setup the `.tgz` file it writes. That file contains your
