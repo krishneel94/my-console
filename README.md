@@ -47,7 +47,8 @@ controller, and HidHide stops them seeing the pad twice. DS4Windows starts minim
 or anything else that speaks XInput, work without any of that.
 
 JoyXoff turns the pad into a mouse and keyboard in apps that don't support it: the left stick moves the pointer, A
-clicks, B goes back and L3 opens an on-screen keyboard. Its profiles are text files in `files\joyxoff` (yours can go in
+clicks and B goes back. L3+View opens my-console's on-screen keyboard in any app, and L3+X opens JoyXoff's, which
+also works on the sign-in screen and admin prompts. Its profiles are text files in `files\joyxoff` (yours can go in
 `private\joyxoff`). Setup imports them, and `tools\joyxoff-export.ps1` writes back changes you make in JoyXoff's window.
 
 ### Apps
