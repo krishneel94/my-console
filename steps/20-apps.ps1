@@ -44,7 +44,7 @@ Step 'Spotify controller support' {
     Protect-Dir 'C:\ProgramData\SpotifyPad'
     $fw = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"; $md = "$env:WINDIR\System32\WinMetadata"   # Windows media controls (WinRT)
     Build-CSharp "$Root\files\apps\SpotifyPad.cs" 'C:\ProgramData\SpotifyPad\SpotifyPad.exe' ($forms + "$md\Windows.Media.winmd", "$md\Windows.Foundation.winmd", "$fw\System.Runtime.dll")
-    Set-LogonTask 'Spotify Controller' 'C:\ProgramData\SpotifyPad\SpotifyPad.exe' '' 10
+    Set-LogonTask 'Spotify Controller' 'C:\ProgramData\SpotifyPad\SpotifyPad.exe' $(if ($Cfg.controller -ne 'xbox') { '--playstation' } else { '' }) 10
 }
 
 Step 'Spotify allowed on private networks' {
