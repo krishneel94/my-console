@@ -2,14 +2,60 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Drawing;
 using System.Threading;
+using System.Windows.Forms;
 using Windows.Media.Control;
 
 // Controller support for the Spotify desktop app, which has none: while Spotify is the app in front, the pad drives
 // Spotify's own shortcuts and the mouse pointer. Does nothing in other apps, or while JoyXoff is running (its profiles
 // act on the pad in every app, so both would act on every press).
-//   Left stick pointer · A click · B back · X play/pause · Y search + touch keyboard · LB/RB previous/next track
+//   Left stick pointer · A click · B back · X play/pause · Y search (on-screen keyboard) · LB/RB previous/next track
 //   LT/RT volume · D-pad arrows · right stick scroll · Start Enter · View Escape
+//   Keyboard: D-pad/stick move · A type · X backspace · Y space · Start search · B close
+// A controller-driven keyboard that never takes focus, so what it types goes to Spotify's search box.
+class Osk : Form
+{
+    public static readonly string[] Rows = { "1234567890", "qwertyuiop", "asdfghjkl'", "zxcvbnm,.-" };
+    public static readonly string[] Specials = { "space", "delete", "search" };
+    public int Row, Col;
+    public Osk()
+    {
+        FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true; DoubleBuffered = true;
+        BackColor = Color.FromArgb(24, 24, 24); StartPosition = FormStartPosition.Manual;
+        var sc = Screen.PrimaryScreen.Bounds; Width = sc.Width * 55 / 100; Height = Width * 32 / 100;
+        Location = new Point(sc.X + (sc.Width - Width) / 2, sc.Bottom - Height - sc.Height / 20);
+    }
+    protected override bool ShowWithoutActivation { get { return true; } }
+    protected override CreateParams CreateParams { get { var p = base.CreateParams; p.ExStyle |= 0x08000000 | 0x80 | 0x8; return p; } }   // no activate, tool window, topmost
+    public int Cols(int row) { return row < Rows.Length ? Rows[row].Length : Specials.Length; }
+    public void Step(int dr, int dc)
+    {
+        int n = Rows.Length + 1, frac = (Col * 1000 + 500) / Cols(Row);
+        if (dr != 0) { Row = (Row + dr + n) % n; Col = Math.Min(Cols(Row) - 1, frac * Cols(Row) / 1000); }
+        Col = (Col + dc + Cols(Row)) % Cols(Row); Invalidate();
+    }
+    public string Current { get { return Row < Rows.Length ? Rows[Row][Col].ToString() : Specials[Col]; } }
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics; g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+        float pad = Width / 80f, kh = (Height - pad * 7) / 5.6f;
+        using (var f = new Font("Segoe UI", kh * 0.38f, GraphicsUnit.Pixel)) using (var small = new Font("Segoe UI", kh * 0.2f, GraphicsUnit.Pixel))
+        {
+            for (int r = 0; r <= Rows.Length; r++)
+                for (int c = 0; c < Cols(r); c++)
+                {
+                    float kw = (Width - pad * (Cols(r) + 1)) / Cols(r), x = pad + c * (kw + pad), y = pad + r * (kh + pad);
+                    bool on = r == Row && c == Col;
+                    using (var b = new SolidBrush(on ? Color.FromArgb(30, 215, 96) : Color.FromArgb(48, 48, 48))) g.FillRectangle(b, x, y, kw, kh);
+                    var t = r < Rows.Length ? Rows[r][c].ToString() : Specials[c]; var sz = g.MeasureString(t, f);
+                    g.DrawString(t, f, on ? Brushes.Black : Brushes.White, x + (kw - sz.Width) / 2, y + (kh - sz.Height) / 2);
+                }
+            g.DrawString("A type    X delete    Y space    Start search    B close", small, Brushes.Gray, pad, pad + 5 * (kh + pad));
+        }
+    }
+}
+
 public static class SpotifyPad
 {
     [StructLayout(LayoutKind.Sequential)] struct XGAMEPAD { public ushort Buttons; public byte LT, RT; public short LX, LY, RX, RY; }
@@ -28,11 +74,6 @@ public static class SpotifyPad
     [StructLayout(LayoutKind.Sequential)] struct KEYBDINPUT { public ushort vk, scan; public uint flags, time; public IntPtr extra; }
     [StructLayout(LayoutKind.Explicit)] struct INPUT { [FieldOffset(0)] public uint type; [FieldOffset(8)] public MOUSEINPUT mi; [FieldOffset(8)] public KEYBDINPUT ki; }
 
-    [ComImport, Guid("37c994e7-432b-4834-a2f7-dce1f13b834b"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    interface ITipInvocation { void Toggle(IntPtr hwnd); }
-    [ComImport, Guid("5752238B-24F0-495A-82F1-2FD593056796"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    interface IFrameworkInputPane { void Advise(IntPtr a, out int c); void AdviseWithHWND(IntPtr h, IntPtr a, out int c); void Unadvise(int c); void Location(out RECT r); }
-
     const ushort UP = 0x1, DOWN = 0x2, LEFT = 0x4, RIGHT = 0x8, START = 0x10, BACK = 0x20, LB = 0x100, RB = 0x200, A = 0x1000, B = 0x2000, X = 0x4000, Y = 0x8000;
     const ushort VK_CTRL = 0x11, VK_ALT = 0x12;
     static readonly int Size = Marshal.SizeOf(typeof(INPUT));
@@ -40,6 +81,10 @@ public static class SpotifyPad
     static void Mouse(uint flags, int dx = 0, int dy = 0, int data = 0)
     {
         SendInput(1, new[] { new INPUT { type = 0, mi = new MOUSEINPUT { dx = dx, dy = dy, data = (uint)data, flags = flags } } }, Size);
+    }
+    static void Type(char ch)
+    {
+        SendInput(2, new[] { new INPUT { type = 1, ki = new KEYBDINPUT { scan = ch, flags = 4 } }, new INPUT { type = 1, ki = new KEYBDINPUT { scan = ch, flags = 6 } } }, Size);
     }
     static INPUT Key(ushort vk, bool up)
     {
@@ -78,31 +123,6 @@ public static class SpotifyPad
         SetCursorPos((r.Left + r.Right) / 2, r.Top + (int)(32 * GetDpiForWindow(w) / 96.0));
         Mouse(0x2); Mouse(0x4); Thread.Sleep(150);
     }
-    static void TouchKeyboard()
-    {
-        try
-        {
-            if (Process.GetProcessesByName("TabTip").Length == 0)
-            {
-                var tabtip = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonProgramFiles), @"microsoft shared\ink\TabTip.exe");
-                Process.Start(new ProcessStartInfo(tabtip) { UseShellExecute = true }); Thread.Sleep(400);
-            }
-            var tip = (ITipInvocation)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("4ce576fa-83dc-4F88-951c-9d0782b4e376")));
-            tip.Toggle(GetForegroundWindow());
-        }
-        catch { }
-    }
-    // The touch keyboard has its own controller support, so the pad is left to it while it shows
-    static IFrameworkInputPane pane;
-    static bool KeyboardShowing()
-    {
-        try
-        {
-            if (pane == null) pane = (IFrameworkInputPane)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("D5120AA3-46BA-44C5-822D-CA8092C1FC72")));
-            RECT r; pane.Location(out r); return r.Right > r.Left;
-        }
-        catch { return false; }
-    }
     static bool SpotifyInFront()
     {
         uint pid; GetWindowThreadProcessId(GetForegroundWindow(), out pid);
@@ -114,7 +134,8 @@ public static class SpotifyPad
     public static void Main()
     {
         SetProcessDPIAware();
-        ushort last = 0; bool keyboard = false; DateTime repeat = DateTime.MaxValue; ushort held = 0; double sx = 0, sy = 0, scroll = 0;
+        var osk = new Osk(); osk.CreateControl();
+        ushort last = 0; DateTime repeat = DateTime.MaxValue; ushort held = 0; double sx = 0, sy = 0, scroll = 0;
         int frame = 0; bool active = false;
         while (true)
         {
@@ -128,8 +149,23 @@ public static class SpotifyPad
                 if (Math.Abs((int)s.Pad.RY) > Math.Abs((int)p.RY)) p.RY = s.Pad.RY;
             }
             ushort down = (ushort)(b & ~last), up = (ushort)(~b & last); last = b;
-            if (active && frame % 6 == 0) keyboard = KeyboardShowing();
-            if (!active || !any || keyboard) { if ((up & A) != 0) Mouse(0x4); continue; }   // never leave the button held
+            Application.DoEvents();
+            if (!active && osk.Visible) osk.Hide();
+            if (!active || !any) { if ((up & A) != 0) Mouse(0x4); continue; }   // never leave the button held
+            if (osk.Visible)
+            {
+                int dr = 0, dc = 0; bool kfire = false; ushort kdir = (ushort)(b & (UP | DOWN | LEFT | RIGHT));
+                if (p.LY > 16000) kdir |= UP; if (p.LY < -16000) kdir |= DOWN; if (p.LX < -16000) kdir |= LEFT; if (p.LX > 16000) kdir |= RIGHT;
+                if (kdir != held) { held = kdir; repeat = DateTime.Now.AddMilliseconds(350); kfire = kdir != 0; }
+                else if (kdir != 0 && DateTime.Now >= repeat) { repeat = DateTime.Now.AddMilliseconds(90); kfire = true; }
+                if (kfire) { if ((kdir & UP) != 0) dr = -1; if ((kdir & DOWN) != 0) dr = 1; if ((kdir & LEFT) != 0) dc = -1; if ((kdir & RIGHT) != 0) dc = 1; osk.Step(dr, dc); }
+                if ((down & A) != 0) { var k = osk.Current; if (k == "space") Type(' '); else if (k == "delete") Press(0x08); else if (k == "search") { Press(0x0D); osk.Hide(); } else Type(k[0]); }
+                if ((down & X) != 0) Press(0x08);
+                if ((down & Y) != 0) Type(' ');
+                if ((down & START) != 0) { Press(0x0D); osk.Hide(); }
+                if ((down & B) != 0) osk.Hide();
+                continue;
+            }
 
             // pointer and scroll
             sx += Axis(p.LX) * 22; sy -= Axis(p.LY) * 22;
@@ -139,7 +175,7 @@ public static class SpotifyPad
             if ((down & A) != 0) Mouse(0x2); if ((up & A) != 0) Mouse(0x4);   // left button follows A
             if ((down & B) != 0) Press(0x25, VK_ALT);                          // back
             if ((down & X) != 0) Media(m => m.TryTogglePlayPauseAsync());      // play / pause
-            if ((down & Y) != 0) { ClickSearch(); TouchKeyboard(); }           // search
+            if ((down & Y) != 0) { ClickSearch(); osk.Row = 1; osk.Col = 0; osk.Show(); held = 0; }   // search
             if ((down & LB) != 0) Media(m => m.TrySkipPreviousAsync());        // previous track
             if ((down & RB) != 0) Media(m => m.TrySkipNextAsync());            // next track
             if ((down & START) != 0) Press(0x0D);
