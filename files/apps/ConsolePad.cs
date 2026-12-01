@@ -1,25 +1,26 @@
 using System;
 using System.Diagnostics;
-using System.IO;
 using System.Runtime.InteropServices;
 using System.Drawing;
 using System.Threading;
 using System.Windows.Forms;
 
-// Spotify extras next to JoyXoff's Spotify profile (files\joyxoff\spotify.txt), which does the pointer, clicks, media and
-// volume: a card in the corner listing those buttons (Start hides or shows it), and an on-screen keyboard for search
-// on Y or View. The keyboard takes focus while it is open, so JoyXoff switches to its own empty profile
-// (spotify-keyboard.txt) and leaves the pad to it; on Enter it types the text into Spotify's search box.
-//   Keyboard: D-pad/stick move · A type · X delete · Y space · LB/RB move the cursor · Start search · B or View close
-class Osk : Form
+// On-screen keyboard for the controller, in any app: L3+View opens it over the app in front (JoyXoff's own keyboard
+// stays on L3+X, for the sign-in screen and admin prompts this one can't reach). It takes focus while open, so JoyXoff
+// switches to its empty profile (files\joyxoff\console-keyboard.txt) and leaves the pad to it. Start types the text
+// into the app and presses Enter; B or View closes it.
+//   D-pad/left stick move · A type · X delete · Y space · LB/RB move the cursor · Start enter · B close
+// With --spotify it also shows Spotify's button card, and Y or View in Spotify opens the keyboard in its search box.
+class Keyboard : Form
 {
     public static readonly string[] Rows = { "1234567890", "qwertyuiop", "asdfghjkl'", "zxcvbnm,.-" };
     public static readonly string[] Specials = { "\u2190", "\u2192", "space", "delete", "enter" };
     public int Row, Col, Caret;
     public string Typed = "";
-    public Osk()
+    public Keyboard()
     {
         FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true; DoubleBuffered = true;
+        Text = "Console keyboard";   // the NuvioDeck keyboard fix looks for this window
         BackColor = Color.FromArgb(24, 24, 24); StartPosition = FormStartPosition.Manual;
         var sc = Screen.PrimaryScreen.Bounds; Width = sc.Width * 55 / 100; Height = Width * 38 / 100;
         Location = new Point(sc.X + (sc.Width - Width) / 2, sc.Bottom - Height - sc.Height / 20);
@@ -63,7 +64,7 @@ class Osk : Form
             using (var label = new Font("Segoe UI", bh * 0.62f, GraphicsUnit.Pixel)) using (var tiny = new Font("Segoe UI Semibold", bh * 0.5f, GraphicsUnit.Pixel))
                 foreach (var h in new[] { new[] { "A", "Type" }, new[] { "X", "Delete" }, new[] { "Y", "Space" }, new[] { "LB RB", "Move cursor" }, new[] { "Start", "Enter" }, new[] { "B", "Close" } })
                 {
-                    string text = h[1]; bx = Hints.Badge(g, h[0], bx, cy, bh, tiny) + bh * 0.25f;
+                    string text = h[1]; bx = Pad.Badge(g, h[0], bx, cy, bh, tiny) + bh * 0.25f;
                     g.DrawString(text, label, Brushes.Gray, bx, cy - g.MeasureString(text, label).Height / 2);
                     bx += g.MeasureString(text, label).Width + bh * 0.9f;
                 }
@@ -71,14 +72,69 @@ class Osk : Form
     }
 }
 
-// The button list: a see-through card in the corner that shows when Spotify comes to the front; Start hides it or
-// brings it back. PlayStation pads get their shapes and names, others the Xbox letters.
-class Hints : Form
+
+// Spotify's buttons (JoyXoff's Spotify profile, files\joyxoff\spotify.txt): a see-through card in the corner that shows
+// when Spotify comes to the front; Start hides it or brings it back.
+class Card : Form
 {
-    public static bool PlayStation;
     static readonly string[,] Rows = {
         { "A", "Click" }, { "B", "Back" }, { "X", "Play / pause" }, { "Y", "Search (or View)" }, { "LS", "Move pointer" }, { "RS", "Scroll" },
         { "LB RB", "Previous / next" }, { "LT RT", "Volume" }, { "Start", "Hide this" } };
+    public Card()
+    {
+        FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true; DoubleBuffered = true;
+        StartPosition = FormStartPosition.Manual;
+        var sc = Screen.PrimaryScreen.Bounds; Width = sc.Width * 21 / 100; Height = Width * 92 / 100;
+        Location = new Point(sc.Right - Width - sc.Width / 40, sc.Bottom - Height - sc.Height / 7);
+    }
+    protected override bool ShowWithoutActivation { get { return true; } }
+    protected override CreateParams CreateParams { get { var p = base.CreateParams; p.ExStyle |= 0x08000000 | 0x80000 | 0x80 | 0x8 | 0x20; return p; } }   // no activate, layered, tool window, topmost, click-through
+    [StructLayout(LayoutKind.Sequential, Pack = 1)] struct BLEND { public byte Op, Flags, Alpha, Format; }
+    [DllImport("user32.dll")] static extern bool UpdateLayeredWindow(IntPtr w, IntPtr dst, ref Point at, ref Size size, IntPtr src, ref Point from, int key, ref BLEND b, int flags);
+    [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr w);
+    [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr w, IntPtr dc);
+    [DllImport("gdi32.dll")] static extern IntPtr CreateCompatibleDC(IntPtr dc);
+    [DllImport("gdi32.dll")] static extern IntPtr SelectObject(IntPtr dc, IntPtr o);
+    [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr o);
+    [DllImport("gdi32.dll")] static extern bool DeleteDC(IntPtr dc);
+    // per-pixel alpha, so only the background is see-through and the text stays solid
+    protected override void OnVisibleChanged(EventArgs e)
+    {
+        base.OnVisibleChanged(e); if (!Visible) return;
+        using (var bmp = new Bitmap(Width, Height, System.Drawing.Imaging.PixelFormat.Format32bppArgb))
+        {
+            using (var g = Graphics.FromImage(bmp)) Draw(g);
+            IntPtr screen = GetDC(IntPtr.Zero), mem = CreateCompatibleDC(screen), hbm = bmp.GetHbitmap(Color.FromArgb(0)), old = SelectObject(mem, hbm);
+            var size = new Size(Width, Height); var at = Location; var zero = Point.Empty; var b = new BLEND { Alpha = 255, Format = 1 };
+            UpdateLayeredWindow(Handle, screen, ref at, ref size, mem, ref zero, 0, ref b, 2);
+            SelectObject(mem, old); DeleteObject(hbm); DeleteDC(mem); ReleaseDC(IntPtr.Zero, screen);
+        }
+    }
+    void Draw(Graphics g)
+    {
+        g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAlias;
+        using (var path = Pad.Round(new RectangleF(0, 0, Width - 1, Height - 1), Width / 16f)) using (var bg = new SolidBrush(Color.FromArgb(195, 12, 12, 12))) g.FillPath(bg, path);
+        float pad = Width / 16f, head = Height * 0.11f, lh = (Height - pad * 2 - head) / Rows.GetLength(0), h = lh * 0.86f;
+        using (var border = new Pen(Color.FromArgb(110, 90, 90, 90), Width / 300f)) using (var path = Pad.Round(new RectangleF(1, 1, Width - 3, Height - 3), Width / 16f)) g.DrawPath(border, path);
+        using (var title = new Font("Segoe UI Semibold", head * 0.62f, GraphicsUnit.Pixel)) using (var green = new SolidBrush(Color.FromArgb(30, 215, 96)))
+            g.DrawString("Controller", title, green, pad, pad * 0.6f);
+        using (var f = new Font("Segoe UI", h * 0.74f, GraphicsUnit.Pixel)) using (var small = new Font("Segoe UI Semibold", h * 0.5f, GraphicsUnit.Pixel))
+        using (var grey = new SolidBrush(Color.FromArgb(225, 225, 225)))
+            for (int i = 0; i < Rows.GetLength(0); i++)
+            {
+                float cy = pad + head + i * lh + lh / 2;
+                Pad.Badge(g, Rows[i, 0], pad, cy, h, small);
+                var sz = g.MeasureString(Rows[i, 1].Replace("View", Pad.Label("View")), f);
+                g.DrawString(Rows[i, 1].Replace("View", Pad.Label("View")), f, grey, pad + Width * 0.3f, cy - sz.Height / 2);
+            }
+    }
+}
+
+// Button names and icons: PlayStation shapes and names with --playstation, otherwise the Xbox letters.
+static class Pad
+{
+    public static bool PlayStation;
     public static string Label(string k)
     {
         if (!PlayStation) return k;
@@ -92,16 +148,7 @@ class Hints : Form
         if (PlayStation) switch (k) { case "A": return Color.FromArgb(124, 178, 232); case "B": return Color.FromArgb(255, 102, 102); case "X": return Color.FromArgb(255, 105, 180); default: return Color.FromArgb(64, 226, 160); }
         switch (k) { case "A": return Color.FromArgb(107, 190, 70); case "B": return Color.FromArgb(230, 72, 72); case "X": return Color.FromArgb(64, 140, 230); default: return Color.FromArgb(240, 190, 40); }
     }
-    public Hints()
-    {
-        FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true; DoubleBuffered = true;
-        StartPosition = FormStartPosition.Manual;
-        var sc = Screen.PrimaryScreen.Bounds; Width = sc.Width * 21 / 100; Height = Width * 92 / 100;
-        Location = new Point(sc.Right - Width - sc.Width / 40, sc.Bottom - Height - sc.Height / 7);
-    }
-    protected override bool ShowWithoutActivation { get { return true; } }
-    protected override CreateParams CreateParams { get { var p = base.CreateParams; p.ExStyle |= 0x08000000 | 0x80000 | 0x80 | 0x8 | 0x20; return p; } }   // no activate, layered, tool window, topmost, click-through
-    static System.Drawing.Drawing2D.GraphicsPath Round(RectangleF r, float rad)
+    public static System.Drawing.Drawing2D.GraphicsPath Round(RectangleF r, float rad)
     {
         var p = new System.Drawing.Drawing2D.GraphicsPath(); float d = rad * 2;
         p.AddArc(r.X, r.Y, d, d, 180, 90); p.AddArc(r.Right - d, r.Y, d, d, 270, 90);
@@ -133,49 +180,9 @@ class Hints : Form
         }
         return x - h * 0.2f;
     }
-    [StructLayout(LayoutKind.Sequential, Pack = 1)] struct BLEND { public byte Op, Flags, Alpha, Format; }
-    [DllImport("user32.dll")] static extern bool UpdateLayeredWindow(IntPtr w, IntPtr dst, ref Point at, ref Size size, IntPtr src, ref Point from, int key, ref BLEND b, int flags);
-    [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr w);
-    [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr w, IntPtr dc);
-    [DllImport("gdi32.dll")] static extern IntPtr CreateCompatibleDC(IntPtr dc);
-    [DllImport("gdi32.dll")] static extern IntPtr SelectObject(IntPtr dc, IntPtr o);
-    [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr o);
-    [DllImport("gdi32.dll")] static extern bool DeleteDC(IntPtr dc);
-    // per-pixel alpha, so only the background is see-through and the text stays solid
-    protected override void OnVisibleChanged(EventArgs e)
-    {
-        base.OnVisibleChanged(e); if (!Visible) return;
-        using (var bmp = new Bitmap(Width, Height, System.Drawing.Imaging.PixelFormat.Format32bppArgb))
-        {
-            using (var g = Graphics.FromImage(bmp)) Draw(g);
-            IntPtr screen = GetDC(IntPtr.Zero), mem = CreateCompatibleDC(screen), hbm = bmp.GetHbitmap(Color.FromArgb(0)), old = SelectObject(mem, hbm);
-            var size = new Size(Width, Height); var at = Location; var zero = Point.Empty; var b = new BLEND { Alpha = 255, Format = 1 };
-            UpdateLayeredWindow(Handle, screen, ref at, ref size, mem, ref zero, 0, ref b, 2);
-            SelectObject(mem, old); DeleteObject(hbm); DeleteDC(mem); ReleaseDC(IntPtr.Zero, screen);
-        }
-    }
-    void Draw(Graphics g)
-    {
-        g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAlias;
-        using (var path = Round(new RectangleF(0, 0, Width - 1, Height - 1), Width / 16f)) using (var bg = new SolidBrush(Color.FromArgb(195, 12, 12, 12))) g.FillPath(bg, path);
-        float pad = Width / 16f, head = Height * 0.11f, lh = (Height - pad * 2 - head) / Rows.GetLength(0), h = lh * 0.86f;
-        using (var border = new Pen(Color.FromArgb(110, 90, 90, 90), Width / 300f)) using (var path = Round(new RectangleF(1, 1, Width - 3, Height - 3), Width / 16f)) g.DrawPath(border, path);
-        using (var title = new Font("Segoe UI Semibold", head * 0.62f, GraphicsUnit.Pixel)) using (var green = new SolidBrush(Color.FromArgb(30, 215, 96)))
-            g.DrawString("Controller", title, green, pad, pad * 0.6f);
-        using (var f = new Font("Segoe UI", h * 0.74f, GraphicsUnit.Pixel)) using (var small = new Font("Segoe UI Semibold", h * 0.5f, GraphicsUnit.Pixel))
-        using (var grey = new SolidBrush(Color.FromArgb(225, 225, 225)))
-            for (int i = 0; i < Rows.GetLength(0); i++)
-            {
-                float cy = pad + head + i * lh + lh / 2;
-                Badge(g, Rows[i, 0], pad, cy, h, small);
-                var sz = g.MeasureString(Rows[i, 1].Replace("View", Label("View")), f);
-                g.DrawString(Rows[i, 1].Replace("View", Label("View")), f, grey, pad + Width * 0.3f, cy - sz.Height / 2);
-            }
-    }
 }
 
-public static class SpotifyPad
+public static class ConsolePad
 {
     [StructLayout(LayoutKind.Sequential)] struct XGAMEPAD { public ushort Buttons; public byte LT, RT; public short LX, LY, RX, RY; }
     [StructLayout(LayoutKind.Sequential)] struct XSTATE { public uint Packet; public XGAMEPAD Pad; }
@@ -183,14 +190,14 @@ public static class SpotifyPad
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
     [DllImport("user32.dll")] static extern uint SendInput(uint n, INPUT[] inputs, int size);
+    [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
     [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr h);
-    [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
-    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+    struct RECT { public int Left, Top, Right, Bottom; }
     [DllImport("user32.dll")] static extern bool AttachThreadInput(uint a, uint b, bool attach);
     [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
-    struct RECT { public int Left, Top, Right, Bottom; }
 
     [StructLayout(LayoutKind.Sequential)] struct MOUSEINPUT { public int dx, dy; public uint data, flags, time; public IntPtr extra; }
     [StructLayout(LayoutKind.Sequential)] struct KEYBDINPUT { public ushort vk, scan; public uint flags, time; public IntPtr extra; }
@@ -200,10 +207,6 @@ public static class SpotifyPad
     const ushort VK_CTRL = 0x11;
     static readonly int Size = Marshal.SizeOf(typeof(INPUT));
 
-    static void Mouse(uint flags, int dx = 0, int dy = 0, int data = 0)
-    {
-        SendInput(1, new[] { new INPUT { type = 0, mi = new MOUSEINPUT { dx = dx, dy = dy, data = (uint)data, flags = flags } } }, Size);
-    }
     static void Type(char ch)
     {
         SendInput(2, new[] { new INPUT { type = 1, ki = new KEYBDINPUT { scan = ch, flags = 4 } }, new INPUT { type = 1, ki = new KEYBDINPUT { scan = ch, flags = 6 } } }, Size);
@@ -221,12 +224,13 @@ public static class SpotifyPad
         if (mod != 0) list.Add(Key(mod, true));
         SendInput((uint)list.Count, list.ToArray(), Size);
     }
+    static void Mouse(uint flags) { SendInput(1, new[] { new INPUT { type = 0, mi = new MOUSEINPUT { flags = flags } } }, Size); }
     // Spotify's search box sits at the top centre of its window; its keyboard shortcut changes between versions
-    static void ClickSearch()
+    static void ClickSearch(IntPtr w)
     {
-        IntPtr w = GetForegroundWindow(); RECT r; if (!GetWindowRect(w, out r)) return;
+        RECT r; if (!GetWindowRect(w, out r)) return;
         SetCursorPos((r.Left + r.Right) / 2, r.Top + (int)(32 * GetDpiForWindow(w) / 96.0));
-        Mouse(0x2); Mouse(0x4); Thread.Sleep(150);
+        Mouse(0x2); Mouse(0x4); Thread.Sleep(150); Press(0x41, VK_CTRL);   // and select what's already in it
     }
     static bool SpotifyInFront()
     {
@@ -243,23 +247,22 @@ public static class SpotifyPad
     [STAThread]
     public static void Main(string[] args)
     {
-        SetProcessDPIAware(); Hints.PlayStation = Array.IndexOf(args, "--playstation") >= 0;
-        var osk = new Osk(); osk.CreateControl(); var hints = new Hints(); hints.CreateControl();
-        bool wantHints = false, spotify = false; IntPtr spotifyWindow = IntPtr.Zero;
-        ushort last = 0, held = 0; DateTime repeat = DateTime.MaxValue; int frame = 0;
-        Action close = () => { Press(0x12); SetForegroundWindow(spotifyWindow); osk.Hide(); };   // an Alt tap makes Windows let us hand focus back
+        SetProcessDPIAware(); Pad.PlayStation = Array.IndexOf(args, "--playstation") >= 0;
+        bool spotifyCard = Array.IndexOf(args, "--spotify") >= 0, wantCard = false, spotify = false;
+        var kb = new Keyboard(); kb.CreateControl(); var card = new Card(); card.CreateControl();
+        IntPtr target = IntPtr.Zero; ushort last = 0, held = 0; DateTime repeat = DateTime.MaxValue; int frame = 0;
+        Action close = () => { Press(0x12); SetForegroundWindow(target); kb.Hide(); };   // an Alt tap lets us hand focus back
         while (true)
         {
             Thread.Sleep(16); Application.DoEvents();
             if (frame++ % 30 == 0)
             {
-                bool was = spotify; spotify = SpotifyInFront();
-                if (spotify && !was) wantHints = true;
-                if (osk.Visible && GetForegroundWindow() != osk.Handle) osk.Hide();   // another app came to the front
+                if (kb.Visible && GetForegroundWindow() != kb.Handle) kb.Hide();   // another app came to the front
+                bool was = spotify; spotify = spotifyCard && SpotifyInFront();
+                if (spotify && !was) wantCard = true;
             }
-            bool show = spotify && wantHints && !osk.Visible;
-            if (show != hints.Visible) { if (show) hints.Show(); else hints.Hide(); }
-
+            bool show = spotify && wantCard && !kb.Visible;
+            if (show != card.Visible) { if (show) card.Show(); else card.Hide(); }
             XSTATE s; ushort b = 0; short lx = 0, ly = 0;
             for (int i = 0; i < 4; i++) if (XInputGetState(i, out s) == 0)   // any connected pad
             {
@@ -267,16 +270,15 @@ public static class SpotifyPad
                 if (Math.Abs((int)s.Pad.LX) > Math.Abs((int)lx)) lx = s.Pad.LX; if (Math.Abs((int)s.Pad.LY) > Math.Abs((int)ly)) ly = s.Pad.LY;
             }
             ushort down = (ushort)(b & ~last); last = b;
-
-            if (!osk.Visible)
+            if (!kb.Visible)
             {
-                if (!spotify) continue;
-                if ((down & START) != 0) wantHints = !wantHints;
-                if ((down & (Y | BACK)) != 0 && (b & L3) == 0)   // L3+View opens JoyXoff's own keyboard
+                bool open = (down & BACK) != 0 && (b & L3) != 0;
+                if (spotify && (b & L3) == 0)
                 {
-                    spotifyWindow = GetForegroundWindow(); osk.Typed = ""; osk.Caret = 0; osk.Row = 1; osk.Col = 0; held = 0;
-                    osk.Show(); Front(osk.Handle); spotify = false;
+                    if ((down & START) != 0) wantCard = !wantCard;
+                    if ((down & (Y | BACK)) != 0) { ClickSearch(GetForegroundWindow()); open = true; }
                 }
+                if (open) { target = GetForegroundWindow(); kb.Typed = ""; kb.Caret = 0; kb.Row = 1; kb.Col = 0; held = 0; kb.Show(); Front(kb.Handle); spotify = false; }
                 continue;
             }
             ushort dir = (ushort)(b & (UP | DOWN | LEFT | RIGHT));
@@ -284,25 +286,19 @@ public static class SpotifyPad
             bool fire = false;
             if (dir != held) { held = dir; repeat = DateTime.Now.AddMilliseconds(350); fire = dir != 0; }
             else if (dir != 0 && DateTime.Now >= repeat) { repeat = DateTime.Now.AddMilliseconds(90); fire = true; }
-            if (fire) osk.Step((dir & UP) != 0 ? -1 : (dir & DOWN) != 0 ? 1 : 0, (dir & LEFT) != 0 ? -1 : (dir & RIGHT) != 0 ? 1 : 0);
-            bool search = (down & START) != 0;
+            if (fire) kb.Step((dir & UP) != 0 ? -1 : (dir & DOWN) != 0 ? 1 : 0, (dir & LEFT) != 0 ? -1 : (dir & RIGHT) != 0 ? 1 : 0);
+            bool enter = (down & START) != 0;
             if ((down & A) != 0)
             {
-                var k = osk.Current;
-                if (k == "space") osk.Insert(" "); else if (k == "delete") osk.Delete(); else if (k == "\u2190") osk.MoveCaret(-1);
-                else if (k == "\u2192") osk.MoveCaret(1); else if (k == "enter") search = true; else osk.Insert(k);
+                var k = kb.Current;
+                if (k == "space") kb.Insert(" "); else if (k == "delete") kb.Delete(); else if (k == "\u2190") kb.MoveCaret(-1);
+                else if (k == "\u2192") kb.MoveCaret(1); else if (k == "enter") enter = true; else kb.Insert(k);
             }
-            if ((down & X) != 0) osk.Delete();
-            if ((down & Y) != 0) osk.Insert(" ");
-            if ((down & LB) != 0) osk.MoveCaret(-1); if ((down & RB) != 0) osk.MoveCaret(1);
+            if ((down & X) != 0) kb.Delete();
+            if ((down & Y) != 0) kb.Insert(" ");
+            if ((down & LB) != 0) kb.MoveCaret(-1); if ((down & RB) != 0) kb.MoveCaret(1);
             if ((down & (B | BACK)) != 0) close();
-            else if (search)
-            {
-                var text = osk.Typed; close(); Thread.Sleep(200);
-                ClickSearch(); Press(0x41, VK_CTRL);   // select whatever was in the box
-                foreach (var ch in text) Type(ch);
-                Press(0x0D);
-            }
+            else if (enter) { var text = kb.Typed; close(); Thread.Sleep(200); foreach (var ch in text) Type(ch); Press(0x0D); }
         }
     }
 }
