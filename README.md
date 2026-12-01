@@ -58,10 +58,12 @@ photo you don't want).
 
 ### NuvioDeck patch
 
-NuvioDeck draws its player menus in an Edge (WebView2) overlay on top of the video, and that overlay doesn't get along
-with a controller. In the audio and subtitle menus you can scroll, but pressing A or X just closes the menu. The patch
-fixes that, and with a PlayStation pad it shows PlayStation button icons. It also stops JoyXoff's on-screen keyboard
-and NuvioDeck from both reacting to the same button press.
+NuvioDeck's player menus run in an Edge (WebView2) overlay on top of the video. Controller-to-mouse tools like
+JoyXoff can treat that overlay as Edge and apply their Edge profile, which sends mouse input into the player while
+you use the controller. That knocks the audio and subtitle menus out of controller mode, so pressing A or X closes
+them without picking anything. NuvioDeck also loses the highlighted row in the audio list on every playback update.
+The patch fixes both, and with a PlayStation pad it shows PlayStation button icons. It also stops JoyXoff's on-screen
+keyboard and NuvioDeck from both reacting to the same button press.
 
 The patch keeps a copy of the original and re-applies itself after NuvioDeck updates. To run it right away, use the
 NuvioDeck Patch tile in Media.
