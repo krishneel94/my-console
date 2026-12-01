@@ -72,19 +72,17 @@ Step 'HidHide: allow DS4Windows, hide the controllers' {
             $j = Start-Job { & $using:hidhideCli --app-reg $using:a }; if (-not (Wait-Job $j -Timeout 20)) { Stop-Job $j }; Changed
         }
     }
-    # Sony and Nintendo pads (or the models hidden on the snapshot PC): DS4Windows reads them, games see its virtual pad
-    $vids = if ($M -and $M.hidhide -and $M.hidhide.vidPids) { @($M.hidhide.vidPids) } else { @('054C', '057E') }
-    $haveDev = (& $hidhideCli --dev-list) -join "`n"
-    $present = @(Get-PnpDevice -PresentOnly -ErrorAction SilentlyContinue | Where-Object { ($_.InstanceId -split '\\')[0] -in 'HID', 'BTHENUM' })
-    $missing = @()
-    foreach ($vp in $vids) {
-        $vid, $prod = $vp -split ':'
-        $hits = @($present | Where-Object { $_.InstanceId -match "VID[_&](0002)?$vid" -and (-not $prod -or $_.InstanceId -match "PID[_&]$prod") })
-        if (-not $hits) { $missing += $vp; continue }
-        foreach ($h in $hits) { if ($haveDev -notmatch [regex]::Escape($h.InstanceId)) { & $hidhideCli --dev-hide $h.InstanceId | Out-Null; Changed } }
-    }
-    & $hidhideCli --cloak-on | Out-Null
-    if ($missing.Count -eq $vids.Count) { Note 'No controller was connected, so HidHide hides nothing yet: connect it (Bluetooth or USB) and run setup again.' }
+    # Sony and Nintendo pads (or the models hidden on the snapshot PC): DS4Windows reads them, games see its virtual pad.
+    # A pad gets a new device ID when it is paired again, so a task hides new ones at startup and when Windows adds a device.
+    $list = "$Data\hidhide.txt"
+    if ($M -and $M.hidhide -and $M.hidhide.vidPids) { $v = @($M.hidhide.vidPids) -join "`r`n"; if ((Get-Content $list -Raw -ErrorAction SilentlyContinue) -ne "$v`r`n") { Set-Content $list $v; Changed } }
+    $sync = "$Root\files\apps\hidhide-sync.ps1"
+    if (& powershell -NoProfile -ExecutionPolicy Bypass -File $sync) { Changed }
+    $added = New-CimInstance -CimClass (Get-CimClass -Namespace Root/Microsoft/Windows/TaskScheduler -ClassName MSFT_TaskEventTrigger) -ClientOnly
+    $added.Enabled = $true
+    $added.Subscription = '<QueryList><Query Id="0" Path="Microsoft-Windows-Kernel-PnP/Configuration"><Select Path="Microsoft-Windows-Kernel-PnP/Configuration">*[System[EventID=400]]</Select></Query></QueryList>'
+    Set-SystemTask 'HidHide New Controllers' $sync @((New-ScheduledTaskTrigger -AtStartup), $added) 2
+    if (-not (& $hidhideCli --dev-list)) { Note 'No controller was connected, so HidHide hides nothing yet: connect it (Bluetooth or USB) and it is hidden automatically.' }
 }
 
 Step 'JoyXoff (from the snapshot)' {
