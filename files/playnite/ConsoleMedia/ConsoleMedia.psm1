@@ -20,8 +20,8 @@ function OnApplicationStarted()
         }
 
         $byName = [ordered]@{}
-        foreach ($e in @(Get-Content (Join-Path $here 'entries.json') -Raw | ConvertFrom-Json)) { $byName[$e.name] = $e }
-        if (Test-Path 'C:\ProgramData\my-console\media.json') { foreach ($e in @(Get-Content 'C:\ProgramData\my-console\media.json' -Raw | ConvertFrom-Json)) { $byName[$e.name] = $e } }
+        foreach ($e in (Get-Content (Join-Path $here 'entries.json') -Raw | ConvertFrom-Json)) { $byName[$e.name] = $e }
+        if (Test-Path 'C:\ProgramData\my-console\media.json') { foreach ($e in (Get-Content 'C:\ProgramData\my-console\media.json' -Raw | ConvertFrom-Json)) { $byName[$e.name] = $e } }
         foreach ($e in $byName.Values) {
             $exe = [Environment]::ExpandEnvironmentVariables($e.path)
             $args_ = if ($e.args) { [Environment]::ExpandEnvironmentVariables($e.args) } else { '' }
