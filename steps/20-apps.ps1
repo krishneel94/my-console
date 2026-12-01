@@ -39,11 +39,12 @@ Step 'Spotify' {
     Changed
 }
 
-Step 'Spotify button card and keyboard' {
-    if (-not ($Cfg.spotify -and $Cfg.spotify_pad)) { Skip 'off'; return }
-    Protect-Dir 'C:\ProgramData\SpotifyPad'
-    Build-CSharp "$Root\files\apps\SpotifyPad.cs" 'C:\ProgramData\SpotifyPad\SpotifyPad.exe' $forms
-    Set-LogonTask 'Spotify Controller' 'C:\ProgramData\SpotifyPad\SpotifyPad.exe' $(if ($Cfg.controller -ne 'xbox') { '--playstation' } else { '' }) 10
+Step 'On-screen keyboard (L3+View) and Spotify button card' {
+    if (-not $Cfg.keyboard) { Skip 'off'; return }
+    Protect-Dir 'C:\ProgramData\ConsolePad'
+    Build-CSharp "$Root\files\apps\ConsolePad.cs" 'C:\ProgramData\ConsolePad\ConsolePad.exe' $forms
+    $flags = @(if ($Cfg.controller -ne 'xbox') { '--playstation' }) + @(if ($Cfg.spotify -and $Cfg.spotify_card) { '--spotify' })
+    Set-LogonTask 'Console Pad' 'C:\ProgramData\ConsolePad\ConsolePad.exe' ($flags -join ' ') 10
 }
 
 Step 'Spotify allowed on private networks' {

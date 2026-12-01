@@ -2,13 +2,14 @@ target process
 path C:\Program Files (x86)\Steam\bin\cef\cef.win64\steamwebhelper.exe
 name Steam Client WebHelper
 Back = raw 35
+mod+Back = nothing (repeat)
 Start = key Return
 mod+Start = toggle bindings
 A = click
 B = key BrowserBack (tap)
 mod+B = key BrowserBack (tap)
 X = right click
-mod+X = keys LControlKey LMenu Tab (tap)
+mod+X = show keyboard
 LB = modifier
 mod+RB = key MediaNextTrack /25
 mod+LT = key VolumeDown /28 (repeat)
@@ -17,7 +18,7 @@ Left = key Left (repeat)
 Right = key Right (repeat)
 Down = key Down (repeat)
 Up = key Up (repeat)
-L3 = show keyboard
+L3 = modifier
 R3 = middle click
 mod+R3 = close keyboard
 LS.Left = pointer left
