@@ -146,6 +146,26 @@ To publish a release, bump `VERSION`, commit and push, then run `GITHUB_TOKEN=..
 It also builds the DLLs for NuvioDeck's keyboard fix. `tools/build-nuviodeck-ps.sh` rebuilds the hint-bar classes when
 a NuvioDeck release changes them.
 
+## Credits
+
+my-console installs and builds on other people's work. Thanks to everyone behind these projects:
+
+- [Playnite](https://github.com/JosefNemec/Playnite) by Josef Nemec, with the [Solaris](https://github.com/And360red/Solaris)
+  theme by And360red, [Theme Options](https://codeberg.org/ashpynov/ThemeOptions) by ashpynov, and Extra Metadata
+  Loader and Tools from darklinkpower's [Playnite extensions](https://github.com/darklinkpower/PlayniteExtensionsCollection)
+- [NuvioDeck](https://github.com/kllakm/NuvioDeck) by kllakm, which the NuvioDeck patch modifies, and
+  [mpv](https://mpv.io), its video player
+- [JoyXoff](https://joyxoff.com) by Diego Ferracini
+- [DS4Windows](https://github.com/schmaldeo/DS4Windows) (schmaldeo's fork), and [ViGEmBus](https://github.com/nefarius/ViGEmBus)
+  and [HidHide](https://github.com/nefarius/HidHide) by Nefarius
+- [VacuumTube](https://github.com/shy1132/VacuumTube) by shy1132
+- [Equalizer APO](https://sourceforge.net/projects/equalizerapo/) by Jonas Thedering
+- [HackBGRT](https://github.com/Metabolix/HackBGRT) by Metabolix, [ViVeTool](https://github.com/thebookisclosed/ViVe) by
+  thebookisclosed, and Windows Update Blocker by [Sordum](https://www.sordum.org)
+- [RustDesk](https://github.com/rustdesk/rustdesk), [Kodi](https://kodi.tv) and Spotify
+- For building: [Zig](https://ziglang.org) for the DLLs, and [Kotlin](https://github.com/JetBrains/kotlin) with a JDK from
+  [Adoptium](https://adoptium.net) for NuvioDeck's hint-bar classes
+
 ## License
 
 GPL-3.0, the same as NuvioDeck, which the NuvioDeck patch modifies.
