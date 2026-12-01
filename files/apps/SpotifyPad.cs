@@ -56,8 +56,8 @@ class Osk : Form
     }
 }
 
-// The button list: a card in the corner that shows when Spotify comes to the front and stays until the pad is used.
-// View brings it back. PlayStation pads get their shapes and names, others the Xbox letters.
+// The button list: a see-through card in the corner that shows when Spotify comes to the front; View hides it or
+// brings it back. PlayStation pads get their shapes and names, others the Xbox letters.
 class Hints : Form
 {
     public static bool PlayStation;
@@ -80,13 +80,12 @@ class Hints : Form
     public Hints()
     {
         FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true; DoubleBuffered = true;
-        BackColor = Color.FromArgb(18, 18, 18); StartPosition = FormStartPosition.Manual;
+        StartPosition = FormStartPosition.Manual;
         var sc = Screen.PrimaryScreen.Bounds; Width = sc.Width * 21 / 100; Height = Width * 92 / 100;
         Location = new Point(sc.Right - Width - sc.Width / 40, sc.Bottom - Height - sc.Height / 7);
-        Region = new Region(Round(new RectangleF(0, 0, Width, Height), Width / 16f));
     }
     protected override bool ShowWithoutActivation { get { return true; } }
-    protected override CreateParams CreateParams { get { var p = base.CreateParams; p.ExStyle |= 0x08000000 | 0x80 | 0x8 | 0x20; return p; } }   // no activate, tool window, topmost, click-through
+    protected override CreateParams CreateParams { get { var p = base.CreateParams; p.ExStyle |= 0x08000000 | 0x80000 | 0x80 | 0x8 | 0x20; return p; } }   // no activate, layered, tool window, topmost, click-through
     static System.Drawing.Drawing2D.GraphicsPath Round(RectangleF r, float rad)
     {
         var p = new System.Drawing.Drawing2D.GraphicsPath(); float d = rad * 2;
@@ -98,7 +97,7 @@ class Hints : Form
         if (k.Length == 1)   // face button
         {
             var c = Face(k); var r = new RectangleF(x, cy - h / 2, h, h);
-            using (var b = new SolidBrush(Color.FromArgb(40, 40, 40))) g.FillEllipse(b, r);
+            using (var b = new SolidBrush(Color.FromArgb(200, 40, 40, 40))) g.FillEllipse(b, r);
             using (var pen = new Pen(c, h / 12))
             {
                 float m = h * 0.26f, l = r.X + m, t = r.Y + m, w = h - 2 * m;
@@ -113,17 +112,39 @@ class Hints : Form
         foreach (var part in k.Split(' '))   // shoulder buttons, sticks, View: grey pills
         {
             var t = Label(part); var sz = g.MeasureString(t, f); float w = Math.Max(h, sz.Width + h * 0.5f);
-            using (var path = Round(new RectangleF(x, cy - h / 2, w, h), h / 2)) using (var b = new SolidBrush(Color.FromArgb(48, 48, 48))) g.FillPath(b, path);
+            using (var path = Round(new RectangleF(x, cy - h / 2, w, h), h / 2)) using (var b = new SolidBrush(Color.FromArgb(200, 52, 52, 52))) g.FillPath(b, path);
             g.DrawString(t, f, Brushes.WhiteSmoke, x + (w - sz.Width) / 2, cy - sz.Height / 2);
             x += w + h * 0.2f;
         }
     }
-    protected override void OnPaint(PaintEventArgs e)
+    [StructLayout(LayoutKind.Sequential, Pack = 1)] struct BLEND { public byte Op, Flags, Alpha, Format; }
+    [DllImport("user32.dll")] static extern bool UpdateLayeredWindow(IntPtr w, IntPtr dst, ref Point at, ref Size size, IntPtr src, ref Point from, int key, ref BLEND b, int flags);
+    [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr w);
+    [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr w, IntPtr dc);
+    [DllImport("gdi32.dll")] static extern IntPtr CreateCompatibleDC(IntPtr dc);
+    [DllImport("gdi32.dll")] static extern IntPtr SelectObject(IntPtr dc, IntPtr o);
+    [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr o);
+    [DllImport("gdi32.dll")] static extern bool DeleteDC(IntPtr dc);
+    // per-pixel alpha, so only the background is see-through and the text stays solid
+    protected override void OnVisibleChanged(EventArgs e)
     {
-        var g = e.Graphics; g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+        base.OnVisibleChanged(e); if (!Visible) return;
+        using (var bmp = new Bitmap(Width, Height, System.Drawing.Imaging.PixelFormat.Format32bppArgb))
+        {
+            using (var g = Graphics.FromImage(bmp)) Draw(g);
+            IntPtr screen = GetDC(IntPtr.Zero), mem = CreateCompatibleDC(screen), hbm = bmp.GetHbitmap(Color.FromArgb(0)), old = SelectObject(mem, hbm);
+            var size = new Size(Width, Height); var at = Location; var zero = Point.Empty; var b = new BLEND { Alpha = 255, Format = 1 };
+            UpdateLayeredWindow(Handle, screen, ref at, ref size, mem, ref zero, 0, ref b, 2);
+            SelectObject(mem, old); DeleteObject(hbm); DeleteDC(mem); ReleaseDC(IntPtr.Zero, screen);
+        }
+    }
+    void Draw(Graphics g)
+    {
+        g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAlias;
+        using (var path = Round(new RectangleF(0, 0, Width - 1, Height - 1), Width / 16f)) using (var bg = new SolidBrush(Color.FromArgb(195, 12, 12, 12))) g.FillPath(bg, path);
         float pad = Width / 16f, head = Height * 0.11f, lh = (Height - pad * 2 - head) / Rows.GetLength(0), h = lh * 0.86f;
-        using (var border = new Pen(Color.FromArgb(52, 52, 52), Width / 300f)) using (var path = Round(new RectangleF(1, 1, Width - 3, Height - 3), Width / 16f)) g.DrawPath(border, path);
+        using (var border = new Pen(Color.FromArgb(110, 90, 90, 90), Width / 300f)) using (var path = Round(new RectangleF(1, 1, Width - 3, Height - 3), Width / 16f)) g.DrawPath(border, path);
         using (var title = new Font("Segoe UI Semibold", head * 0.62f, GraphicsUnit.Pixel)) using (var green = new SolidBrush(Color.FromArgb(30, 215, 96)))
             g.DrawString("Controller", title, green, pad, pad * 0.6f);
         using (var f = new Font("Segoe UI", h * 0.74f, GraphicsUnit.Pixel)) using (var small = new Font("Segoe UI Semibold", h * 0.5f, GraphicsUnit.Pixel))
@@ -254,8 +275,6 @@ public static class SpotifyPad
                 if ((down & B) != 0) { Press(0x1B); osk.Hide(); }   // Escape also closes Spotify's search list
                 continue;
             }
-
-            if (hints.Visible && ((down & ~BACK) != 0 || Axis(p.LX) != 0 || Axis(p.LY) != 0 || Axis(p.RY) != 0)) hints.Hide();
 
             // pointer and scroll
             sx += Axis(p.LX) * 22; sy -= Axis(p.LY) * 22;
