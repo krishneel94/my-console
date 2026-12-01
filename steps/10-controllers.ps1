@@ -55,10 +55,13 @@ Step 'DS4Windows' {
         Copy-Changed (Split-Path (Get-ChildItem $tmp -Recurse -Filter DS4Windows.exe | Select-Object -First 1).FullName) $ds4Dir
         "installed $($a.Version)"
     }
-    # starter settings, so the first start doesn't ask where to keep them
-    if (-not (Test-Path "$Roaming\DS4Windows\Profiles.xml")) {
-        Copy-Changed "$Root\files\ds4windows\Profiles.xml" "$Roaming\DS4Windows\Profiles.xml"
-        & icacls "$Roaming\DS4Windows" /setowner $User.Account /T /C /Q | Out-Null
+    # starter settings and the Default profile (Mute = Alt+F4, PS = Alt+Tab, touchpad swipes = volume), copied
+    # once so the first start doesn't ask where to keep them; DS4Windows owns them after that
+    foreach ($f in 'Profiles.xml', 'Actions.xml', 'Profiles\Default.xml') {
+        if (Test-Path "$Roaming\DS4Windows\$f") { continue }
+        New-Item -ItemType Directory (Split-Path "$Roaming\DS4Windows\$f") -Force | Out-Null
+        Copy-Item "$Root\files\ds4windows\$f" "$Roaming\DS4Windows\$f"
+        & icacls "$Roaming\DS4Windows" /setowner $User.Account /T /C /Q | Out-Null; Changed
     }
 }
 
