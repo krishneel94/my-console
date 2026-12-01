@@ -3,6 +3,10 @@
 Sets up a Windows PC as a living-room console. It boots into Playnite in fullscreen and you run everything with a
 controller. With an Atmos soundbar or receiver, all sound goes out as Dolby Atmos.
 
+It's meant for a PC that sits by the TV and does nothing else. By default the account signs in by itself with no
+password (setup asks first), and the desktop, taskbar and startup apps are stripped back, so don't run it on a
+computer you also use at a desk.
+
 ![Playnite fullscreen, games](docs/playnite-games.jpg)
 
 ## Install
