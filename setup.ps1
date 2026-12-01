@@ -23,6 +23,7 @@ if (Test-Path "$Private\settings.json") {
     Copy-Item "$Private\settings.json" "$Data\settings.json" -Force
     if (Test-Path "$Private\assets") { & robocopy "$Private\assets" "$Data\assets" /E /R:1 /W:1 /NP /NJH /NJS /NFL /NDL | Out-Null }
     if (Test-Path "$Private\media.json") { Copy-Item "$Private\media.json" "$Data\media.json" -Force }
+    if (Test-Path "$Private\joyxoff") { & robocopy "$Private\joyxoff" "$Data\joyxoff" /MIR /R:1 /W:1 /NP /NJH /NJS /NFL /NDL | Out-Null }
 }
 $Cfg = Import-PowerShellDataFile "$Root\defaults.psd1"
 $settingsFile = "$Data\settings.json"
