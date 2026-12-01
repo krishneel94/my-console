@@ -1,5 +1,5 @@
-# Media row for the console: adds the tiles in entries.json (and C:\ProgramData\my-console\media.json, your own)
-# when the app is installed, puts them in the Media category / filter preset, and applies art from media\<name>\
+# Media row for the console: adds the tiles in entries.json (and C:\ProgramData\my-console\media.json, your own, which
+# wins on the same name) when the app is installed, keeps their launch command as listed, puts them in the Media category / filter preset, and applies art from media\<name>\
 # (or C:\ProgramData\my-console\assets\media\<name>\) to any game with that name. Bump art.txt to replace art.
 function OnApplicationStarted()
 {
@@ -19,10 +19,12 @@ function OnApplicationStarted()
             } catch { $__logger.Warn("ConsoleMedia: no Media filter preset: $($_.Exception.Message)") }
         }
 
-        $entries = @(Get-Content (Join-Path $here 'entries.json') -Raw | ConvertFrom-Json)
-        if (Test-Path 'C:\ProgramData\my-console\media.json') { $entries += @(Get-Content 'C:\ProgramData\my-console\media.json' -Raw | ConvertFrom-Json) }
-        foreach ($e in $entries) {
+        $byName = [ordered]@{}
+        foreach ($e in (Get-Content (Join-Path $here 'entries.json') -Raw | ConvertFrom-Json)) { $byName[$e.name] = $e }
+        if (Test-Path 'C:\ProgramData\my-console\media.json') { foreach ($e in (Get-Content 'C:\ProgramData\my-console\media.json' -Raw | ConvertFrom-Json)) { $byName[$e.name] = $e } }
+        foreach ($e in $byName.Values) {
             $exe = [Environment]::ExpandEnvironmentVariables($e.path)
+            $args_ = if ($e.args) { [Environment]::ExpandEnvironmentVariables($e.args) } else { '' }
             $need = if ($e.requires) { [Environment]::ExpandEnvironmentVariables($e.requires) } else { $exe }
             if (-not (Test-Path $need)) { continue }
             $game = $db.Games | Where-Object { $_.Name -eq $e.name } | Select-Object -First 1
@@ -31,14 +33,23 @@ function OnApplicationStarted()
                 $game.IsInstalled = $true; $game.InstallDirectory = Split-Path $exe; $game.Description = $e.description
                 $a = New-Object 'Playnite.SDK.Models.GameAction'
                 $a.Name = 'Open'; $a.Type = [Playnite.SDK.Models.GameActionType]::File; $a.IsPlayAction = $true
-                $a.Path = $exe; $a.Arguments = $e.args; $a.WorkingDir = Split-Path $exe
+                $a.Path = $exe; $a.Arguments = $args_; $a.WorkingDir = Split-Path $exe
                 $game.GameActions = New-Object 'System.Collections.ObjectModel.ObservableCollection[Playnite.SDK.Models.GameAction]'
                 $game.GameActions.Add($a)
                 $game.CategoryIds = New-Object 'System.Collections.Generic.List[Guid]'; $game.CategoryIds.Add($cat.Id)
                 $db.Games.Add($game); $__logger.Info("ConsoleMedia: added '$($e.name)'")
-            } elseif (-not $game.CategoryIds -or -not $game.CategoryIds.Contains($cat.Id)) {
-                if (-not $game.CategoryIds) { $game.CategoryIds = New-Object 'System.Collections.Generic.List[Guid]' }
-                $game.CategoryIds.Add($cat.Id); $db.Games.Update($game)
+            } else {
+                $changed = $false
+                $a = @($game.GameActions | Where-Object { $_.IsPlayAction }) | Select-Object -First 1
+                if ($a -and ($a.Path -ne $exe -or "$($a.Arguments)" -ne $args_)) {
+                    $a.Path = $exe; $a.Arguments = $args_; $a.WorkingDir = Split-Path $exe; $changed = $true
+                    $__logger.Info("ConsoleMedia: updated how '$($e.name)' starts")
+                }
+                if (-not $game.CategoryIds -or -not $game.CategoryIds.Contains($cat.Id)) {
+                    if (-not $game.CategoryIds) { $game.CategoryIds = New-Object 'System.Collections.Generic.List[Guid]' }
+                    $game.CategoryIds.Add($cat.Id); $changed = $true
+                }
+                if ($changed) { $db.Games.Update($game) }
             }
         }
 
