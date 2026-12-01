@@ -51,40 +51,92 @@ class Osk : Form
                     var t = r < Rows.Length ? Rows[r][c].ToString() : Specials[c]; var sz = g.MeasureString(t, f);
                     g.DrawString(t, f, on ? Brushes.Black : Brushes.White, x + (kw - sz.Width) / 2, y + (kh - sz.Height) / 2);
                 }
-            g.DrawString("A type    X delete    Y space    Start search    B close", small, Brushes.Gray, pad, pad + 5 * (kh + pad));
+            g.DrawString(string.Format("{0} type    {1} delete    {2} space    {3} search    {4} close", Hints.Label("A"), Hints.Label("X"), Hints.Label("Y"), Hints.Label("Start"), Hints.Label("B")), small, Brushes.Gray, pad, pad + 5 * (kh + pad));
         }
     }
 }
 
-// The button list, shown in a corner when Spotify comes to the front and on View.
+// The button list: a card in the corner that shows when Spotify comes to the front and stays until the pad is used.
+// View brings it back. PlayStation pads get their shapes and names, others the Xbox letters.
 class Hints : Form
 {
-    static readonly string[] Lines = { "Left stick  pointer", "A  click", "B  back", "X  play / pause", "Y  search", "LB / RB  previous / next",
-        "LT / RT  volume", "Right stick  scroll", "View  hide this" };
-    public DateTime Until = DateTime.MaxValue;
+    public static bool PlayStation;
+    static readonly string[,] Rows = {
+        { "A", "Click" }, { "B", "Back" }, { "X", "Play / pause" }, { "Y", "Search" }, { "LS", "Move pointer" }, { "RS", "Scroll" },
+        { "LB RB", "Previous / next" }, { "LT RT", "Volume" }, { "View", "Hide this" } };
+    public static string Label(string k)
+    {
+        if (!PlayStation) return k;
+        switch (k) { case "LB": return "L1"; case "RB": return "R1"; case "LT": return "L2"; case "RT": return "R2"; case "LS": return "L"; case "RS": return "R"; case "View": return "Create"; case "Start": return "Options";
+            case "A": return "Cross"; case "B": return "Circle"; case "X": return "Square"; case "Y": return "Triangle"; }
+        return k;
+    }
+    // face buttons: Xbox letter colours, or the PlayStation shape colours
+    static Color Face(string k)
+    {
+        if (PlayStation) switch (k) { case "A": return Color.FromArgb(124, 178, 232); case "B": return Color.FromArgb(255, 102, 102); case "X": return Color.FromArgb(255, 105, 180); default: return Color.FromArgb(64, 226, 160); }
+        switch (k) { case "A": return Color.FromArgb(107, 190, 70); case "B": return Color.FromArgb(230, 72, 72); case "X": return Color.FromArgb(64, 140, 230); default: return Color.FromArgb(240, 190, 40); }
+    }
     public Hints()
     {
         FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true; DoubleBuffered = true;
-        BackColor = Color.FromArgb(24, 24, 24); Opacity = 0.96; StartPosition = FormStartPosition.Manual;
-        var sc = Screen.PrimaryScreen.Bounds; Width = sc.Width * 24 / 100; Height = Width * 80 / 100;
-        Location = new Point(sc.Right - Width - sc.Width / 40, sc.Bottom - Height - sc.Height / 8);
+        BackColor = Color.FromArgb(18, 18, 18); StartPosition = FormStartPosition.Manual;
+        var sc = Screen.PrimaryScreen.Bounds; Width = sc.Width * 21 / 100; Height = Width * 92 / 100;
+        Location = new Point(sc.Right - Width - sc.Width / 40, sc.Bottom - Height - sc.Height / 7);
+        Region = new Region(Round(new RectangleF(0, 0, Width, Height), Width / 16f));
     }
     protected override bool ShowWithoutActivation { get { return true; } }
-    protected override CreateParams CreateParams { get { var p = base.CreateParams; p.ExStyle |= 0x08000000 | 0x80 | 0x8 | 0x20; return p; } }   // also click-through
+    protected override CreateParams CreateParams { get { var p = base.CreateParams; p.ExStyle |= 0x08000000 | 0x80 | 0x8 | 0x20; return p; } }   // no activate, tool window, topmost, click-through
+    static System.Drawing.Drawing2D.GraphicsPath Round(RectangleF r, float rad)
+    {
+        var p = new System.Drawing.Drawing2D.GraphicsPath(); float d = rad * 2;
+        p.AddArc(r.X, r.Y, d, d, 180, 90); p.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+        p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90); p.AddArc(r.X, r.Bottom - d, d, d, 90, 90); p.CloseFigure(); return p;
+    }
+    void Badge(Graphics g, string k, float x, float cy, float h, Font f)
+    {
+        if (k.Length == 1)   // face button
+        {
+            var c = Face(k); var r = new RectangleF(x, cy - h / 2, h, h);
+            using (var b = new SolidBrush(Color.FromArgb(40, 40, 40))) g.FillEllipse(b, r);
+            using (var pen = new Pen(c, h / 12))
+            {
+                float m = h * 0.26f, l = r.X + m, t = r.Y + m, w = h - 2 * m;
+                if (!PlayStation) { var sz = g.MeasureString(k, f); using (var b = new SolidBrush(c)) g.DrawString(k, f, b, r.X + (h - sz.Width) / 2, r.Y + (h - sz.Height) / 2); }
+                else if (k == "A") { g.DrawLine(pen, l, t, l + w, t + w); g.DrawLine(pen, l + w, t, l, t + w); }
+                else if (k == "B") g.DrawEllipse(pen, l, t, w, w);
+                else if (k == "X") g.DrawRectangle(pen, l, t, w, w);
+                else g.DrawPolygon(pen, new[] { new PointF(l + w / 2, t), new PointF(l + w, t + w * 0.9f), new PointF(l, t + w * 0.9f) });
+            }
+            return;
+        }
+        foreach (var part in k.Split(' '))   // shoulder buttons, sticks, View: grey pills
+        {
+            var t = Label(part); var sz = g.MeasureString(t, f); float w = Math.Max(h, sz.Width + h * 0.5f);
+            using (var path = Round(new RectangleF(x, cy - h / 2, w, h), h / 2)) using (var b = new SolidBrush(Color.FromArgb(48, 48, 48))) g.FillPath(b, path);
+            g.DrawString(t, f, Brushes.WhiteSmoke, x + (w - sz.Width) / 2, cy - sz.Height / 2);
+            x += w + h * 0.2f;
+        }
+    }
     protected override void OnPaint(PaintEventArgs e)
     {
-        var g = e.Graphics; g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-        float pad = Width / 14f, lh = (Height - pad * 2) / Lines.Length;
-        using (var f = new Font("Segoe UI", lh * 0.6f, GraphicsUnit.Pixel)) using (var bold = new Font("Segoe UI", lh * 0.6f, FontStyle.Bold, GraphicsUnit.Pixel))
-            for (int i = 0; i < Lines.Length; i++)
+        var g = e.Graphics; g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+        float pad = Width / 16f, head = Height * 0.11f, lh = (Height - pad * 2 - head) / Rows.GetLength(0), h = lh * 0.86f;
+        using (var border = new Pen(Color.FromArgb(52, 52, 52), Width / 300f)) using (var path = Round(new RectangleF(1, 1, Width - 3, Height - 3), Width / 16f)) g.DrawPath(border, path);
+        using (var title = new Font("Segoe UI Semibold", head * 0.62f, GraphicsUnit.Pixel)) using (var green = new SolidBrush(Color.FromArgb(30, 215, 96)))
+            g.DrawString("Controller", title, green, pad, pad * 0.6f);
+        using (var f = new Font("Segoe UI", h * 0.74f, GraphicsUnit.Pixel)) using (var small = new Font("Segoe UI Semibold", h * 0.5f, GraphicsUnit.Pixel))
+        using (var grey = new SolidBrush(Color.FromArgb(225, 225, 225)))
+            for (int i = 0; i < Rows.GetLength(0); i++)
             {
-                var parts = Lines[i].Split(new[] { "  " }, 2, StringSplitOptions.None); float y = pad + i * lh;
-                g.DrawString(parts[0], bold, Brushes.LightGreen, pad, y);
-                g.DrawString(parts[1], f, Brushes.White, pad + Width * 0.4f, y);
+                float cy = pad + head + i * lh + lh / 2;
+                Badge(g, Rows[i, 0], pad, cy, h, small);
+                var sz = g.MeasureString(Rows[i, 1], f);
+                g.DrawString(Rows[i, 1], f, grey, pad + Width * 0.3f, cy - sz.Height / 2);
             }
     }
-    public void Toggle() { if (Visible) Hide(); else Flash(DateTime.MaxValue); }
-    public void Flash(DateTime until) { Until = until; Show(); }
+    public void Toggle() { if (Visible) Hide(); else Show(); }
 }
 
 public static class SpotifyPad
@@ -162,9 +214,9 @@ public static class SpotifyPad
     static double Axis(short v) { double a = Math.Abs((double)v) / 32767; if (a < 0.24) return 0; a = (a - 0.24) / 0.76; return Math.Sign(v) * a * a; }
 
     [STAThread]
-    public static void Main()
+    public static void Main(string[] args)
     {
-        SetProcessDPIAware();
+        SetProcessDPIAware(); Hints.PlayStation = Array.IndexOf(args, "--playstation") >= 0;
         var osk = new Osk(); osk.CreateControl(); var hints = new Hints(); hints.CreateControl();
         ushort last = 0; DateTime repeat = DateTime.MaxValue; ushort held = 0; double sx = 0, sy = 0, scroll = 0;
         int frame = 0; bool active = false;
@@ -174,7 +226,7 @@ public static class SpotifyPad
             if (frame++ % 30 == 0)
             {
                 bool was = active; active = SpotifyInFront() && Process.GetProcessesByName("Joyxoff").Length == 0;
-                if (active && !was) hints.Flash(DateTime.Now.AddSeconds(8));
+                if (active && !was) hints.Show();
             }
             XSTATE s; ushort b = 0; XGAMEPAD p = new XGAMEPAD(); bool any = false;
             for (int i = 0; i < 4; i++) if (XInputGetState(i, out s) == 0)
@@ -186,7 +238,7 @@ public static class SpotifyPad
             ushort down = (ushort)(b & ~last), up = (ushort)(~b & last); last = b;
             Application.DoEvents();
             if (!active && osk.Visible) osk.Hide();
-            if (hints.Visible && (!active || osk.Visible || DateTime.Now >= hints.Until)) hints.Hide();
+            if (hints.Visible && (!active || osk.Visible)) hints.Hide();
             if (!active || !any) { if ((up & A) != 0) Mouse(0x4); continue; }   // never leave the button held
             if (osk.Visible)
             {
@@ -202,6 +254,8 @@ public static class SpotifyPad
                 if ((down & B) != 0) { Press(0x1B); osk.Hide(); }   // Escape also closes Spotify's search list
                 continue;
             }
+
+            if (hints.Visible && ((down & ~BACK) != 0 || Axis(p.LX) != 0 || Axis(p.LY) != 0 || Axis(p.RY) != 0)) hints.Hide();
 
             // pointer and scroll
             sx += Axis(p.LX) * 22; sy -= Axis(p.LY) * 22;
