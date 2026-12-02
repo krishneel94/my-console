@@ -1,6 +1,7 @@
 # Patches the installed NuvioDeck: PlayStation button glyphs (hint bar + video player) and a controller fix for the
 # player's menus (the audio list dropped D-pad focus on every playback update, and fake mouse input in the top-left corner
-# during controller use pulled focus away, so X picked the playing track).
+# during controller use pulled focus away, so X picked the playing track), and search boxes open my-console's on-screen
+# keyboard (keyboard.exe) instead of Windows' touch keyboard.
 # Runs as SYSTEM from the "NuvioDeck Patch" task (startup, daily, on demand); safe to run again, a patched jar is skipped.
 param([switch]$Force)   # -Force (or the 'force' flag file): close NuvioDeck if it is running
 $ErrorActionPreference = 'Stop'
@@ -11,7 +12,7 @@ $flag = Join-Path $here 'requests\force'
 if (Test-Path $flag) { $Force = $true; Remove-Item $flag }
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 $xbox = Test-Path (Join-Path $here 'xbox')     # Xbox pads: keep NuvioDeck's own Xbox icons, only the menu fixes
-$marker = "controller-pc/patched-v3$(if ($xbox) { '-xbox' })"
+$marker = "controller-pc/patched-v4$(if ($xbox) { '-xbox' })"
 
 $jar = Get-ChildItem "$env:ProgramFiles\NuvioDeck\app\composeApp-desktop-*.jar" -ErrorAction SilentlyContinue | Select-Object -First 1
 if (-not $jar) { Say 'NuvioDeck is not installed'; exit 0 }
@@ -64,6 +65,17 @@ try {
         Get-ChildItem $root -Recurse -File | ForEach-Object { WriteEntry ($_.FullName.Substring($root.Length + 1) -replace '\\', '/') ([IO.File]::ReadAllBytes($_.FullName)) }
         Say '  hint bar: patched'
     } else { Say '  hint bar: skipped (NuvioDeck changed it; rebuild files/nuviodeck/hintbar with build-nuviodeck-ps.sh)' }
+
+    # search boxes: NuvioDeck starts TabTip.exe by its full path; point that at keyboard.exe (a class-file string: tag 1, u2 length, bytes)
+    $cls = 'com/nuvio/app/controller/WindowsVirtualKeyboardManager.class'
+    $latin = [Text.Encoding]::GetEncoding(28591)
+    $tabtip = 'C:\Program Files\Common Files\microsoft shared\ink\TabTip.exe'; $mine = Join-Path $here 'keyboard.exe'
+    $c = $latin.GetString([byte[]](ReadBytes $cls))
+    $from = "$([char]1)$([char]0)$([char]$tabtip.Length)$tabtip"
+    if ((Test-Path $mine) -and $c.Contains($from)) {
+        WriteEntry $cls $latin.GetBytes($c.Replace($from, "$([char]1)$([char]0)$([char]$mine.Length)$mine"))
+        Say '  search keyboard: patched'
+    } else { Say '  skipped search keyboard (this NuvioDeck version changed that code)' }
 
     WriteEntry $marker ([Text.Encoding]::UTF8.GetBytes("$version $(Get-Date -Format s)"))
 } finally { $z.Dispose() }
