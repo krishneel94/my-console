@@ -2,6 +2,7 @@
 # wins on the same name) when the app is installed, keeps their launch command as listed, puts them in the Media category / filter preset
 # (an entry's "sort" is its sorting name, so "01" puts it first), and applies art from media\<name>\
 # (or C:\ProgramData\my-console\assets\media\<name>\) to any game with that name. Bump art.txt to replace art.
+# Tiles track only the process they start: a browser can leave other processes behind that keep a tile "running".
 function OnApplicationStarted()
 {
     $db = $PlayniteApi.Database
@@ -36,6 +37,7 @@ function OnApplicationStarted()
                 $a = New-Object 'Playnite.SDK.Models.GameAction'
                 $a.Name = 'Open'; $a.Type = [Playnite.SDK.Models.GameActionType]::File; $a.IsPlayAction = $true
                 $a.Path = $exe; $a.Arguments = $args_; $a.WorkingDir = Split-Path $exe
+                $a.TrackingMode = [Playnite.SDK.Models.TrackingMode]::OriginalProcess
                 $game.GameActions = New-Object 'System.Collections.ObjectModel.ObservableCollection[Playnite.SDK.Models.GameAction]'
                 $game.GameActions.Add($a)
                 $game.CategoryIds = New-Object 'System.Collections.Generic.List[Guid]'; $game.CategoryIds.Add($cat.Id)
@@ -46,6 +48,9 @@ function OnApplicationStarted()
                 if ($a -and ($a.Path -ne $exe -or "$($a.Arguments)" -ne $args_)) {
                     $a.Path = $exe; $a.Arguments = $args_; $a.WorkingDir = Split-Path $exe; $changed = $true
                     $__logger.Info("ConsoleMedia: updated how '$($e.name)' starts")
+                }
+                if ($a -and $a.TrackingMode -ne [Playnite.SDK.Models.TrackingMode]::OriginalProcess) {
+                    $a.TrackingMode = [Playnite.SDK.Models.TrackingMode]::OriginalProcess; $changed = $true
                 }
                 if ($e.sort -and $game.SortingName -ne $e.sort) { $game.SortingName = $e.sort; $changed = $true }
                 if (-not $game.CategoryIds -or -not $game.CategoryIds.Contains($cat.Id)) {
