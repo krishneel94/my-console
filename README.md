@@ -109,11 +109,11 @@ below doesn't apply to it, and a Switch Pro pad gets the PlayStation profile unt
 | App | Controls |
 |---|---|
 | Playnite | X starts a tile, A opens its details, Y searches, B goes back. |
-| NuvioDeck | Y searches (Windows' touch keyboard opens and works with the pad). In the player, X opens audio tracks and Y opens subtitles. |
+| NuvioDeck | Y searches, with the on-screen keyboard below. In the player, X opens audio tracks and Y opens subtitles. |
 | YouTube | VacuumTube reads the controller itself, like YouTube on a TV. Mute (Alt+F4) closes it. |
 | Kodi | A selects, B goes back. While a video plays, X opens the on-screen menu, where you can change audio and subtitles. |
 | Other apps | JoyXoff: left stick moves the pointer, A clicks, B goes back. |
-| Everywhere | L3+View opens the on-screen keyboard: A types, X deletes, Y adds a space, LB/RB move the cursor, Start types it into the app and presses Enter, B closes it. L3+X opens JoyXoff's keyboard instead, which also works on the sign-in screen. |
+| Everywhere | L3+View opens the on-screen keyboard: A types, X deletes, Y adds a space, LB/RB move the cursor, LT is Shift (twice for Caps Lock), RT switches to symbols, Start types it into the app and presses Enter, B closes it. Its bottom row also has Tab (fills this box and moves to the next) and Paste. It replaces Windows' touch keyboard, which setup stops from popping up. L3+X opens JoyXoff's keyboard instead, which also works on the sign-in screen. |
 | Spotify | Left stick moves the pointer, A clicks, B goes back, X plays or pauses, LB/RB skip tracks, LT/RT change the volume, the right stick scrolls. Y or View opens the on-screen keyboard in Spotify's search box. A card listing these buttons shows when Spotify comes to the front; Start hides it or brings it back. |
 | Audio Lab | D-pad picks a row, left and right change it, A runs it, B closes. |
 | PlayStation pad (DS4Windows) | Mute closes the app in front (Alt+F4), PS switches apps (Alt+Tab), swiping the touchpad left or right changes the volume. |
