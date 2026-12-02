@@ -4,7 +4,7 @@
 
 <DS4Windows app_version="3.3.3" config_version="5">
   <touchToggle>True</touchToggle>
-  <idleDisconnectTimeout>0</idleDisconnectTimeout>
+  <idleDisconnectTimeout>900</idleDisconnectTimeout>
   <outputDataToDS4>True</outputDataToDS4>
   <Color>255,0,196</Color>
   <RumbleBoost>100</RumbleBoost>
