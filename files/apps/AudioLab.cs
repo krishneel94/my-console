@@ -354,6 +354,7 @@ class Lab : Form
         hot = Color.FromArgb(255, 110, 90), card = Color.FromArgb(22, 27, 37), cardSel = Color.FromArgb(32, 40, 56), track = Color.FromArgb(46, 54, 70);
     volatile bool busy;
     List<Row> rows { get { return tabRows[tab]; } }
+    RectangleF mapArea; bool wasPlaying; Bitmap backdrop;   // the background is drawn once per window size: gradients are slow at 4K
 
     Row Level(string label, string caption, string key, double lo, double hi, double step, double reset, string unit, string hint, int[] speakers)
     {
@@ -386,7 +387,13 @@ class Lab : Form
         tests.Add(new Row { Label = "Lip-sync clip", Caption = "the beep should land on the flash", Value = () => "flash + beep", Activate = PlayClip, Hint = "Plays full screen; the beep should land on the flash" });
         tests.Add(new Row { Label = "Fix sound", Caption = "if a player goes silent", Value = () => "TV as output", Activate = () => Busy("Fixing...", Setup.Apply), Hint = "Puts the TV back as the sound output (use if a player goes silent)" });
         var t = new System.Windows.Forms.Timer { Interval = 33 }; t.Tick += (s, e) => Poll(); t.Start();
-        var m = new System.Windows.Forms.Timer { Interval = 100 }; m.Tick += (s, e) => { streams = Audio.Sessions(); Invalidate(); }; m.Start();
+        // live levels only repaint the speaker map, and only while something plays or just stopped
+        var m = new System.Windows.Forms.Timer { Interval = 100 }; m.Tick += (s, e) =>
+        {
+            streams = Audio.Sessions(); bool playing = streams.Any(st => st.Peaks.Any(p => p > 0.003f));
+            if ((playing || wasPlaying) && !mapArea.IsEmpty) Invalidate(Rectangle.Inflate(Rectangle.Round(mapArea), 80, 80));
+            wasPlaying = playing;
+        }; m.Start();
         KeyDown += (s, e) =>
         {
             var k = e.KeyCode; ushort b = k == Keys.Up ? UP : k == Keys.Down ? DOWN : k == Keys.Left ? LEFT : k == Keys.Right ? RIGHT : k == Keys.Enter || k == Keys.Space ? A : k == Keys.Escape ? B :
@@ -497,9 +504,18 @@ class Lab : Form
     {
         var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias; g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
         float W = ClientSize.Width, H = ClientSize.Height, u = Math.Min(H / 1080f, W / 1920f), x0 = 120 * u, y = 76 * u;
-        using (var bg = new LinearGradientBrush(new PointF(0, 0), new PointF(0, H), bgTop, bgBottom)) g.FillRectangle(bg, 0, 0, W, H);
-        Glow(g, accent, W * 0.78f, H * 0.5f, H * 0.75f, 34);
-        Glow(g, accent2, W * 0.1f, -H * 0.1f, H * 0.6f, 22);
+        if (backdrop == null || backdrop.Width != (int)W || backdrop.Height != (int)H)
+        {
+            if (backdrop != null) backdrop.Dispose();
+            backdrop = new Bitmap(Math.Max(1, (int)W), Math.Max(1, (int)H), System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+            using (var bg = Graphics.FromImage(backdrop))
+            {
+                using (var br = new LinearGradientBrush(new PointF(0, 0), new PointF(0, H), bgTop, bgBottom)) bg.FillRectangle(br, 0, 0, W, H);
+                Glow(bg, accent, W * 0.78f, H * 0.5f, H * 0.75f, 34);
+                Glow(bg, accent2, W * 0.1f, -H * 0.1f, H * 0.6f, 22);
+            }
+        }
+        g.DrawImageUnscaled(backdrop, 0, 0);
         using (var eyebrow = new Font("Segoe UI Semibold", 15 * u * 4 / 3f, GraphicsUnit.Pixel)) using (var title = new Font("Segoe UI Light", 54 * u * 4 / 3f, GraphicsUnit.Pixel))
         using (var tabF = new Font("Segoe UI Semibold", 21 * u * 4 / 3f, GraphicsUnit.Pixel)) using (var f = new Font("Segoe UI Semibold", 24 * u * 4 / 3f, GraphicsUnit.Pixel))
         using (var cap = new Font("Segoe UI", 16 * u * 4 / 3f, GraphicsUnit.Pixel)) using (var fv = new Font("Segoe UI Semibold", 24 * u * 4 / 3f, GraphicsUnit.Pixel))
@@ -522,6 +538,7 @@ class Lab : Form
 
             float top = y + 190 * u, bottom = H - 150 * u;
             string hint; int[] lit = null;
+            if (rows == null) mapArea = RectangleF.Empty;
             if (rows == null) hint = DrawEq(g, new RectangleF(x0, top, W - 2 * x0, bottom - top), u, small, fv);
             else
             {
@@ -571,7 +588,8 @@ class Lab : Form
                 }
                 hint = rows[sel].Hint; if (rows[sel].Speakers != null) lit = rows[sel].Speakers();
                 float mx = x0 + colW + 60 * u;
-                DrawSpeakers(g, new RectangleF(mx, top - 20 * u, W - x0 - mx, bottom - top + 20 * u), u, small, lit);
+                mapArea = new RectangleF(mx, top - 20 * u, W - x0 - mx, bottom - top + 20 * u);
+                DrawSpeakers(g, mapArea, u, small, lit);
             }
             Draw(g, System.Text.RegularExpressions.Regex.Replace(hint ?? "", @"\bA\b", KA), small, mute, x0, bottom + 22 * u);
             if (status.Length > 0) Draw(g, status, small, status.StartsWith("FAIL") || status.Contains("could not") ? hot : ink, x0, bottom + 54 * u);
