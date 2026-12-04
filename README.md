@@ -65,7 +65,7 @@ Playnite gets a Media row with YouTube and NuvioDeck first, then Spotify, Kodi (
 for the NuvioDeck patch and for updates. YouTube is VacuumTube, YouTube's TV interface for the PC, so it works with the
 controller like on a console.
 
-The mouse pointer hides itself in NuvioDeck and Playnite, and the screensaver streams a shared Google Photos album (LB+RB hides a
+The mouse pointer hides itself after 3 seconds without moving, and the screensaver streams a shared Google Photos album (LB+RB hides a
 photo you don't want).
 
 ![Playnite fullscreen, media](docs/playnite-media.jpg)

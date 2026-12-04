@@ -1,16 +1,11 @@
 using System;
-using System.Diagnostics;
-using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
 
-// Hides the mouse pointer while an app driven by the controller (NuvioDeck, Playnite) is in front and the mouse has been
-// still for a few seconds.
-// Any mouse movement, or switching to another app, brings it back.
+// Hides the mouse pointer once it has been still for a few seconds, in every app (the TV is driven by the controller,
+// so a parked pointer would only sit on top). Any mouse or touchpad movement brings it back.
 public static class NuvioCursorHide
 {
-    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
-    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
     [DllImport("user32.dll")] static extern bool GetCursorPos(out POINT p);
     [DllImport("user32.dll")] static extern IntPtr CreateCursor(IntPtr inst, int x, int y, int w, int h, byte[] andMask, byte[] xorMask);
     [DllImport("user32.dll")] static extern bool SetSystemCursor(IntPtr cur, uint id);
@@ -20,8 +15,6 @@ public static class NuvioCursorHide
     const uint SPI_SETCURSORS = 0x57;
     static readonly uint[] Ids = { 32512, 32513, 32514, 32515, 32516, 32642, 32643, 32644, 32645, 32646, 32648, 32649, 32650, 32651 };
     static bool hidden;
-    static readonly string[] Apps = { "Nuvio", "NuvioDeck", "Playnite.FullscreenApp" };
-    static uint lastPid; static bool lastInApp;
 
     static void Hide()
     {
@@ -39,16 +32,6 @@ public static class NuvioCursorHide
         hidden = false;
     }
 
-    static bool AppInFront()
-    {
-        uint pid; GetWindowThreadProcessId(GetForegroundWindow(), out pid);
-        if (pid == lastPid) return lastInApp;
-        lastPid = pid;
-        try { string n = Process.GetProcessById((int)pid).ProcessName; lastInApp = Apps.Any(a => a.Equals(n, StringComparison.OrdinalIgnoreCase)); }
-        catch { lastInApp = false; }
-        return lastInApp;
-    }
-
     public static void Main(string[] args)
     {
         int idleMs = 3000;
@@ -63,11 +46,11 @@ public static class NuvioCursorHide
             while (true)
             {
                 Thread.Sleep(150);
-                POINT p; GetCursorPos(out p);
+                POINT p; if (!GetCursorPos(out p)) continue;   // e.g. the sign-in screen is up
                 bool moved = p.X != last.X || p.Y != last.Y;
                 last = p;
                 stillFor = moved ? 0 : stillFor + 150;
-                if (moved || !AppInFront()) Show();
+                if (moved) Show();
                 else if (stillFor >= idleMs) Hide();
             }
         }
