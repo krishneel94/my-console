@@ -365,8 +365,6 @@ class Lab : Form
 
     public Lab()
     {
-        // it's driven by the controller, so hide the pointer; Windows only applies that once the pointer moves, so nudge it
-        Shown += (s, e) => { Cursor.Hide(); var p = Cursor.Position; Cursor.Position = new Point(p.X + 1, p.Y); Cursor.Position = p; };
         Text = "Audio Lab"; FormBorderStyle = FormBorderStyle.None; WindowState = FormWindowState.Maximized; BackColor = bgBottom; DoubleBuffered = true; KeyPreview = true; TopMost = true;
         var sound = tabRows[0];
         sound.Add(new Row { Label = "Stereo upmix", Caption = "spreads stereo to every speaker", Speakers = () => new[] { 2, 3, 4, 5, 6, 7 }, Options = Setup.PresetNames, Index = () => Setup.PresetIndex(upmix), Hint = "YouTube, Spotify and games are stereo; this fills the centre, surrounds and sub. Left/Right: preset, A: on/off",
