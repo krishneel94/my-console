@@ -551,6 +551,7 @@ class Lab : Form
                                 Draw(g, row.Options[k], small, k == cur ? bgBottom : ink, px + 16 * u, mid - 12 * u);
                                 px -= 8 * u;
                             }
+                            if (cur < 0) { float cw2 = g.MeasureString("Custom", small).Width + 32 * u; px -= cw2; Fill(g, ink, new RectangleF(px, mid - 21 * u, cw2, 42 * u), 21 * u); Draw(g, "Custom", small, bgBottom, px + 16 * u, mid - 12 * u); }
                         }
                     }
                     else if (row.Num != null)
