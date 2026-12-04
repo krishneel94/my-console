@@ -50,10 +50,12 @@ Step 'Playnite theme and add-ons' {
 Step 'Playnite Media row' {
     if (-not ($Cfg.playnite -and (Test-Path $pnExe))) { Skip 'no Playnite'; return }
     $ext = "$pnData\Extensions"
-    $before = $Run.Changed; $Run.Changed = $false
-    Copy-Changed "$Root\files\playnite\ConsoleMedia" "$ext\ConsoleMedia"
-    if ($Run.Changed) { Give-ToUser "$ext\ConsoleMedia" }
-    $Run.Changed = $Run.Changed -or $before
+    $before = $Run.Changed
+    foreach ($x in 'ConsoleMedia', 'GameControls') {
+        $Run.Changed = $false; Copy-Changed "$Root\files\playnite\$x" "$ext\$x"
+        if ($Run.Changed) { Give-ToUser "$ext\$x"; $before = $true }
+    }
+    $Run.Changed = $before
     # the single-tile extensions it replaces
     foreach ($old in 'AddAudioLab', 'AddNuvioDeckPatch', 'AddSpotify', 'MediaArt', 'AddNuvioDeck', 'AddOnePace') {
         if (Test-Path "$ext\$old") { Remove-Item "$ext\$old" -Recurse -Force; Changed }

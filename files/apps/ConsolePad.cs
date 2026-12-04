@@ -265,6 +265,10 @@ public static class ConsolePad
         if (mod != 0) list.Add(Key(mod, true));
         SendInput((uint)list.Count, list.ToArray(), Size);
     }
+    // Windows doesn't count the pad as activity, so apps that read it themselves (games, Playnite) would get the
+    // screensaver and sleep mid-use. A lone F24 key-up counts as input and nothing reacts to it.
+    static void StillHere() { SendInput(1, new[] { Key(0x87, true) }, Size); }
+    static bool Pushed(short stick) { return Math.Abs((int)stick) > 8000; }
     static void Mouse(uint flags) { SendInput(1, new[] { new INPUT { type = 0, mi = new MOUSEINPUT { flags = flags } } }, Size); }
     // Spotify's search box sits at the top centre of its window; its keyboard shortcut changes between versions
     static void ClickSearch(IntPtr w)
@@ -294,7 +298,7 @@ public static class ConsolePad
         var kb = new Keyboard(); kb.Handle.ToInt64();   // create its window now: keyboard.cs finds it by title while it is hidden
         var card = new Card(); card.CreateControl();
         altF4Hook = OnKey; SetWindowsHookEx(13, altF4Hook, GetModuleHandle(null), 0);   // WH_KEYBOARD_LL
-        IntPtr target = IntPtr.Zero; ushort last = 0, held = 0; DateTime repeat = DateTime.MaxValue; int frame = 0;
+        IntPtr target = IntPtr.Zero; ushort last = 0, held = 0; DateTime repeat = DateTime.MaxValue, nextPoke = DateTime.MinValue; int frame = 0;
         Action close = () => { Press(0x12); SetForegroundWindow(target); kb.Hide(); };   // an Alt tap lets us hand focus back
         while (true)
         {
@@ -307,12 +311,14 @@ public static class ConsolePad
             }
             bool show = spotify && wantCard && !kb.Visible;
             if (show != card.Visible) { if (show) card.Show(); else card.Hide(); }
-            XSTATE s; ushort b = 0; short lx = 0, ly = 0;
+            XSTATE s; ushort b = 0; short lx = 0, ly = 0; bool used = false;
             for (int i = 0; i < 4; i++) if (XInputGetState(i, out s) == 0)   // any connected pad
             {
                 b |= s.Pad.Buttons; if (s.Pad.LT > 100) b |= LT; if (s.Pad.RT > 100) b |= RT;
                 if (Math.Abs((int)s.Pad.LX) > Math.Abs((int)lx)) lx = s.Pad.LX; if (Math.Abs((int)s.Pad.LY) > Math.Abs((int)ly)) ly = s.Pad.LY;
+                used |= s.Pad.Buttons != 0 || s.Pad.LT > 30 || s.Pad.RT > 30 || Pushed(s.Pad.LX) || Pushed(s.Pad.LY) || Pushed(s.Pad.RX) || Pushed(s.Pad.RY);
             }
+            if (used && DateTime.Now >= nextPoke) { StillHere(); nextPoke = DateTime.Now.AddSeconds(30); }
             ushort down = (ushort)(b & ~last); last = b;
             if (!kb.Visible)
             {
