@@ -338,6 +338,9 @@ class Lab : Form
     // A setting card: Num/Lo/Hi draw a slider, Options/Index draw preset pills.
     class Row { public string Label, Caption, Hint; public Func<string> Value; public Action<int> Change; public Action Activate; public Func<double> Num; public double Lo, Hi; public string[] Options; public Func<int> Index; }
     static readonly string[] Tabs = { "Sound", "Equalizer", "Tests" };
+    // Button names as printed on the pad: setup writes "xbox" or "playstation" to controller.txt
+    static readonly bool Xbox = File.Exists(Path.Combine(Setup.Dir, "controller.txt")) && File.ReadAllText(Path.Combine(Setup.Dir, "controller.txt")).Trim() == "xbox";
+    static readonly string KA = Xbox ? "A" : "✕", KB = Xbox ? "B" : "○", KX = Xbox ? "X" : "□", KY = Xbox ? "Y" : "△", KL = Xbox ? "LB" : "L1", KR = Xbox ? "RB" : "R1";
     readonly List<Row>[] tabRows = { new List<Row>(), null, new List<Row>() };
     int tab, sel, band; string status = ""; List<Audio.Stream> streams = new List<Audio.Stream>();
     int speaker, signal; Dictionary<string, double> upmix = Setup.LoadUpmix();
@@ -506,7 +509,7 @@ class Lab : Form
             // tabs, right-aligned with LB / RB caps either side
             float tx = W - x0, ty = y + 22 * u; var widths = Tabs.Select(t => g.MeasureString(t, tabF).Width + 56 * u).ToArray();
             tx -= widths.Sum() + 12 * u * (Tabs.Length - 1) + 120 * u;
-            float kw; Pill(g, "LB", small, track, mute, tx, ty + 12 * u, 12 * u, 3 * u, out kw); tx += 60 * u;
+            float kw; Pill(g, KL, small, track, mute, tx, ty + 12 * u, 12 * u, 3 * u, out kw); tx += 60 * u;
             Fill(g, card, new RectangleF(tx - 8 * u, ty - 8 * u, widths.Sum() + 12 * u * (Tabs.Length - 1) + 16 * u, 74 * u), 37 * u);
             for (int i = 0; i < Tabs.Length; i++)
             {
@@ -514,7 +517,7 @@ class Lab : Form
                 if (i == tab) Fill(g, accent, r, 29 * u);
                 Draw(g, Tabs[i], tabF, i == tab ? bgBottom : mute, tx + 28 * u, ty + 12 * u); tx += widths[i] + 12 * u;
             }
-            Pill(g, "RB", small, track, mute, tx + 8 * u, ty + 12 * u, 12 * u, 3 * u, out kw);
+            Pill(g, KR, small, track, mute, tx + 8 * u, ty + 12 * u, 12 * u, 3 * u, out kw);
 
             float top = y + 170 * u, bottom = H - 170 * u, colW = (W - 2 * x0) * 0.6f;
             string hint;
@@ -557,12 +560,12 @@ class Lab : Form
                 }
                 hint = rows[sel].Hint;
             }
-            Draw(g, hint ?? "", small, mute, x0, bottom + 26 * u);
+            Draw(g, System.Text.RegularExpressions.Regex.Replace(hint ?? "", @"\bA\b", KA), small, mute, x0, bottom + 26 * u);
             if (status.Length > 0) Draw(g, status, small, status.StartsWith("FAIL") || status.Contains("could not") ? hot : ink, x0, bottom + 60 * u);
             float kx = x0, ky = H - 74 * u;
-            if (rows == null) { kx = Key(g, "◀ ▶", "band", small, kx, ky, u); kx = Key(g, "▲ ▼", "level", small, kx, ky, u); kx = Key(g, "A", "reset band", small, kx, ky, u); kx = Key(g, "X  Y", "tone preset", small, kx, ky, u); }
-            else { kx = Key(g, "▲ ▼", "choose", small, kx, ky, u); kx = Key(g, "◀ ▶", "change", small, kx, ky, u); kx = Key(g, "A", "select or reset", small, kx, ky, u); }
-            kx = Key(g, "LB RB", "tabs", small, kx, ky, u); Key(g, "B", "close", small, kx, ky, u);
+            if (rows == null) { kx = Key(g, "◀ ▶", "band", small, kx, ky, u); kx = Key(g, "▲ ▼", "level", small, kx, ky, u); kx = Key(g, KA, "reset band", small, kx, ky, u); kx = Key(g, KX + "  " + KY, "tone preset", small, kx, ky, u); }
+            else { kx = Key(g, "▲ ▼", "choose", small, kx, ky, u); kx = Key(g, "◀ ▶", "change", small, kx, ky, u); kx = Key(g, KA, "select or reset", small, kx, ky, u); }
+            kx = Key(g, KL + " " + KR, "tabs", small, kx, ky, u); Key(g, KB, "close", small, kx, ky, u);
             DrawSpeakers(g, new RectangleF(x0 + colW + 36 * u, top, W - x0 - (x0 + colW + 36 * u), bottom - top), u, cap, fv);
         }
     }
