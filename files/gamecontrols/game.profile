@@ -1,8 +1,3 @@
-target process
-path %LOCALAPPDATA%\Programs\VacuumTube\VacuumTube.exe
-name VacuumTube
-mod+Back = nothing (repeat)
-mod+X = show keyboard
-L3 = modifier
+# Body of the profile each game gets: nothing mapped but the guide button, so the sticks only drive the game.
 Guide = turn off controller
 settings 010200000000000000000000000000000900000000000000000000002700000000000000030000000000000000000000000024400000000000004e408151aac9e3ce723fabaaaaaaaaaaca3f437b09ed25b4d73f000000000000e03f000000000000e03f011f0000000000000000000000000000
