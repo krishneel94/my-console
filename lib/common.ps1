@@ -119,7 +119,6 @@ function Copy-Changed([string]$Src, [string]$Dest) {
 # Build a C# helper with the compiler that ships with Windows; rebuilt only when its source changes.
 function Build-CSharp([string]$Src, [string]$Out, [string[]]$Refs = @(), [string]$Target = 'winexe', [string[]]$Extra = @()) {
     $stamp = "$Out.sha256"; $h = Get-Sha256 $Src
-    if ((Test-Path $Out) -and -not (Test-Path $stamp)) { Set-Content $stamp $h }     # built before stamps
     if ((Test-Path $Out) -and (Get-Content $stamp -ErrorAction SilentlyContinue) -eq $h) { return }
     New-Item -ItemType Directory (Split-Path $Out) -Force | Out-Null
     # a running copy keeps going; the new build is used from its next start
