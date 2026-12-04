@@ -91,7 +91,7 @@ their height channels and skip the upmix. During those, use the TV remote for vo
 Without an Atmos device (or with a TV that only has plain ARC, which can't carry MAT), setup only makes the TV or
 receiver the default output and the sound stays normal PCM.
 
-Audio Lab (in Media) plays a test sound on each speaker, shows what every app is sending, has upmix presets and an
+Audio Lab (in Media) plays a test sound on each speaker, shows on a map of your speakers what every app is sending, has upmix presets and an
 on/off comparison, checks that the upmix reaches the right speakers, and has a lip-sync clip. Its Equalizer tab
 (LB/RB switch tabs) has tone presets (Dialogue, Bass boost, Night, Soft treble) and a 10-band equalizer. For anything else Equalizer APO
 can do, an administrator can put its commands in `C:\ProgramData\AudioLab\custom.txt`.
