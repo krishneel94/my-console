@@ -23,6 +23,7 @@ Step 'Photo screensaver (Google Photos album)' {
     Use-UserHive { param($U)
         Set-Reg "$U\Control Panel\Desktop" 'SCRNSAVE.EXE' "$d\AlbumScreensaver.scr" String
         Set-Reg "$U\Control Panel\Desktop" 'ScreenSaveActive' '1' String
+        Set-Reg "$U\Control Panel\Desktop" 'ScreenSaveTimeOut' "$(60 * $Cfg.screensaver_minutes)" String
     }
 }
 
