@@ -140,7 +140,8 @@ and art in `media\<tile name>\`) and clone it as `private` next to `setup.ps1`. 
 More Media tiles go in `C:\ProgramData\my-console\media.json` (or `private\media.json`), in the same format as
 `files\playnite\ConsoleMedia\entries.json`. Playnite keeps each tile starting the way the file says, and a tile there
 with the same name as a built-in one replaces it. The row is in name order; give a tile `"sort": "03"` to move it to
-the front (YouTube is `01` and NuvioDeck `02`).
+the front (YouTube is `01` and NuvioDeck `02`). If the app reads the controller itself, like YouTube's TV interface, add `"pad": true`:
+setup then keeps JoyXoff's mouse and keys out of it, so presses don't count twice.
 
 To bring your Playnite library, controller profiles and sign-ins from a PC that's already set up, run
 `tools\capture.ps1` on it in an admin PowerShell and give setup the `.tgz` file it writes. That file contains your
