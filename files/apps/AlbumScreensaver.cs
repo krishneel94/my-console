@@ -125,7 +125,8 @@ public class SaverForm : Form
         Bounds = Screen.PrimaryScreen.Bounds; screen = Bounds.Size;
         BackColor = Color.Black; TopMost = true; ShowInTaskbar = false; KeyPreview = true;
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
-        Cursor.Hide();
+        Cursor.Hide();   // Windows applies this once the pointer moves, so nudge it a pixel (well under the exit threshold)
+        Shown += (o, e) => { var p = Cursor.Position; Cursor.Position = new Point(p.X + 1, p.Y); Cursor.Position = p; };
         try { foreach (var l in File.ReadAllLines(Path.Combine(Dir, "hidden.txt"))) if (l.Trim().Length > 0) hidden.Add(l.Trim()); } catch { }
 
         KeyDown += (o, e) => { Log("key " + e.KeyCode); RequestExit(); };
