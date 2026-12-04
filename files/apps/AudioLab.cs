@@ -334,7 +334,6 @@ class Lab : Form
     [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
     const ushort UP = 1, DOWN = 2, LEFT = 4, RIGHT = 8, LB = 0x100, RB = 0x200, A = 0x1000, B = 0x2000, X = 0x4000, Y = 0x8000;
 
-    // A setting row: Num/Lo/Hi draw a slider for numeric values.
     // A setting card: Num/Lo/Hi draw a slider, Options/Index draw preset pills.
     class Row { public string Label, Caption, Hint; public Func<string> Value; public Action<int> Change; public Action Activate; public Func<double> Num; public double Lo, Hi; public string[] Options; public Func<int> Index; public Func<int[]> Speakers; }
     static readonly string[] Tabs = { "Sound", "Equalizer", "Tests" };
@@ -371,7 +370,6 @@ class Lab : Form
         Text = "Audio Lab"; FormBorderStyle = FormBorderStyle.None; WindowState = FormWindowState.Maximized; BackColor = bgBottom; DoubleBuffered = true; KeyPreview = true; TopMost = true;
         var sound = tabRows[0];
         sound.Add(new Row { Label = "Stereo upmix", Caption = "spreads stereo to every speaker", Speakers = () => new[] { 2, 3, 4, 5, 6, 7 }, Options = Setup.PresetNames, Index = () => Setup.PresetIndex(upmix), Hint = "YouTube, Spotify and games are stereo; this fills the centre, surrounds and sub. Left/Right: preset, A: on/off",
-            Value = () => { if (!Setup.EapoInstalled()) return "Equalizer APO missing"; int i = Setup.PresetIndex(upmix); return i < 0 ? "Custom" : Setup.PresetNames[i]; },
             Change = d => { int i = Math.Max(0, Setup.PresetIndex(upmix)), n = Setup.PresetNames.Length; Setup.UsePreset(upmix, (i + d + n) % n); SaveUpmix(); },
             Activate = () => { upmix["on"] = upmix["on"] > 0 ? 0 : 1; SaveUpmix(); } });
         int[] surrounds = { 4, 5, 6, 7 }, centre = { 2 }, subw = { 3 };
@@ -448,7 +446,7 @@ class Lab : Form
 
     void Press(ushort b)
     {
-        if ((b & B) != 0) { Close(); return; }
+        if ((b & B) != 0) { if (busy) status = "Wait for the test to finish"; else Close(); Invalidate(); return; }
         if ((b & (LB | RB)) != 0) { tab = (tab + ((b & RB) != 0 ? 1 : Tabs.Length - 1)) % Tabs.Length; sel = 0; status = ""; Invalidate(); return; }
         if (busy) return;
         if (rows == null)   // equalizer: D-pad picks a band and sets it
