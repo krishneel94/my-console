@@ -6,6 +6,7 @@
     console_name    = ''          # Solaris profile name, e.g. "Living Room"
     console_welcome = ''          # Solaris lock-screen greeting, e.g. "Welcome back"
     album_link      = ''          # shared Google Photos album for the screensaver
+    screensaver_minutes = 10      # idle minutes before the photo screensaver starts
     intro           = $false      # boot intro (assets\intro.frames, see files/apps/ConsoleIntro.cs)
     boot_logo       = $false      # boot logo (assets\bootlogo.png, HackBGRT; Secure Boot and BitLocker must be off)
     controller      = 'playstation'   # playstation (PS4/PS5/Switch pads, through DS4Windows) or xbox (any XInput pad)
