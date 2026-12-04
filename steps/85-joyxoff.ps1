@@ -25,3 +25,15 @@ Step 'JoyXoff profiles' {
     }
     Remove-Item $tmp -Recurse -ErrorAction SilentlyContinue
 }
+
+# Games get an empty profile the first time Playnite starts them (files\playnite\GameControls asks this task).
+Step 'JoyXoff stays out of games' {
+    if (-not ($Cfg.joyxoff -and (Test-Path $jxExe))) { Skip 'JoyXoff is off or not installed'; return }
+    $d = 'C:\ProgramData\GameControls'
+    Copy-Changed "$Root\files\gamecontrols" $d
+    Copy-Changed "$Root\lib\joyxoff.ps1" "$d\joyxoff.ps1"
+    Protect-Dir $d
+    New-Item -ItemType Directory "$d\requests" -Force | Out-Null
+    & icacls "$d\requests" /grant '*S-1-5-32-545:(OI)(CI)M' /C /Q | Out-Null
+    Set-SystemTask 'JoyXoff Game Profiles' "$d\add-profiles.ps1"
+}

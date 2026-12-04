@@ -54,6 +54,8 @@ JoyXoff turns the pad into a mouse and keyboard in apps that don't support it: t
 clicks and B goes back. L3+View opens my-console's on-screen keyboard in any app, and L3+X opens JoyXoff's, which
 also works on the sign-in screen and admin prompts. Its profiles are text files in `files\joyxoff` (yours can go in
 `private\joyxoff`). Setup imports them, and `tools\joyxoff-export.ps1` writes back changes you make in JoyXoff's window.
+Games are left alone: the first time Playnite starts one, it gets an empty JoyXoff profile, so the sticks only drive
+the game while it's in front. The touchpad still works as a mouse there, and other apps keep their controls after Alt+Tab.
 
 ### Apps
 

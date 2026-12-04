@@ -1,0 +1,6 @@
+Id: GameControls_7c1e5a93
+Name: Game Controls
+Author: my-console
+Version: 1.0
+Module: GameControls.psm1
+Type: Script
