@@ -97,7 +97,7 @@ Kodi and NuvioDeck send a movie's own Dolby or DTS track to the soundbar untouch
 their height channels and skip the upmix. During those, use the TV remote for volume; Windows can't change it.
 
 Many soundbars go to standby after a few minutes without sound, even with the TV on. A small helper plays a sound
-too quiet to hear so the soundbar stays on; it doesn't stop the PC from sleeping. Turn it off with
+too quiet to hear so the soundbar stays on, and stops a minute before the PC is due to sleep. Turn it off with
 `"keep_soundbar_awake": false`.
 
 Without an Atmos device (or with a TV that only has plain ARC, which can't carry MAT), setup only makes the TV or
