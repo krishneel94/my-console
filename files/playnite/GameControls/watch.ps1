@@ -1,16 +1,15 @@
 # Waits up to two minutes for the game's window (a program inside one of the |-separated folders) and asks the
 # "JoyXoff Game Profiles" task to give that program an empty profile.
 param([string]$Dirs)
-Add-Type 'using System; using System.Runtime.InteropServices; public static class Fg { [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint p); }'
 $roots = $Dirs.Split('|') | ForEach-Object { $_.TrimEnd('\') + '\' }
+$inGame = { param($p) $p.Path -and ($roots | Where-Object { $p.Path.StartsWith($_, [StringComparison]::OrdinalIgnoreCase) }) }
 for ($i = 0; $i -lt 60; $i++) {
     Start-Sleep 2
-    $id = 0; [void][Fg]::GetWindowThreadProcessId([Fg]::GetForegroundWindow(), [ref]$id)
-    $exe = (Get-Process -Id $id -ErrorAction SilentlyContinue).Path
-    if ($exe -and ($roots | Where-Object { $exe.StartsWith($_, [StringComparison]::OrdinalIgnoreCase) })) {
-        Set-Content "C:\ProgramData\GameControls\requests\$([Guid]::NewGuid()).txt" $exe
+    $game = Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and (& $inGame $_) } | Select-Object -First 1
+    if ($game) {
+        Set-Content "C:\ProgramData\GameControls\requests\$([Guid]::NewGuid()).txt" $game.Path
         schtasks /run /tn 'JoyXoff Game Profiles' | Out-Null
         return
     }
 }
-Add-Content "$env:TEMP\GameControls.log" "$(Get-Date -Format s) no window from $Dirs in front within two minutes"
+Add-Content "$env:TEMP\GameControls.log" "$(Get-Date -Format s) no window from $Dirs within two minutes"
