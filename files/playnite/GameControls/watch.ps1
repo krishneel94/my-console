@@ -13,3 +13,4 @@ for ($i = 0; $i -lt 60; $i++) {
         return
     }
 }
+Add-Content "$env:TEMP\GameControls.log" "$(Get-Date -Format s) no window from $Dirs in front within two minutes"
