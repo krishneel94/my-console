@@ -1,11 +1,11 @@
 // Audio Lab: a controller-friendly full-screen sound panel for the TV PC. Works without any agent.
-//   AudioLab.exe            open the panel (D-pad/arrows move, Left/Right change, A/Enter run, B/Esc close)
+//   AudioLab.exe            open the panel (LB/RB tabs, D-pad/arrows move, Left/Right change, A/Enter run, B/Esc close)
 //   AudioLab.exe --apply    make the TV the default output again (run at sign-in by the "Sound Output" task)
 // What it does (sound goes: apps -> Equalizer APO stereo upmix -> Dolby Atmos for Home Theater -> TV -> soundbar):
 //   * Speaker test: noise bursts on one speaker at a time, in the device's own channel layout.
 //   * Live per-app levels: which apps play, with how many channels (stereo or 5.1/7.1), and how loud.
 //   * Stereo upmix (Equalizer APO): presets, centre / surround / sub levels, surround delay, sub crossover.
-//   * Equalizer page (LB/RB): tone presets and a 10-band EQ for everything that isn't passthrough.
+//   * Equalizer tab: tone presets and a 10-band EQ for everything that isn't passthrough.
 //   All of it is written to Equalizer APO's config.txt live, plus an Include of C:\ProgramData\AudioLab\custom.txt
 //   (admins only) for anything else Equalizer APO can do.
 //   * Compare upmix: a stereo test sound that switches the upmix off and on every few seconds.
@@ -18,6 +18,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -330,53 +331,59 @@ class Lab : Form
     [StructLayout(LayoutKind.Sequential)] struct XGAMEPAD { public ushort Buttons; public byte LT, RT; public short LX, LY, RX, RY; }
     [StructLayout(LayoutKind.Sequential)] struct XSTATE { public uint Packet; public XGAMEPAD Pad; }
     [DllImport("xinput1_4.dll", EntryPoint = "XInputGetState")] static extern int XInputGetState(int i, out XSTATE s);
+    const ushort UP = 1, DOWN = 2, LEFT = 4, RIGHT = 8, LB = 0x100, RB = 0x200, A = 0x1000, B = 0x2000, X = 0x4000, Y = 0x8000;
 
-    class Row { public string Label; public Func<string> Value; public Action<int> Change; public Action Activate; public string Hint; }
-    readonly List<Row>[] pages = { new List<Row>(), new List<Row>() };
-    static readonly string[] PageNames = { "Speakers and upmix", "Equalizer" };
-    List<Row> rows { get { return pages[page]; } }
-    int sel, page; string status = ""; List<Audio.Stream> streams = new List<Audio.Stream>();
+    // A setting row: Num/Lo/Hi draw a slider for numeric values.
+    class Row { public string Label, Hint; public Func<string> Value; public Action<int> Change; public Action Activate; public Func<double> Num; public double Lo, Hi; }
+    static readonly string[] Tabs = { "Sound", "Equalizer", "Tests" };
+    readonly List<Row>[] tabRows = { new List<Row>(), null, new List<Row>() };
+    int tab, sel, band; string status = ""; List<Audio.Stream> streams = new List<Audio.Stream>();
     int speaker, signal; Dictionary<string, double> upmix = Setup.LoadUpmix();
     static readonly string[] SignalNames = { "Voices", "Wide ambience", "Bass" };
     ushort lastButtons; DateTime repeatAt = DateTime.MaxValue; int heldDir;
     static readonly string[] SpeakerNames = { "Front left", "Centre", "Front right", "Surround left", "Surround right", "Sub", "All in turn" };
     static readonly uint[][] SpeakerBits = { new[] { 0x1u }, new[] { 0x4u }, new[] { 0x2u }, new[] { 0x200u, 0x10u }, new[] { 0x400u, 0x20u }, new[] { 0x8u } };
-    readonly Color bg = Color.FromArgb(14, 16, 20), ink = Color.FromArgb(238, 241, 244), mute = Color.FromArgb(140, 150, 160), accent = Color.FromArgb(229, 50, 45), panel = Color.FromArgb(28, 32, 38);
+    static readonly Color bgTop = Color.FromArgb(18, 22, 30), bgBottom = Color.FromArgb(8, 10, 14), ink = Color.FromArgb(240, 243, 247),
+        mute = Color.FromArgb(138, 149, 165), faint = Color.FromArgb(70, 80, 96), accent = Color.FromArgb(90, 169, 255), hot = Color.FromArgb(255, 110, 90),
+        card = Color.FromArgb(24, 29, 38), cardSel = Color.FromArgb(34, 43, 58), track = Color.FromArgb(44, 52, 66);
     volatile bool busy; readonly Dictionary<string, DateTime> surroundSeen = new Dictionary<string, DateTime>();
+    List<Row> rows { get { return tabRows[tab]; } }
+
     string Describe(Audio.Stream s)
     {
         if (s.Channels <= 2) return "stereo";
-        DateTime t; if (surroundSeen.TryGetValue(s.Name, out t) && (DateTime.Now - t).TotalSeconds < 6) return "surround channels in use";
-        return s.Peaks.Take(2).Any(p => p > 0.003f) ? "front left/right only (stereo)" : "quiet";
+        DateTime t; if (surroundSeen.TryGetValue(s.Name, out t) && (DateTime.Now - t).TotalSeconds < 6) return "surround";
+        return s.Peaks.Take(2).Any(p => p > 0.003f) ? "stereo in 7.1" : "quiet";
+    }
+
+    Row Level(string label, string key, double lo, double hi, double step, double reset, string unit, string hint)
+    {
+        return new Row { Label = label, Hint = hint, Num = () => upmix[key], Lo = lo, Hi = hi,
+            Value = () => unit == " dB" ? Db(upmix[key]) : upmix[key] + unit,
+            Change = d => { upmix[key] = Math.Max(lo, Math.Min(hi, upmix[key] + d * step)); SaveUpmix(); },
+            Activate = () => { upmix[key] = reset; SaveUpmix(); } };
     }
 
     public Lab()
     {
-        Text = "Audio Lab"; FormBorderStyle = FormBorderStyle.None; WindowState = FormWindowState.Maximized; BackColor = bg; DoubleBuffered = true; KeyPreview = true; TopMost = true;
-        rows.Add(new Row { Label = "Speaker test", Value = () => SpeakerNames[speaker], Change = d => speaker = (speaker + d + SpeakerNames.Length) % SpeakerNames.Length, Activate = TestSpeaker, Hint = "Left/Right to pick a speaker, A to play" });
-        rows.Add(new Row { Label = "Stereo upmix", Value = () => { if (!Setup.EapoInstalled()) return "Equalizer APO not installed"; int i = Setup.PresetIndex(upmix); return i < 0 ? "Custom" : Setup.PresetNames[i]; }, Change = d => { int i = Math.Max(0, Setup.PresetIndex(upmix)), n = Setup.PresetNames.Length; Setup.UsePreset(upmix, (i + d + n) % n); SaveUpmix(); }, Activate = () => { upmix["on"] = upmix["on"] > 0 ? 0 : 1; SaveUpmix(); }, Hint = "Spreads stereo (YouTube, Spotify) to all speakers. Left/Right: preset, A: on/off" });
-        foreach (var k in new[] { "center", "surround", "sub" })
-        {
-            var key = k;
-            rows.Add(new Row { Label = "  " + char.ToUpper(k[0]) + k.Substring(1) + (k == "center" ? " (voices)" : k == "sub" ? " (bass)" : " (ambience)"), Value = () => Db(upmix[key]), Change = d => { upmix[key] = Math.Max(-20, Math.Min(6, upmix[key] + d)); SaveUpmix(); }, Activate = () => { upmix[key] = 0; SaveUpmix(); }, Hint = "Left/Right 1 dB, A resets to 0 dB" });
-        }
-        rows.Add(new Row { Label = "  Surround delay", Value = () => upmix["delay"] + " ms", Change = d => { upmix["delay"] = Math.Max(0, Math.Min(30, upmix["delay"] + d)); SaveUpmix(); }, Activate = () => { upmix["delay"] = 12; SaveUpmix(); }, Hint = "Delaying the surrounds keeps voices anchored to the front. Left/Right 1 ms, A resets to 12 ms" });
-        rows.Add(new Row { Label = "  Sub crossover", Value = () => upmix["crossover"] + " Hz", Change = d => { upmix["crossover"] = Math.Max(40, Math.Min(200, upmix["crossover"] + 10 * d)); SaveUpmix(); }, Activate = () => { upmix["crossover"] = 100; SaveUpmix(); }, Hint = "Highest pitch the upmix sends to the sub. Left/Right 10 Hz, A resets to 100 Hz" });
-        rows.Add(new Row { Label = "Compare upmix", Value = () => SignalNames[signal], Change = d => signal = (signal + d + SignalNames.Length) % SignalNames.Length, Activate = Compare, Hint = "Plays a stereo test sound, switching the upmix off and on every 4 s" });
-        rows.Add(new Row { Label = "Check upmix", Value = () => "automatic, 6 s", Activate = () => Busy("Checking the upmix...", () => { var r = new List<string>(); Setup.CheckUpmix(upmix, r); return string.Join("\n", r); }), Hint = "Plays stereo with and without the upmix and checks which speakers got sound" });
-        rows.Add(new Row { Label = "Lip-sync clip", Value = () => "flash + beep every second", Activate = PlayClip, Hint = "Plays full screen; the beep should land on the flash" });
-        rows.Add(new Row { Label = "Fix sound", Value = () => "TV as the sound output", Activate = () => Busy("Fixing...", Setup.Apply), Hint = "Puts the TV back as the sound output (use if a player goes silent)" });
-        rows.Add(new Row { Label = "Close", Value = () => "", Activate = Close });
-        page = 1;
-        rows.Add(new Row { Label = "Tone", Value = () => { int i = Setup.ToneIndex(upmix); return i < 0 ? "Custom" : Setup.ToneNames[i]; }, Change = d => { int i = Math.Max(0, Setup.ToneIndex(upmix)), n = Setup.ToneNames.Length; Setup.UseTone(upmix, (i + d + n) % n); SaveUpmix(); }, Activate = () => { Setup.UseTone(upmix, 0); SaveUpmix(); }, Hint = "Shapes everything except movies sent as passthrough. Left/Right: preset, A: flat" });
-        for (int j = 0; j < 10; j++)
-        {
-            var key = "eq" + j; int hz = Setup.Bands[j];
-            rows.Add(new Row { Label = "  " + (hz < 1000 ? hz + " Hz" : hz / 1000 + " kHz") + (j == 0 ? " (rumble)" : j == 2 ? " (bass)" : j == 5 ? " (body)" : j == 7 ? " (voices)" : j == 9 ? " (air)" : ""), Value = () => Db(upmix[key]), Change = d => { upmix[key] = Math.Max(-12, Math.Min(12, upmix[key] + d)); SaveUpmix(); }, Activate = () => { upmix[key] = 0; SaveUpmix(); }, Hint = "Left/Right 1 dB, A resets to 0 dB. Boosts lower the overall level to avoid clipping." });
-        }
-        rows.Add(new Row { Label = "Close", Value = () => "", Activate = Close });
-        page = 0;
-        var t = new System.Windows.Forms.Timer { Interval = 33 }; t.Tick += (s, e) => { Poll(); }; t.Start();
+        Text = "Audio Lab"; FormBorderStyle = FormBorderStyle.None; WindowState = FormWindowState.Maximized; BackColor = bgBottom; DoubleBuffered = true; KeyPreview = true; TopMost = true;
+        var sound = tabRows[0];
+        sound.Add(new Row { Label = "Stereo upmix", Hint = "Spreads stereo (YouTube, Spotify, games) to every speaker. Left/Right: preset, A: on/off",
+            Value = () => { if (!Setup.EapoInstalled()) return "Equalizer APO missing"; int i = Setup.PresetIndex(upmix); return i < 0 ? "Custom" : Setup.PresetNames[i]; },
+            Change = d => { int i = Math.Max(0, Setup.PresetIndex(upmix)), n = Setup.PresetNames.Length; Setup.UsePreset(upmix, (i + d + n) % n); SaveUpmix(); },
+            Activate = () => { upmix["on"] = upmix["on"] > 0 ? 0 : 1; SaveUpmix(); } });
+        sound.Add(Level("Centre  ·  voices", "center", -20, 6, 1, 0, " dB", "How much of the stereo goes to the centre speaker. A resets"));
+        sound.Add(Level("Surrounds  ·  ambience", "surround", -20, 6, 1, 0, " dB", "How much goes to the side and rear speakers. A resets"));
+        sound.Add(Level("Sub  ·  bass", "sub", -20, 6, 1, 0, " dB", "How much bass goes to the sub. A resets"));
+        sound.Add(Level("Surround delay", "delay", 0, 30, 1, 12, " ms", "Delaying the surrounds keeps voices anchored to the front. A resets to 12 ms"));
+        sound.Add(Level("Sub crossover", "crossover", 40, 200, 10, 100, " Hz", "Highest pitch the upmix sends to the sub. A resets to 100 Hz"));
+        var tests = tabRows[2];
+        tests.Add(new Row { Label = "Speaker test", Value = () => SpeakerNames[speaker], Change = d => speaker = (speaker + d + SpeakerNames.Length) % SpeakerNames.Length, Activate = TestSpeaker, Hint = "Left/Right picks a speaker, A plays it" });
+        tests.Add(new Row { Label = "Compare upmix", Value = () => SignalNames[signal], Change = d => signal = (signal + d + SignalNames.Length) % SignalNames.Length, Activate = Compare, Hint = "Plays a stereo test sound, switching the upmix off and on every 4 s" });
+        tests.Add(new Row { Label = "Check upmix", Value = () => "6 s, automatic", Activate = () => Busy("Checking the upmix...", () => { var r = new List<string>(); Setup.CheckUpmix(upmix, r); return string.Join("\n", r); }), Hint = "Plays stereo with and without the upmix and checks which speakers got sound" });
+        tests.Add(new Row { Label = "Lip-sync clip", Value = () => "flash + beep", Activate = PlayClip, Hint = "Plays full screen; the beep should land on the flash" });
+        tests.Add(new Row { Label = "Fix sound", Value = () => "TV as output", Activate = () => Busy("Fixing...", Setup.Apply), Hint = "Puts the TV back as the sound output (use if a player goes silent)" });
+        var t = new System.Windows.Forms.Timer { Interval = 33 }; t.Tick += (s, e) => Poll(); t.Start();
         var m = new System.Windows.Forms.Timer { Interval = 150 }; m.Tick += (s, e) =>
         {
             streams = Audio.Sessions();
@@ -386,13 +393,13 @@ class Lab : Form
         }; m.Start();
         KeyDown += (s, e) =>
         {
-            if (e.KeyCode == Keys.Up) MoveSel(-1); else if (e.KeyCode == Keys.Down) MoveSel(1);
-            else if (e.KeyCode == Keys.Left) ChangeSel(-1); else if (e.KeyCode == Keys.Right) ChangeSel(1);
-            else if (e.KeyCode == Keys.Enter || e.KeyCode == Keys.Space) Act(); else if (e.KeyCode == Keys.Escape) Close(); else if (e.KeyCode == Keys.Tab) FlipPage();
+            var k = e.KeyCode; ushort b = k == Keys.Up ? UP : k == Keys.Down ? DOWN : k == Keys.Left ? LEFT : k == Keys.Right ? RIGHT : k == Keys.Enter || k == Keys.Space ? A : k == Keys.Escape ? B :
+                k == Keys.Q || k == Keys.PageUp ? LB : k == Keys.E || k == Keys.Tab || k == Keys.PageDown ? RB : k == Keys.X ? X : k == Keys.Y ? Y : (ushort)0;
+            if (b != 0) Press(b);
         };
     }
     static string Db(double v) { return (v > 0 ? "+" : "") + v.ToString("0") + " dB"; }
-    void SaveUpmix() { var err = Setup.SaveUpmix(upmix); status = err ?? "Updated (takes effect immediately)"; Invalidate(); }
+    void SaveUpmix() { var err = Setup.SaveUpmix(upmix); status = err ?? ""; Invalidate(); }
     void Busy(string msg, Func<string> work)
     {
         if (busy) return; busy = true; status = msg; Invalidate();
@@ -434,61 +441,157 @@ class Lab : Form
         catch (Exception e) { status = e.Message; }
         Invalidate();
     }
-    void FlipPage() { page = 1 - page; sel = 0; status = ""; Invalidate(); }
-    void MoveSel(int d) { sel = (sel + d + rows.Count) % rows.Count; Invalidate(); }
-    void ChangeSel(int d) { if (rows[sel].Change != null && !busy) { rows[sel].Change(d); Invalidate(); } }
-    void Act() { if (rows[sel].Activate != null) rows[sel].Activate(); Invalidate(); }
+    void Tone(int d) { int i = Math.Max(0, Setup.ToneIndex(upmix)), n = Setup.ToneNames.Length; Setup.UseTone(upmix, (i + d + n) % n); SaveUpmix(); }
+
+    void Press(ushort b)
+    {
+        if ((b & B) != 0) { Close(); return; }
+        if ((b & (LB | RB)) != 0) { tab = (tab + ((b & RB) != 0 ? 1 : Tabs.Length - 1)) % Tabs.Length; sel = 0; status = ""; Invalidate(); return; }
+        if (busy) return;
+        if (rows == null)   // equalizer: D-pad picks a band and sets it
+        {
+            string key = "eq" + band;
+            if ((b & LEFT) != 0) band = (band + 9) % 10; if ((b & RIGHT) != 0) band = (band + 1) % 10;
+            if ((b & (UP | DOWN)) != 0) { upmix[key] = Math.Max(-12, Math.Min(12, upmix[key] + ((b & UP) != 0 ? 1 : -1))); SaveUpmix(); }
+            if ((b & A) != 0) { upmix[key] = 0; SaveUpmix(); }
+            if ((b & X) != 0) Tone(-1); if ((b & Y) != 0) Tone(1);
+            Invalidate(); return;
+        }
+        if ((b & UP) != 0) sel = (sel + rows.Count - 1) % rows.Count; if ((b & DOWN) != 0) sel = (sel + 1) % rows.Count;
+        if ((b & (LEFT | RIGHT)) != 0 && rows[sel].Change != null) rows[sel].Change((b & LEFT) != 0 ? -1 : 1);
+        if ((b & A) != 0 && rows[sel].Activate != null) rows[sel].Activate();
+        Invalidate();
+    }
     void Poll()
     {
-        XSTATE s; ushort b = 0; for (int i = 0; i < 4; i++) if (XInputGetState(i, out s) == 0) { b |= s.Pad.Buttons; if (s.Pad.LY > 16000) b |= 1; if (s.Pad.LY < -16000) b |= 2; if (s.Pad.LX < -16000) b |= 4; if (s.Pad.LX > 16000) b |= 8; }
+        XSTATE s; ushort b = 0; for (int i = 0; i < 4; i++) if (XInputGetState(i, out s) == 0) { b |= s.Pad.Buttons; if (s.Pad.LY > 16000) b |= UP; if (s.Pad.LY < -16000) b |= DOWN; if (s.Pad.LX < -16000) b |= LEFT; if (s.Pad.LX > 16000) b |= RIGHT; }
         ushort pressed = (ushort)(b & ~lastButtons); lastButtons = b;
-        int dir = (b & 1) != 0 ? 1 : (b & 2) != 0 ? 2 : (b & 4) != 0 ? 3 : (b & 8) != 0 ? 4 : 0;
+        int dir = b & 0xF;
         if (dir != heldDir) { heldDir = dir; repeatAt = DateTime.Now.AddMilliseconds(450); }
-        else if (dir != 0 && DateTime.Now >= repeatAt) { repeatAt = DateTime.Now.AddMilliseconds(120); pressed |= (ushort)(dir == 1 ? 1 : dir == 2 ? 2 : dir == 3 ? 4 : 8); }
-        if ((pressed & 1) != 0) MoveSel(-1); if ((pressed & 2) != 0) MoveSel(1); if ((pressed & 4) != 0) ChangeSel(-1); if ((pressed & 8) != 0) ChangeSel(1);
-        if ((pressed & 0x1000) != 0) Act(); if ((pressed & 0x2000) != 0) Close(); if ((pressed & 0x300) != 0) FlipPage();
+        else if (dir != 0 && DateTime.Now >= repeatAt) { repeatAt = DateTime.Now.AddMilliseconds(110); pressed |= (ushort)dir; }
+        if (pressed != 0) Press(pressed);
     }
+
+    // ---- drawing
+    static GraphicsPath Round(RectangleF r, float rad)
+    {
+        var p = new GraphicsPath(); float d = rad * 2;
+        p.AddArc(r.X, r.Y, d, d, 180, 90); p.AddArc(r.Right - d, r.Y, d, d, 270, 90); p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90); p.AddArc(r.X, r.Bottom - d, d, d, 90, 90); p.CloseFigure();
+        return p;
+    }
+    static void Fill(Graphics g, Color c, RectangleF r, float rad) { using (var p = Round(r, rad)) using (var br = new SolidBrush(c)) g.FillPath(br, p); }
+    static void Draw(Graphics g, string s, Font f, Color c, float x, float y) { using (var br = new SolidBrush(c)) g.DrawString(s, f, br, x, y); }
+    static void TextRight(Graphics g, string s, Font f, Color c, float right, float y) { Draw(g, s, f, c, right - g.MeasureString(s, f).Width, y); }
+
     protected override void OnPaint(PaintEventArgs e)
     {
-        var g = e.Graphics; g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-        float W = ClientSize.Width, H = ClientSize.Height, u = H / 1080f, x0 = 80 * u, y = 70 * u;
-        using (var title = new Font("Segoe UI Semibold", 44 * u)) g.DrawString("Audio Lab", title, new SolidBrush(ink), x0, y);
-        using (var small = new Font("Segoe UI", 18 * u)) g.DrawString(PageNames[page] + "  (LB/RB: " + PageNames[1 - page] + ")    Output: " + Audio.DefaultName(), small, new SolidBrush(mute), x0 + 4 * u, y + 82 * u);
-        y += 150 * u;
-        float colW = W * 0.52f, rowH = 52 * u;
-        using (var f = new Font("Segoe UI", 22 * u)) using (var fv = new Font("Segoe UI Semibold", 22 * u))
-            for (int i = 0; i < rows.Count; i++)
-            {
-                var r = new RectangleF(x0, y + i * rowH, colW, rowH - 8 * u);
-                if (i == sel) { using (var p = new SolidBrush(panel)) g.FillRectangle(p, r); g.FillRectangle(new SolidBrush(accent), r.X, r.Y, 6 * u, r.Height); }
-                g.DrawString(rows[i].Label, f, new SolidBrush(ink), r.X + 24 * u, r.Y + 6 * u);
-                var v = rows[i].Value(); var sz = g.MeasureString(v, fv);
-                g.DrawString(v, fv, new SolidBrush(i == sel ? ink : mute), r.Right - sz.Width - 20 * u, r.Y + 6 * u);
-            }
-        float hy = y + rows.Count * rowH + 16 * u;
-        using (var f = new Font("Segoe UI", 17 * u)) { g.DrawString(rows[sel].Hint ?? "", f, new SolidBrush(mute), x0, hy); g.DrawString(status, f, new SolidBrush(ink), x0, hy + 40 * u); g.DrawString("A select    B close    D-pad move / change    LB/RB page", f, new SolidBrush(mute), x0, H - 70 * u); }
-        // live per-app streams
-        float px = x0 + colW + 60 * u, py = y, pw = W - px - 80 * u;
-        using (var h = new Font("Segoe UI Semibold", 22 * u)) g.DrawString("Playing now", h, new SolidBrush(ink), px, py - 56 * u);
-        using (var f = new Font("Segoe UI", 18 * u))
+        var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias; g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+        float W = ClientSize.Width, H = ClientSize.Height, u = H / 1080f, x0 = 96 * u, y = 64 * u;
+        using (var bg = new LinearGradientBrush(new PointF(0, 0), new PointF(0, H), bgTop, bgBottom)) g.FillRectangle(bg, 0, 0, W, H);
+        using (var title = new Font("Segoe UI Semibold", 40 * u)) using (var small = new Font("Segoe UI", 17 * u)) using (var tabF = new Font("Segoe UI Semibold", 20 * u))
+        using (var f = new Font("Segoe UI", 21 * u)) using (var fv = new Font("Segoe UI Semibold", 21 * u))
         {
-            if (streams.Count == 0) g.DrawString("Nothing is playing.", f, new SolidBrush(mute), px, py);
-            string[] names6 = { "FL", "FR", "C", "LFE", "RL", "RR", "SL", "SR" };
-            foreach (var s in streams.Take(6))
+            Draw(g, "Audio Lab", title, ink, x0 - 4 * u, y);
+            string outName = "Output  " + Audio.DefaultName(); var osz = g.MeasureString(outName, small);
+            Fill(g, card, new RectangleF(W - x0 - osz.Width - 32 * u, y + 18 * u, osz.Width + 32 * u, osz.Height + 14 * u), 20 * u);
+            Draw(g, outName, small, mute, W - x0 - osz.Width - 16 * u, y + 25 * u);
+
+            // tabs
+            float ty = y + 96 * u, tx = x0;
+            Draw(g, "LB", small, faint, tx, ty + 9 * u); tx += 44 * u;
+            for (int i = 0; i < Tabs.Length; i++)
             {
-                g.DrawString(s.Name + "  -  " + Describe(s), f, new SolidBrush(ink), px, py);
-                py += 36 * u; int n = Math.Min(s.Channels, 8); float bw = Math.Min(pw / n, 90 * u);
-                for (int c = 0; c < n; c++)
-                {
-                    float bh = 70 * u, lv = Math.Min(1f, s.Peaks[c]);
-                    g.FillRectangle(new SolidBrush(panel), px + c * bw, py, bw - 8 * u, bh);
-                    g.FillRectangle(new SolidBrush(lv > 0.9f ? accent : ink), px + c * bw, py + bh * (1 - lv), bw - 8 * u, bh * lv);
-                    g.DrawString(s.Channels == 2 ? (c == 0 ? "L" : "R") : names6[c], f, new SolidBrush(mute), px + c * bw, py + bh + 2 * u);
-                }
-                py += 130 * u;
+                var sz = g.MeasureString(Tabs[i], tabF); var r = new RectangleF(tx, ty, sz.Width + 40 * u, sz.Height + 16 * u);
+                if (i == tab) Fill(g, accent, r, r.Height / 2);
+                Draw(g, Tabs[i], tabF, i == tab ? bgBottom : mute, tx + 20 * u, ty + 8 * u); tx += r.Width + 12 * u;
             }
+            Draw(g, "RB", small, faint, tx + 6 * u, ty + 9 * u);
+
+            float top = ty + 90 * u, colW = W * 0.56f - x0, bottom = H - 150 * u;
+            string hint;
+            if (rows == null) hint = DrawEq(g, new RectangleF(x0, top, colW, bottom - top), u, small, fv);
+            else
+            {
+                float rowH = 74 * u;
+                for (int i = 0; i < rows.Count; i++)
+                {
+                    var row = rows[i]; var r = new RectangleF(x0, top + i * (rowH + 10 * u), colW, rowH);
+                    Fill(g, i == sel ? cardSel : card, r, 16 * u);
+                    if (i == sel) Fill(g, accent, new RectangleF(r.X, r.Y + 16 * u, 5 * u, r.Height - 32 * u), 2.5f * u);
+                    Draw(g, row.Label, f, i == sel ? ink : mute, r.X + 30 * u, r.Y + (rowH - 34 * u) / 2);
+                    float vr = r.Right - 28 * u;
+                    if (row.Num != null)   // slider: track, fill from the reset point, knob
+                    {
+                        float sw = 220 * u, sx = vr - sw, sy = r.Y + rowH / 2, frac = (float)((row.Num() - row.Lo) / (row.Hi - row.Lo));
+                        Fill(g, track, new RectangleF(sx, sy - 3 * u, sw, 6 * u), 3 * u);
+                        Fill(g, i == sel ? accent : faint, new RectangleF(sx, sy - 3 * u, sw * frac, 6 * u), 3 * u);
+                        Fill(g, i == sel ? ink : mute, new RectangleF(sx + sw * frac - 9 * u, sy - 9 * u, 18 * u, 18 * u), 9 * u);
+                        vr = sx - 24 * u;
+                    }
+                    TextRight(g, row.Value(), fv, i == sel ? ink : mute, vr, r.Y + (rowH - 34 * u) / 2);
+                }
+                hint = rows[sel].Hint;
+            }
+            Draw(g, hint ?? "", small, mute, x0, bottom + 24 * u);
+            if (status.Length > 0) Draw(g, status, small, status.StartsWith("FAIL") || status.Contains("could not") ? hot : ink, x0, bottom + 58 * u);
+            string keys = rows == null ? "◀ ▶ band    ▲ ▼ level    A reset band    X / Y tone preset    B close" : "▲ ▼ choose    ◀ ▶ change    A select / reset    LB RB tabs    B close";
+            Draw(g, keys, small, faint, x0, H - 64 * u);
+            DrawStreams(g, new RectangleF(x0 + colW + 48 * u, top, W - x0 - (x0 + colW + 48 * u), bottom - top), u, small, fv);
         }
     }
+
+    string DrawEq(Graphics g, RectangleF area, float u, Font small, Font fv)
+    {
+        int ti = Setup.ToneIndex(upmix);
+        Fill(g, card, area, 18 * u);
+        Draw(g, "Tone", small, mute, area.X + 30 * u, area.Y + 26 * u);
+        Draw(g, ti < 0 ? "Custom" : Setup.ToneNames[ti], fv, ink, area.X + 90 * u, area.Y + 20 * u);
+        TextRight(g, "X ◀  preset  ▶ Y", small, faint, area.Right - 30 * u, area.Y + 26 * u);
+        float gx = area.X + 40 * u, gw = area.Width - 80 * u, gy = area.Y + 110 * u, gh = area.Height - 200 * u, cw = gw / 10, mid = gy + gh / 2;
+        using (var pen = new Pen(track, 1.5f * u)) g.DrawLine(pen, gx, mid, gx + gw, mid);
+        TextRight(g, "+12", small, faint, gx - 6 * u, gy - 14 * u); TextRight(g, "0", small, faint, gx - 6 * u, mid - 14 * u); TextRight(g, "-12", small, faint, gx - 6 * u, gy + gh - 14 * u);
+        var pts = new PointF[10];
+        for (int j = 0; j < 10; j++)
+        {
+            double v = upmix["eq" + j]; float cx = gx + cw * j + cw / 2, vy = mid - (float)(v / 12) * gh / 2;
+            if (j == band) Fill(g, cardSel, new RectangleF(cx - cw / 2 + 4 * u, gy - 40 * u, cw - 8 * u, gh + 110 * u), 14 * u);
+            Fill(g, track, new RectangleF(cx - 3 * u, gy, 6 * u, gh), 3 * u);
+            Fill(g, j == band ? accent : faint, new RectangleF(cx - 3 * u, Math.Min(mid, vy), 6 * u, Math.Abs(vy - mid)), 3 * u);
+            Fill(g, j == band ? ink : mute, new RectangleF(cx - 11 * u, vy - 11 * u, 22 * u, 22 * u), 11 * u);
+            pts[j] = new PointF(cx, vy);
+            int hz = Setup.Bands[j]; string lab = hz < 1000 ? hz.ToString() : hz / 1000 + "k";
+            var lsz = g.MeasureString(lab, small); Draw(g, lab, small, j == band ? ink : mute, cx - lsz.Width / 2, gy + gh + 16 * u);
+            if (j == band) { string val = Db(v); var vsz = g.MeasureString(val, small); Draw(g, val, small, ink, cx - vsz.Width / 2, gy - 36 * u); }
+        }
+        using (var pen = new Pen(Color.FromArgb(110, accent), 2 * u)) g.DrawCurve(pen, pts, 0.4f);
+        int b = Setup.Bands[band];
+        return (b < 1000 ? b + " Hz" : b / 1000 + " kHz") + new[] { " rumble you feel", " deep bass", " bass punch", " warmth", " body", " presence", " voices", " clarity", " detail", " air and sparkle" }[band] + ". Shapes everything except movies sent as passthrough; boosts lower the overall level so nothing clips.";
+    }
+
+    void DrawStreams(Graphics g, RectangleF area, float u, Font small, Font fv)
+    {
+        Fill(g, card, area, 18 * u);
+        Draw(g, "Playing now", fv, ink, area.X + 28 * u, area.Y + 22 * u);
+        float py = area.Y + 80 * u, px = area.X + 28 * u, pw = area.Width - 56 * u;
+        if (streams.Count == 0) { Draw(g, "Nothing is playing.", small, mute, px, py); return; }
+        string[] names = { "FL", "FR", "C", "LFE", "RL", "RR", "SL", "SR" };
+        foreach (var s in streams.Take(4))
+        {
+            Draw(g, s.Name, small, ink, px, py); TextRight(g, Describe(s), small, mute, px + pw, py);
+            py += 38 * u; int n = Math.Min(s.Channels, 8); float bw = pw / n, bh = 64 * u;
+            for (int c = 0; c < n; c++)
+            {
+                float lv = Math.Min(1f, s.Peaks[c]), bx = px + c * bw;
+                Fill(g, track, new RectangleF(bx, py, bw - 8 * u, bh), 6 * u);
+                if (lv > 0.01f) Fill(g, lv > 0.9f ? hot : accent, new RectangleF(bx, py + bh * (1 - lv), bw - 8 * u, bh * lv), 6 * u);
+                var lab = s.Channels == 2 ? (c == 0 ? "L" : "R") : names[c]; var lsz = g.MeasureString(lab, small);
+                Draw(g, lab, small, faint, bx + (bw - 8 * u - lsz.Width) / 2, py + bh + 4 * u);
+            }
+            py += bh + 56 * u;
+            if (py > area.Bottom - 120 * u) break;
+        }
+    }
+
     [STAThread]
     static int Main(string[] args)
     {
