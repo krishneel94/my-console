@@ -1,5 +1,5 @@
 // Bluetooth: a controller-friendly full-screen panel to pair, connect and forget Bluetooth devices (Playnite > Media).
-//   Bluetooth.exe           open the panel (D-pad/arrows move, A/Enter acts, X scans, Y forgets, B/Esc closes)
+//   Bluetooth.exe           open the panel (D-pad/arrows move around the tiles, A/Enter acts, X scans, Y forgets, B/Esc closes)
 //   Bluetooth.exe --list    write the paired devices to stdout (for checking)
 // Uses Windows' classic Bluetooth API, so it finds devices that pair the classic way (headphones, speakers, pads,
 // most keyboards and mice); Bluetooth LE-only devices still pair from Windows' Settings.
@@ -82,7 +82,7 @@ static class Bt
             fReturnUnknown = scanUnits > 0 ? 1 : 0, fIssueInquiry = scanUnits > 0 ? 1 : 0, cTimeoutMultiplier = (byte)scanUnits, hRadio = radio };
         var info = Info(0); var find = BluetoothFindFirstDevice(ref p, ref info);
         if (find == IntPtr.Zero) return list;
-        do list.Add(new Device { Address = info.Address, Name = info.szName.Length > 0 ? info.szName : info.Address.ToString("X12"), Class = info.ulClassofDevice, Connected = info.fConnected != 0, Paired = info.fAuthenticated != 0 || info.fRemembered != 0 });
+        do list.Add(new Device { Address = info.Address, Name = info.szName.Length > 0 ? info.szName.Replace(" Wireless Controller", "") : info.Address.ToString("X12"), Class = info.ulClassofDevice, Connected = info.fConnected != 0, Paired = info.fAuthenticated != 0 || info.fRemembered != 0 });
         while (BluetoothFindNextDevice(find, ref info));
         BluetoothFindDeviceClose(find);
         return list.OrderByDescending(d => d.Connected).ThenByDescending(d => d.Paired).ThenBy(d => d.Name).ToList();
@@ -132,26 +132,31 @@ class Panel : Form
     [StructLayout(LayoutKind.Sequential)] struct XSTATE { public uint Packet; public XGAMEPAD Pad; }
     [DllImport("xinput1_4.dll", EntryPoint = "XInputGetState")] static extern int XInputGetState(int i, out XSTATE s);
     [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
-    const ushort UP = 1, DOWN = 2, A = 0x1000, B = 0x2000, X = 0x4000, Y = 0x8000;
+    const ushort UP = 1, DOWN = 2, LEFT = 4, RIGHT = 8, A = 0x1000, B = 0x2000, X = 0x4000, Y = 0x8000;
+    const int Cols = 4;
 
     // Button names as printed on the pad (Audio Lab's controller.txt, written by setup)
     static readonly bool Xbox = File.Exists(@"C:\ProgramData\AudioLab\controller.txt") && File.ReadAllText(@"C:\ProgramData\AudioLab\controller.txt").Trim() == "xbox";
     static readonly string KA = Xbox ? "A" : "✕", KB = Xbox ? "B" : "○", KX = Xbox ? "X" : "□", KY = Xbox ? "Y" : "△";
-    static readonly Color bgTop = Color.FromArgb(16, 20, 30), bgBottom = Color.FromArgb(6, 7, 11), ink = Color.FromArgb(244, 246, 250), mute = Color.FromArgb(150, 160, 176),
-        faint = Color.FromArgb(84, 94, 112), accent = Color.FromArgb(96, 165, 255), accent2 = Color.FromArgb(150, 120, 255), hot = Color.FromArgb(255, 110, 90), track = Color.FromArgb(46, 54, 70);
+    // Warm black with one amber "signal" accent; green means connected. (Audio Lab is the cool blue one.)
+    static readonly Color paper = Color.FromArgb(14, 13, 11), tile = Color.FromArgb(27, 25, 22), tileOn = Color.FromArgb(44, 39, 31), line = Color.FromArgb(58, 53, 46),
+        ink = Color.FromArgb(246, 240, 228), mute = Color.FromArgb(160, 150, 134), faint = Color.FromArgb(92, 85, 75), amber = Color.FromArgb(255, 176, 32),
+        green = Color.FromArgb(110, 220, 140), red = Color.FromArgb(255, 105, 80);
+    const string Face = "Bahnschrift";
 
     List<Device> devices = new List<Device>();
-    int sel; string status = ""; volatile bool busy; ulong forgetArmed; Bitmap backdrop;
+    int sel; string status = ""; volatile bool busy, scanning; ulong forgetArmed; DateTime scanStart;
     ushort lastButtons; DateTime repeatAt = DateTime.MaxValue; int heldDir;
 
     public Panel()
     {
-        Text = "Bluetooth"; FormBorderStyle = FormBorderStyle.None; WindowState = FormWindowState.Maximized; BackColor = bgBottom; DoubleBuffered = true; KeyPreview = true; TopMost = true;
-        var t = new System.Windows.Forms.Timer { Interval = 33 }; t.Tick += (s, e) => Poll(); t.Start();
+        Text = "Bluetooth"; FormBorderStyle = FormBorderStyle.None; WindowState = FormWindowState.Maximized; BackColor = paper; DoubleBuffered = true; KeyPreview = true; TopMost = true;
+        var t = new System.Windows.Forms.Timer { Interval = 33 }; t.Tick += (s, e) => { Poll(); if (scanning) Invalidate(); }; t.Start();
         var r = new System.Windows.Forms.Timer { Interval = 3000 }; r.Tick += (s, e) => { if (!busy) Refresh(Bt.Devices(0)); }; r.Start();   // connection changes
         KeyDown += (s, e) =>
         {
-            var k = e.KeyCode; ushort b = k == Keys.Up ? UP : k == Keys.Down ? DOWN : k == Keys.Enter || k == Keys.Space ? A : k == Keys.Escape ? B : k == Keys.X ? X : k == Keys.Y || k == Keys.Delete ? Y : (ushort)0;
+            var k = e.KeyCode; ushort b = k == Keys.Up ? UP : k == Keys.Down ? DOWN : k == Keys.Left ? LEFT : k == Keys.Right ? RIGHT : k == Keys.Enter || k == Keys.Space ? A :
+                k == Keys.Escape ? B : k == Keys.X ? X : k == Keys.Y || k == Keys.Delete ? Y : (ushort)0;
             if (b != 0) Press(b);
         };
         status = Bt.HasRadio ? "" : "No Bluetooth adapter found";
@@ -166,12 +171,12 @@ class Panel : Form
     }
     void Busy(string msg, Func<string> work, int scan = 0)
     {
-        if (busy) return; busy = true; status = msg; Invalidate();
+        if (busy) return; busy = true; scanning = scan > 0; scanStart = DateTime.Now; status = msg; Invalidate();
         new Thread(() =>
         {
             string r; try { r = work(); } catch (Exception e) { r = e.Message; }
             var list = Bt.Devices(scan);
-            BeginInvoke((Action)(() => { busy = false; status = r ?? ""; Refresh(list); }));
+            BeginInvoke((Action)(() => { busy = scanning = false; status = r ?? ""; Refresh(list); }));
         }) { IsBackground = true }.Start();
     }
 
@@ -179,109 +184,165 @@ class Panel : Form
     {
         if ((b & B) != 0) { if (busy) status = "Wait a moment"; else Close(); Invalidate(); return; }
         if (busy) return;
-        if ((b & UP) != 0 && devices.Count > 0) sel = (sel + devices.Count - 1) % devices.Count;
-        if ((b & DOWN) != 0 && devices.Count > 0) sel = (sel + 1) % devices.Count;
-        if ((b & (UP | DOWN)) != 0) forgetArmed = 0;
-        if ((b & X) != 0) Busy("Scanning for devices in pairing mode...", () => null, 8);
-        var d = devices.Count > sel ? devices[sel] : null;
+        int n = devices.Count, before = sel;
+        if (n > 0)
+        {
+            if ((b & LEFT) != 0 && sel % Cols > 0) sel--;
+            if ((b & RIGHT) != 0 && sel % Cols < Cols - 1 && sel + 1 < n) sel++;
+            if ((b & UP) != 0 && sel >= Cols) sel -= Cols;
+            if ((b & DOWN) != 0) sel = Math.Min(n - 1, sel + Cols);
+        }
+        if (sel != before) forgetArmed = 0;
+        if ((b & X) != 0) Busy("Looking for devices in pairing mode", () => null, 8);
+        var d = n > sel ? devices[sel] : null;
         if (d != null && (b & A) != 0)
         {
-            if (!d.Paired) Busy("Pairing " + d.Name + "...", () => Bt.Pair(d, m => { status = m; BeginInvoke((Action)Invalidate); }) ?? d.Name + " paired");
-            else if (d.IsAudio) Busy((d.Connected ? "Disconnecting " : "Connecting ") + d.Name + "...", () => Bt.SetAudio(d, !d.Connected));
+            if (!d.Paired) Busy("Pairing " + d.Name, () => Bt.Pair(d, m => { status = m; BeginInvoke((Action)Invalidate); }) ?? d.Name + " paired");
+            else if (d.IsAudio) Busy((d.Connected ? "Disconnecting " : "Connecting ") + d.Name, () => Bt.SetAudio(d, !d.Connected));
             else status = d.Connected ? d.Name + " is connected" : "Turn " + d.Name + " on and it connects by itself";
         }
         if (d != null && (b & Y) != 0 && d.Paired)
         {
             if (forgetArmed != d.Address) { forgetArmed = d.Address; status = "Press " + KY + " again to forget " + d.Name; }
-            else { forgetArmed = 0; Busy("Forgetting " + d.Name + "...", () => Bt.Forget(d) ?? d.Name + " forgotten"); }
+            else { forgetArmed = 0; Busy("Forgetting " + d.Name, () => Bt.Forget(d) ?? d.Name + " forgotten"); }
         }
         Invalidate();
     }
     void Poll()
     {
-        XSTATE s; ushort b = 0; for (int i = 0; i < 4; i++) if (XInputGetState(i, out s) == 0) { b |= s.Pad.Buttons; if (s.Pad.LY > 16000) b |= UP; if (s.Pad.LY < -16000) b |= DOWN; }
+        XSTATE s; ushort b = 0; for (int i = 0; i < 4; i++) if (XInputGetState(i, out s) == 0) { b |= s.Pad.Buttons; if (s.Pad.LY > 16000) b |= UP; if (s.Pad.LY < -16000) b |= DOWN; if (s.Pad.LX < -16000) b |= LEFT; if (s.Pad.LX > 16000) b |= RIGHT; }
         ushort pressed = (ushort)(b & ~lastButtons); lastButtons = b;
-        int dir = b & 3;
+        int dir = b & 0xF;
         if (dir != heldDir) { heldDir = dir; repeatAt = DateTime.Now.AddMilliseconds(450); }
-        else if (dir != 0 && DateTime.Now >= repeatAt) { repeatAt = DateTime.Now.AddMilliseconds(110); pressed |= (ushort)dir; }
+        else if (dir != 0 && DateTime.Now >= repeatAt) { repeatAt = DateTime.Now.AddMilliseconds(130); pressed |= (ushort)dir; }
         if (pressed != 0) Press(pressed);
     }
 
-    // ---- drawing (same look as Audio Lab)
+    // ---- drawing
     static GraphicsPath Round(RectangleF r, float rad)
     {
-        var p = new GraphicsPath(); float d = rad * 2;
+        var p = new GraphicsPath(); float d = Math.Min(rad * 2, Math.Min(r.Width, r.Height));
         p.AddArc(r.X, r.Y, d, d, 180, 90); p.AddArc(r.Right - d, r.Y, d, d, 270, 90); p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90); p.AddArc(r.X, r.Bottom - d, d, d, 90, 90); p.CloseFigure();
         return p;
     }
     static void Fill(Graphics g, Color c, RectangleF r, float rad) { using (var p = Round(r, rad)) using (var br = new SolidBrush(c)) g.FillPath(br, p); }
+    static void Outline(Graphics g, Color c, float w, RectangleF r, float rad) { using (var p = Round(r, rad)) using (var pen = new Pen(c, w)) g.DrawPath(pen, p); }
     static void Draw(Graphics g, string s, Font f, Color c, float x, float y) { using (var br = new SolidBrush(c)) g.DrawString(s, f, br, x, y); }
-    static void TextRight(Graphics g, string s, Font f, Color c, float right, float y) { Draw(g, s, f, c, right - g.MeasureString(s, f).Width, y); }
-    static void Glow(Graphics g, Color c, float cx, float cy, float r, int alpha)
+    static string Fit(Graphics g, string s, Font f, float w) { if (g.MeasureString(s, f).Width <= w) return s; while (s.Length > 1 && g.MeasureString(s + "…", f).Width > w) s = s.Substring(0, s.Length - 1); return s.TrimEnd() + "…"; }
+
+    // Line icons for each kind of device, drawn in a box of size z centred on (cx, cy)
+    static void Glyph(Graphics g, string kind, float cx, float cy, float z, Color c)
     {
-        using (var p = new GraphicsPath()) { p.AddEllipse(cx - r, cy - r, r * 2, r * 2); using (var br = new PathGradientBrush(p) { CenterColor = Color.FromArgb(alpha, c), SurroundColors = new[] { Color.FromArgb(0, c) } }) g.FillPath(br, p); }
+        using (var pen = new Pen(c, z * 0.06f) { LineJoin = LineJoin.Round, StartCap = LineCap.Round, EndCap = LineCap.Round })
+        {
+            Func<float, float, float, float, RectangleF> R = (x, y, w, h) => new RectangleF(cx + x * z, cy + y * z, w * z, h * z);
+            Action<RectangleF, float> box = (r, rad) => { using (var p = Round(r, rad * z)) g.DrawPath(pen, p); };
+            switch (kind)
+            {
+                case "Controller":
+                    box(R(-0.48f, -0.24f, 0.96f, 0.5f), 0.25f);
+                    g.DrawLine(pen, cx - 0.3f * z, cy, cx - 0.14f * z, cy); g.DrawLine(pen, cx - 0.22f * z, cy - 0.08f * z, cx - 0.22f * z, cy + 0.08f * z);
+                    foreach (var o in new[] { new PointF(0.2f, -0.06f), new PointF(0.3f, 0.04f) }) g.DrawEllipse(pen, cx + (o.X - 0.03f) * z, cy + (o.Y - 0.03f) * z, 0.06f * z, 0.06f * z);
+                    break;
+                case "Headphones":
+                    g.DrawArc(pen, R(-0.38f, -0.42f, 0.76f, 0.76f), 180, 180);
+                    box(R(-0.44f, -0.02f, 0.18f, 0.34f), 0.08f); box(R(0.26f, -0.02f, 0.18f, 0.34f), 0.08f);
+                    break;
+                case "Speaker":
+                    box(R(-0.28f, -0.42f, 0.56f, 0.84f), 0.1f); g.DrawEllipse(pen, R(-0.17f, -0.02f, 0.34f, 0.34f)); g.DrawEllipse(pen, R(-0.06f, -0.3f, 0.12f, 0.12f));
+                    break;
+                case "Keyboard":
+                    box(R(-0.48f, -0.22f, 0.96f, 0.44f), 0.06f);
+                    for (int row = 0; row < 2; row++) for (int k = 0; k < 6; k++) g.DrawLine(pen, cx + (-0.36f + k * 0.144f) * z, cy + (-0.08f + row * 0.1f) * z, cx + (-0.34f + k * 0.144f) * z, cy + (-0.08f + row * 0.1f) * z);
+                    g.DrawLine(pen, cx - 0.2f * z, cy + 0.12f * z, cx + 0.2f * z, cy + 0.12f * z);
+                    break;
+                case "Mouse":
+                    box(R(-0.2f, -0.36f, 0.4f, 0.72f), 0.2f); g.DrawLine(pen, cx, cy - 0.36f * z, cx, cy - 0.12f * z);
+                    break;
+                case "Phone":
+                    box(R(-0.2f, -0.42f, 0.4f, 0.84f), 0.08f); g.DrawLine(pen, cx - 0.05f * z, cy + 0.32f * z, cx + 0.05f * z, cy + 0.32f * z);
+                    break;
+                default:   // a screen
+                    box(R(-0.46f, -0.32f, 0.92f, 0.56f), 0.05f); g.DrawLine(pen, cx - 0.16f * z, cy + 0.38f * z, cx + 0.16f * z, cy + 0.38f * z);
+                    break;
+            }
+        }
     }
-    static float Key(Graphics g, string key, string what, Font f, float x, float y, float u)
+
+    // Radar in the header: rings, and a sweep while scanning
+    void Radar(Graphics g, float cx, float cy, float r, float u)
     {
-        var sz = g.MeasureString(key, f); float w = sz.Width + 24 * u;
-        Fill(g, track, new RectangleF(x, y, w, sz.Height + 6 * u), (sz.Height + 6 * u) / 2); Draw(g, key, f, ink, x + 12 * u, y + 3 * u);
-        Draw(g, what, f, mute, x + w + 10 * u, y + 3 * u);
-        return x + w + 10 * u + g.MeasureString(what, f).Width + 34 * u;
+        using (var pen = new Pen(line, 1.5f * u)) for (int i = 1; i <= 3; i++) g.DrawEllipse(pen, cx - r * i / 3, cy - r * i / 3, r * 2 * i / 3, r * 2 * i / 3);
+        if (scanning)
+        {
+            float a = (float)((DateTime.Now - scanStart).TotalSeconds * 140 % 360);
+            using (var p = new GraphicsPath()) { p.AddPie(cx - r, cy - r, r * 2, r * 2, a - 50, 50); using (var br = new PathGradientBrush(p) { CenterColor = Color.FromArgb(150, amber), SurroundColors = new[] { Color.FromArgb(0, amber) } }) g.FillPath(br, p); }
+            using (var pen = new Pen(amber, 2.5f * u)) g.DrawLine(pen, cx, cy, cx + r * (float)Math.Cos(a * Math.PI / 180), cy + r * (float)Math.Sin(a * Math.PI / 180));
+        }
+        // the devices around you, as blips
+        for (int i = 0; i < devices.Count; i++)
+        {
+            double ang = (i * 137.5) * Math.PI / 180; float dist = r * (devices[i].Connected ? 0.33f : devices[i].Paired ? 0.66f : 0.95f);
+            using (var br = new SolidBrush(devices[i].Connected ? green : devices[i].Paired ? faint : amber)) g.FillEllipse(br, cx + dist * (float)Math.Cos(ang) - 5 * u, cy + dist * (float)Math.Sin(ang) - 5 * u, 10 * u, 10 * u);
+        }
+        using (var br = new SolidBrush(ink)) g.FillEllipse(br, cx - 6 * u, cy - 6 * u, 12 * u, 12 * u);
     }
 
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias; g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-        float W = ClientSize.Width, H = ClientSize.Height, u = Math.Min(H / 1080f, W / 1920f), x0 = 120 * u, y = 76 * u;
-        if (backdrop == null || backdrop.Width != (int)W || backdrop.Height != (int)H)
+        float W = ClientSize.Width, H = ClientSize.Height, u = Math.Min(H / 1080f, W / 1920f), x0 = 110 * u;
+        Func<string, float, FontStyle, Font> F = (face, px, st) => new Font(face, px * u, st, GraphicsUnit.Pixel);
+        using (var huge = F(Face, 120, FontStyle.Bold)) using (var label = F(Face, 22, FontStyle.Regular)) using (var name = F(Face, 30, FontStyle.Bold))
+        using (var small = F(Face, 22, FontStyle.Regular)) using (var chip = F(Face, 18, FontStyle.Bold)) using (var body = F("Segoe UI", 22, FontStyle.Regular))
         {
-            if (backdrop != null) backdrop.Dispose();
-            backdrop = new Bitmap(Math.Max(1, (int)W), Math.Max(1, (int)H), System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
-            using (var bg = Graphics.FromImage(backdrop))
+            // header: big condensed word, a count line, the radar on the right
+            Draw(g, "BLUETOOTH", huge, ink, x0 - 8 * u, 50 * u);
+            int connected = devices.Count(d => d.Connected), paired = devices.Count(d => d.Paired), found = devices.Count - paired;
+            string counts = connected + " CONNECTED   ·   " + paired + " PAIRED" + (found > 0 ? "   ·   " + found + " NEARBY" : "");
+            Draw(g, counts, label, amber, x0, 205 * u);
+            Radar(g, W - x0 - 130 * u, 150 * u, 110 * u, u);
+
+            // device tiles
+            float top = 290 * u, gap = 24 * u, tw = (W - 2 * x0 - gap * (Cols - 1)) / Cols, th = 270 * u;
+            int rows = Math.Max(1, (int)((H - 170 * u - top + gap) / (th + gap)));
+            int firstRow = Math.Max(0, sel / Cols - rows + 1);
+            if (devices.Count == 0) Draw(g, busy ? "" : "Nothing paired yet. Put a device in pairing mode and press " + KX + ".", body, mute, x0, top);
+            for (int i = firstRow * Cols; i < Math.Min(devices.Count, (firstRow + rows) * Cols); i++)
             {
-                using (var br = new LinearGradientBrush(new PointF(0, 0), new PointF(0, H), bgTop, bgBottom)) bg.FillRectangle(br, 0, 0, W, H);
-                Glow(bg, accent, W * 0.78f, H * 0.5f, H * 0.75f, 34); Glow(bg, accent2, W * 0.1f, -H * 0.1f, H * 0.6f, 22);
-            }
-        }
-        g.DrawImageUnscaled(backdrop, 0, 0);
-        Func<float, Font> font = px => new Font("Segoe UI", px * u * 4 / 3f, GraphicsUnit.Pixel);
-        using (var eyebrow = new Font("Segoe UI Semibold", 15 * u * 4 / 3f, GraphicsUnit.Pixel)) using (var title = new Font("Segoe UI Light", 54 * u * 4 / 3f, GraphicsUnit.Pixel))
-        using (var f = new Font("Segoe UI Semibold", 24 * u * 4 / 3f, GraphicsUnit.Pixel)) using (var small = font(16))
-        {
-            Draw(g, "DEVICES", eyebrow, accent, x0, y);
-            Draw(g, "Bluetooth", title, ink, x0 - 6 * u, y + 26 * u);
-            float top = y + 190 * u, bottom = H - 170 * u, colW = (W - 2 * x0) * 0.62f, rowH = 96 * u;
-            int fit = Math.Max(1, (int)((bottom - top) / rowH)), first = Math.Max(0, Math.Min(sel - fit / 2, devices.Count - fit));
-            if (devices.Count == 0) Draw(g, busy ? "" : "No devices yet. Put one in pairing mode and press " + KX + " to scan.", f, mute, x0, top);
-            for (int i = first; i < Math.Min(devices.Count, first + fit); i++)
-            {
-                var d = devices[i]; bool on = i == sel; var r = new RectangleF(x0 - 30 * u, top + (i - first) * rowH, colW + 30 * u, rowH - 10 * u);
-                if (on)
-                {
-                    using (var br = new LinearGradientBrush(r, Color.FromArgb(70, accent), Color.FromArgb(14, accent2), 0f)) using (var p = Round(r, 22 * u)) g.FillPath(br, p);
-                    using (var pen = new Pen(Color.FromArgb(90, accent), 1.5f * u)) using (var p = Round(r, 22 * u)) g.DrawPath(pen, p);
-                }
-                float mid = r.Y + r.Height / 2;
-                Fill(g, d.Connected ? Color.FromArgb(80, 220, 140) : d.Paired ? faint : accent, new RectangleF(x0, mid - 6 * u, 12 * u, 12 * u), 6 * u);
-                Draw(g, d.Name, f, on ? ink : Color.FromArgb(200, 208, 220), x0 + 30 * u, mid - 34 * u);
+                var d = devices[i]; bool on = i == sel; int c = i % Cols, row = i / Cols - firstRow;
+                var r = new RectangleF(x0 + c * (tw + gap), top + row * (th + gap), tw, th);
+                Fill(g, on ? tileOn : tile, r, 14 * u);
+                if (on) Outline(g, amber, 3 * u, r, 14 * u);
+                Color state = d.Connected ? green : d.Paired ? mute : amber;
+                string st = d.Connected ? "CONNECTED" : d.Paired ? "PAIRED" : "NEW";
+                var csz = g.MeasureString(st, chip);
+                Fill(g, Color.FromArgb(d.Paired && !d.Connected ? 40 : 60, state), new RectangleF(r.Right - csz.Width - 40 * u, r.Y + 20 * u, csz.Width + 22 * u, csz.Height + 8 * u), 6 * u);
+                Draw(g, st, chip, state, r.Right - csz.Width - 29 * u, r.Y + 24 * u);
+                Glyph(g, d.Kind, r.X + 84 * u, r.Y + 96 * u, 120 * u, on ? ink : mute);
+                Draw(g, Fit(g, d.Name, name, tw - 48 * u), name, on ? ink : Color.FromArgb(222, 214, 200), r.X + 24 * u, r.Bottom - 96 * u);
                 bool twin = devices.Count(o => o.Name == d.Name) > 1;   // two pads of the same model: tell them apart
-                Draw(g, d.Kind + (twin ? "  ·  " + d.Address.ToString("X12").Substring(8) : ""), small, on ? Color.FromArgb(185, 200, 225) : faint, x0 + 31 * u, mid + 4 * u);
-                TextRight(g, d.Connected ? "Connected" : d.Paired ? "Paired" : "New", f, on ? ink : mute, r.Right - 34 * u, mid - 17 * u);
+                Draw(g, d.Kind.ToUpper() + (twin ? "  ·  " + d.Address.ToString("X12").Substring(8) : ""), small, faint, r.X + 25 * u, r.Bottom - 52 * u);
             }
+
+            // status strip and button hints
+            float sy = H - 96 * u;
+            using (var pen = new Pen(line, 1.5f * u)) g.DrawLine(pen, x0, sy - 18 * u, W - x0, sy - 18 * u);
+            string shown = status.Length > 0 ? status : scanning ? "" : "Put a device in pairing mode, press " + KX + " to look for it, then " + KA + " to pair";
+            bool bad = status.Contains("failed") || status.Contains("said no") || status.StartsWith("No ");
+            Draw(g, shown + (busy ? new string('.', 1 + (int)(DateTime.Now.Millisecond / 334)) : ""), body, bad ? red : status.Length > 0 ? ink : mute, x0, sy);
             var cur = devices.Count > sel ? devices[sel] : null;
-            string act = cur == null ? null : !cur.Paired ? "pair" : cur.IsAudio ? (cur.Connected ? "disconnect" : "connect") : null;
-            float hx = x0 + colW + 70 * u;
-            using (var big = font(22))
+            string act = cur == null ? null : !cur.Paired ? "PAIR" : cur.IsAudio ? (cur.Connected ? "DISCONNECT" : "CONNECT") : null;
+            var keys = new List<string>(); if (act != null) { keys.Add(KA); keys.Add(act); }
+            keys.AddRange(new[] { KX, "SCAN" }); if (cur != null && cur.Paired) { keys.Add(KY); keys.Add("FORGET"); } keys.AddRange(new[] { KB, "CLOSE" });
+            float kx = W - x0;
+            for (int k = keys.Count - 2; k >= 0; k -= 2)
             {
-                Draw(g, "Pairing a device", big, ink, hx, top);
-                Draw(g, "1  Put it in pairing mode (usually hold its\n    power or Bluetooth button until it blinks)\n2  Press " + KX + " to scan\n3  Pick it and press " + KA, small, mute, hx, top + 50 * u);
-                Draw(g, "Pads, keyboards and mice connect by themselves\nonce paired: just turn them on.", small, faint, hx, top + 230 * u);
+                float ww = g.MeasureString(keys[k + 1], label).Width, kw = g.MeasureString(keys[k], label).Width;
+                kx -= ww; Draw(g, keys[k + 1], label, mute, kx, sy + 2 * u);
+                kx -= kw + 10 * u; Draw(g, keys[k], label, amber, kx, sy + 2 * u);
+                kx -= 36 * u;
             }
-            if (status.Length > 0) Draw(g, status, f, status.Contains("failed") || status.Contains("said no") || status.StartsWith("No ") ? hot : ink, x0, bottom + 20 * u);
-            var keys = new List<string> { "▲ ▼", "choose" }; if (act != null) { keys.Add(KA); keys.Add(act); }
-            keys.AddRange(new[] { KX, "scan" }); if (cur != null && cur.Paired) { keys.Add(KY); keys.Add("forget"); } keys.AddRange(new[] { KB, "close" });
-            float total = 0; for (int k = 0; k < keys.Count; k += 2) total += g.MeasureString(keys[k], small).Width + 34 * u + g.MeasureString(keys[k + 1], small).Width + 34 * u;
-            float kx = W - x0 - total + 34 * u; for (int k = 0; k < keys.Count; k += 2) kx = Key(g, keys[k], keys[k + 1], small, kx, H - 76 * u, u);
         }
     }
 
