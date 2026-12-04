@@ -336,7 +336,7 @@ class Lab : Form
 
     // A setting row: Num/Lo/Hi draw a slider for numeric values.
     // A setting card: Num/Lo/Hi draw a slider, Options/Index draw preset pills.
-    class Row { public string Label, Caption, Hint; public Func<string> Value; public Action<int> Change; public Action Activate; public Func<double> Num; public double Lo, Hi; public string[] Options; public Func<int> Index; }
+    class Row { public string Label, Caption, Hint; public Func<string> Value; public Action<int> Change; public Action Activate; public Func<double> Num; public double Lo, Hi; public string[] Options; public Func<int> Index; public Func<int[]> Speakers; }
     static readonly string[] Tabs = { "Sound", "Equalizer", "Tests" };
     // Button names as printed on the pad: setup writes "xbox" or "playstation" to controller.txt
     static readonly bool Xbox = File.Exists(Path.Combine(Setup.Dir, "controller.txt")) && File.ReadAllText(Path.Combine(Setup.Dir, "controller.txt")).Trim() == "xbox";
@@ -347,16 +347,17 @@ class Lab : Form
     static readonly string[] SignalNames = { "Voices", "Wide ambience", "Bass" };
     ushort lastButtons; DateTime repeatAt = DateTime.MaxValue; int heldDir;
     static readonly string[] SpeakerNames = { "Front left", "Centre", "Front right", "Surround left", "Surround right", "Sub", "All in turn" };
+    static readonly int[][] SpeakerMap = { new[] { 0 }, new[] { 2 }, new[] { 1 }, new[] { 6, 4 }, new[] { 7, 5 }, new[] { 3 } };   // speaker test -> map positions
     static readonly uint[][] SpeakerBits = { new[] { 0x1u }, new[] { 0x4u }, new[] { 0x2u }, new[] { 0x200u, 0x10u }, new[] { 0x400u, 0x20u }, new[] { 0x8u } };
-    static readonly Color bgTop = Color.FromArgb(18, 22, 30), bgBottom = Color.FromArgb(8, 10, 14), ink = Color.FromArgb(240, 243, 247),
-        mute = Color.FromArgb(138, 149, 165), faint = Color.FromArgb(70, 80, 96), accent = Color.FromArgb(90, 169, 255), hot = Color.FromArgb(255, 110, 90),
-        card = Color.FromArgb(24, 29, 38), cardSel = Color.FromArgb(34, 43, 58), track = Color.FromArgb(44, 52, 66);
+    static readonly Color bgTop = Color.FromArgb(16, 20, 30), bgBottom = Color.FromArgb(6, 7, 11), ink = Color.FromArgb(244, 246, 250),
+        mute = Color.FromArgb(150, 160, 176), faint = Color.FromArgb(84, 94, 112), accent = Color.FromArgb(96, 165, 255), accent2 = Color.FromArgb(150, 120, 255),
+        hot = Color.FromArgb(255, 110, 90), card = Color.FromArgb(22, 27, 37), cardSel = Color.FromArgb(32, 40, 56), track = Color.FromArgb(46, 54, 70);
     volatile bool busy;
     List<Row> rows { get { return tabRows[tab]; } }
 
-    Row Level(string label, string caption, string key, double lo, double hi, double step, double reset, string unit, string hint)
+    Row Level(string label, string caption, string key, double lo, double hi, double step, double reset, string unit, string hint, int[] speakers)
     {
-        return new Row { Label = label, Caption = caption, Hint = hint, Num = () => upmix[key], Lo = lo, Hi = hi,
+        return new Row { Label = label, Caption = caption, Hint = hint, Num = () => upmix[key], Lo = lo, Hi = hi, Speakers = () => speakers,
             Value = () => unit == " dB" ? Db(upmix[key]) : upmix[key] + unit,
             Change = d => { upmix[key] = Math.Max(lo, Math.Min(hi, upmix[key] + d * step)); SaveUpmix(); },
             Activate = () => { upmix[key] = reset; SaveUpmix(); } };
@@ -367,17 +368,18 @@ class Lab : Form
         Shown += (s, e) => Cursor.Hide();   // it's driven by the controller; a parked pointer would only sit on top
         Text = "Audio Lab"; FormBorderStyle = FormBorderStyle.None; WindowState = FormWindowState.Maximized; BackColor = bgBottom; DoubleBuffered = true; KeyPreview = true; TopMost = true;
         var sound = tabRows[0];
-        sound.Add(new Row { Label = "Stereo upmix", Caption = "spreads stereo to every speaker", Options = Setup.PresetNames, Index = () => Setup.PresetIndex(upmix), Hint = "YouTube, Spotify and games are stereo; this fills the centre, surrounds and sub. Left/Right: preset, A: on/off",
+        sound.Add(new Row { Label = "Stereo upmix", Caption = "spreads stereo to every speaker", Speakers = () => new[] { 2, 3, 4, 5, 6, 7 }, Options = Setup.PresetNames, Index = () => Setup.PresetIndex(upmix), Hint = "YouTube, Spotify and games are stereo; this fills the centre, surrounds and sub. Left/Right: preset, A: on/off",
             Value = () => { if (!Setup.EapoInstalled()) return "Equalizer APO missing"; int i = Setup.PresetIndex(upmix); return i < 0 ? "Custom" : Setup.PresetNames[i]; },
             Change = d => { int i = Math.Max(0, Setup.PresetIndex(upmix)), n = Setup.PresetNames.Length; Setup.UsePreset(upmix, (i + d + n) % n); SaveUpmix(); },
             Activate = () => { upmix["on"] = upmix["on"] > 0 ? 0 : 1; SaveUpmix(); } });
-        sound.Add(Level("Centre", "voices", "center", -20, 6, 1, 0, " dB", "How much of the stereo goes to the centre speaker. A resets"));
-        sound.Add(Level("Surrounds", "ambience", "surround", -20, 6, 1, 0, " dB", "How much goes to the side and rear speakers. A resets"));
-        sound.Add(Level("Sub", "bass", "sub", -20, 6, 1, 0, " dB", "How much bass goes to the sub. A resets"));
-        sound.Add(Level("Surround delay", "keeps voices up front", "delay", 0, 30, 1, 12, " ms", "Delaying the surrounds keeps voices anchored to the front. A resets to 12 ms"));
-        sound.Add(Level("Sub crossover", "where the sub takes over", "crossover", 40, 200, 10, 100, " Hz", "Highest pitch the upmix sends to the sub. A resets to 100 Hz"));
+        int[] surrounds = { 4, 5, 6, 7 }, centre = { 2 }, subw = { 3 };
+        sound.Add(Level("Centre", "voices", "center", -20, 6, 1, 0, " dB", "How much of the stereo goes to the centre speaker. A resets", centre));
+        sound.Add(Level("Surrounds", "ambience", "surround", -20, 6, 1, 0, " dB", "How much goes to the side and rear speakers. A resets", surrounds));
+        sound.Add(Level("Sub", "bass", "sub", -20, 6, 1, 0, " dB", "How much bass goes to the sub. A resets", subw));
+        sound.Add(Level("Surround delay", "keeps voices up front", "delay", 0, 30, 1, 12, " ms", "Delaying the surrounds keeps voices anchored to the front. A resets to 12 ms", surrounds));
+        sound.Add(Level("Sub crossover", "where the sub takes over", "crossover", 40, 200, 10, 100, " Hz", "Highest pitch the upmix sends to the sub. A resets to 100 Hz", subw));
         var tests = tabRows[2];
-        tests.Add(new Row { Label = "Speaker test", Caption = "a burst of noise on one speaker", Value = () => SpeakerNames[speaker], Change = d => speaker = (speaker + d + SpeakerNames.Length) % SpeakerNames.Length, Activate = TestSpeaker, Hint = "Left/Right picks a speaker, A plays it" });
+        tests.Add(new Row { Label = "Speaker test", Caption = "a burst of noise on one speaker", Speakers = () => speaker < 6 ? SpeakerMap[speaker] : new[] { 0, 1, 2, 3, 4, 5, 6, 7 }, Value = () => SpeakerNames[speaker], Change = d => speaker = (speaker + d + SpeakerNames.Length) % SpeakerNames.Length, Activate = TestSpeaker, Hint = "Left/Right picks a speaker, A plays it" });
         tests.Add(new Row { Label = "Compare upmix", Caption = "upmix off and on every 4 s", Value = () => SignalNames[signal], Change = d => signal = (signal + d + SignalNames.Length) % SignalNames.Length, Activate = Compare, Hint = "Plays a stereo test sound, switching the upmix off and on every 4 s" });
         tests.Add(new Row { Label = "Check upmix", Caption = "measures which speakers get sound", Value = () => "6 s, automatic", Activate = () => Busy("Checking the upmix...", () => { var r = new List<string>(); Setup.CheckUpmix(upmix, r); return string.Join("\n", r); }), Hint = "Plays stereo with and without the upmix and checks which speakers got sound" });
         tests.Add(new Row { Label = "Lip-sync clip", Caption = "the beep should land on the flash", Value = () => "flash + beep", Activate = PlayClip, Hint = "Plays full screen; the beep should land on the flash" });
@@ -493,142 +495,159 @@ class Lab : Form
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias; g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-        float W = ClientSize.Width, H = ClientSize.Height, u = Math.Min(H / 1080f, W / 1920f), x0 = 110 * u, y = 70 * u;
+        float W = ClientSize.Width, H = ClientSize.Height, u = Math.Min(H / 1080f, W / 1920f), x0 = 120 * u, y = 76 * u;
         using (var bg = new LinearGradientBrush(new PointF(0, 0), new PointF(0, H), bgTop, bgBottom)) g.FillRectangle(bg, 0, 0, W, H);
-        using (var glow = new GraphicsPath())
+        Glow(g, accent, W * 0.78f, H * 0.5f, H * 0.75f, 34);
+        Glow(g, accent2, W * 0.1f, -H * 0.1f, H * 0.6f, 22);
+        using (var eyebrow = new Font("Segoe UI Semibold", 15 * u * 4 / 3f, GraphicsUnit.Pixel)) using (var title = new Font("Segoe UI Light", 54 * u * 4 / 3f, GraphicsUnit.Pixel))
+        using (var tabF = new Font("Segoe UI Semibold", 21 * u * 4 / 3f, GraphicsUnit.Pixel)) using (var f = new Font("Segoe UI Semibold", 24 * u * 4 / 3f, GraphicsUnit.Pixel))
+        using (var cap = new Font("Segoe UI", 16 * u * 4 / 3f, GraphicsUnit.Pixel)) using (var fv = new Font("Segoe UI Semibold", 24 * u * 4 / 3f, GraphicsUnit.Pixel))
+        using (var small = new Font("Segoe UI", 16 * u * 4 / 3f, GraphicsUnit.Pixel))
         {
-            glow.AddEllipse(-W * 0.2f, -H * 0.6f, W * 0.9f, H * 1.1f);
-            using (var pg = new PathGradientBrush(glow) { CenterColor = Color.FromArgb(40, accent), SurroundColors = new[] { Color.FromArgb(0, accent) } }) g.FillPath(pg, glow);
-        }
-        using (var title = new Font("Segoe UI Semibold", 50 * u * 4 / 3f, GraphicsUnit.Pixel)) using (var sub = new Font("Segoe UI", 20 * u * 4 / 3f, GraphicsUnit.Pixel)) using (var tabF = new Font("Segoe UI Semibold", 22 * u * 4 / 3f, GraphicsUnit.Pixel))
-        using (var f = new Font("Segoe UI Semibold", 25 * u * 4 / 3f, GraphicsUnit.Pixel)) using (var cap = new Font("Segoe UI", 17 * u * 4 / 3f, GraphicsUnit.Pixel)) using (var fv = new Font("Segoe UI Semibold", 25 * u * 4 / 3f, GraphicsUnit.Pixel)) using (var small = new Font("Segoe UI", 17 * u * 4 / 3f, GraphicsUnit.Pixel))
-        {
-            Draw(g, "Audio Lab", title, ink, x0 - 6 * u, y);
-            Draw(g, "Upmix, equalizer and speaker tests for " + System.Text.RegularExpressions.Regex.Replace(Audio.DefaultName().Split('(')[0], @"^\s*\d+\s*-\s*", "").Trim(), sub, mute, x0, y + 84 * u);
+            Draw(g, "AUDIO LAB  ·  " + System.Text.RegularExpressions.Regex.Replace(Audio.DefaultName().Split('(')[0], @"^\s*\d+\s*-\s*", "").Trim().ToUpper(), eyebrow, accent, x0, y);
+            Draw(g, Tabs[tab], title, ink, x0 - 6 * u, y + 26 * u);
 
-            // tabs, right-aligned with LB / RB caps either side
-            float tx = W - x0, ty = y + 22 * u; var widths = Tabs.Select(t => g.MeasureString(t, tabF).Width + 56 * u).ToArray();
-            tx -= widths.Sum() + 12 * u * (Tabs.Length - 1) + 120 * u;
-            float kw; Pill(g, KL, small, track, mute, tx, ty + 12 * u, 12 * u, 3 * u, out kw); tx += 60 * u;
-            Fill(g, card, new RectangleF(tx - 8 * u, ty - 8 * u, widths.Sum() + 12 * u * (Tabs.Length - 1) + 16 * u, 74 * u), 37 * u);
+            // tabs: text with an underline, L1 / R1 caps either side
+            float tx = W - x0, ty = y + 50 * u; var widths = Tabs.Select(t => g.MeasureString(t, tabF).Width).ToArray();
+            tx -= widths.Sum() + 44 * u * (Tabs.Length - 1) + 140 * u;
+            float kw; Pill(g, KL, small, track, mute, tx, ty + 4 * u, 12 * u, 3 * u, out kw); tx += kw + 30 * u;
             for (int i = 0; i < Tabs.Length; i++)
             {
-                var r = new RectangleF(tx, ty, widths[i], 58 * u);
-                if (i == tab) Fill(g, accent, r, 29 * u);
-                Draw(g, Tabs[i], tabF, i == tab ? bgBottom : mute, tx + 28 * u, ty + 12 * u); tx += widths[i] + 12 * u;
+                Draw(g, Tabs[i], tabF, i == tab ? ink : faint, tx, ty);
+                if (i == tab) Fill(g, accent, new RectangleF(tx + 2 * u, ty + 48 * u, widths[i] - 4 * u, 4 * u), 2 * u);
+                tx += widths[i] + 44 * u;
             }
-            Pill(g, KR, small, track, mute, tx + 8 * u, ty + 12 * u, 12 * u, 3 * u, out kw);
+            Pill(g, KR, small, track, mute, tx - 14 * u, ty + 4 * u, 12 * u, 3 * u, out kw);
 
-            float top = y + 170 * u, bottom = H - 170 * u, colW = (W - 2 * x0) * 0.6f;
-            string hint;
-            if (rows == null) hint = DrawEq(g, new RectangleF(x0, top, colW, bottom - top), u, cap, fv);
+            float top = y + 190 * u, bottom = H - 150 * u;
+            string hint; int[] lit = null;
+            if (rows == null) hint = DrawEq(g, new RectangleF(x0, top, W - 2 * x0, bottom - top), u, small, fv);
             else
             {
-                float gap = 16 * u, rowH = Math.Min(112 * u, (bottom - top - gap * (rows.Count - 1)) / rows.Count);
+                float colW = (W - 2 * x0) * 0.52f, rowH = Math.Min(104 * u, (bottom - top) / rows.Count);
                 for (int i = 0; i < rows.Count; i++)
                 {
-                    var row = rows[i]; bool on = i == sel; var r = new RectangleF(x0, top + i * (rowH + gap), colW, rowH);
-                    Fill(g, on ? cardSel : card, r, 20 * u);
-                    if (on) using (var pen = new Pen(Color.FromArgb(150, accent), 2 * u)) using (var path = Round(r, 20 * u)) g.DrawPath(pen, path);
-                    float ly = r.Y + rowH / 2 - (row.Caption != null ? 36 * u : 18 * u);
-                    Draw(g, row.Label, f, on ? ink : Color.FromArgb(205, 212, 222), r.X + 34 * u, ly);
-                    if (row.Caption != null) Draw(g, row.Caption, cap, mute, r.X + 35 * u, ly + 40 * u);
-                    float right = r.Right - 34 * u, mid = r.Y + rowH / 2;
-                    if (row.Options != null)   // preset pills, the current one filled
+                    var row = rows[i]; bool on = i == sel; var r = new RectangleF(x0 - 30 * u, top + i * rowH, colW + 30 * u, rowH - 8 * u);
+                    float mid = r.Y + r.Height / 2, lx = x0, right = r.Right - 30 * u;
+                    if (on)
                     {
-                        int cur = row.Index(); float px = right;
-                        for (int k = row.Options.Length - 1; k >= 0; k--)
+                        using (var br = new LinearGradientBrush(r, Color.FromArgb(70, accent), Color.FromArgb(14, accent2), 0f)) using (var p = Round(r, 22 * u)) g.FillPath(br, p);
+                        using (var pen = new Pen(Color.FromArgb(90, accent), 1.5f * u)) using (var p = Round(r, 22 * u)) g.DrawPath(pen, p);
+                    }
+                    else if (i > 0 && i != sel + 1) Fill(g, Color.FromArgb(18, 255, 255, 255), new RectangleF(lx, r.Y - 4 * u, colW - 30 * u, 1.2f * u), 0.6f * u);
+                    Draw(g, row.Label, f, on ? ink : Color.FromArgb(200, 208, 220), lx, mid - (row.Caption != null ? 34 * u : 17 * u));
+                    if (row.Caption != null) Draw(g, row.Caption, cap, on ? Color.FromArgb(185, 200, 225) : faint, lx + 1 * u, mid + 4 * u);
+                    if (row.Options != null)
+                    {
+                        int cur = row.Index();
+                        if (!on) TextRight(g, cur < 0 ? "Custom" : row.Options[cur], fv, mute, right, mid - 17 * u);
+                        else
                         {
-                            float pw = g.MeasureString(row.Options[k], small).Width + 36 * u; px -= pw;
-                            var pr = new RectangleF(px, mid - 22 * u, pw, 44 * u);
-                            Fill(g, k == cur ? (on ? accent : faint) : track, pr, 22 * u);
-                            Draw(g, row.Options[k], small, k == cur ? (on ? bgBottom : ink) : mute, px + 18 * u, mid - 13 * u);
-                            px -= 10 * u;
+                            float px = right;
+                            for (int k = row.Options.Length - 1; k >= 0; k--)
+                            {
+                                float pw = g.MeasureString(row.Options[k], small).Width + 32 * u; px -= pw;
+                                Fill(g, k == cur ? ink : Color.FromArgb(40, 255, 255, 255), new RectangleF(px, mid - 21 * u, pw, 42 * u), 21 * u);
+                                Draw(g, row.Options[k], small, k == cur ? bgBottom : ink, px + 16 * u, mid - 12 * u);
+                                px -= 8 * u;
+                            }
                         }
-                        if (cur < 0) TextRight(g, "Custom", small, mute, px - 6 * u, mid - 13 * u);
                     }
-                    else if (row.Num != null)   // slider with the value beside it
+                    else if (row.Num != null)
                     {
-                        float sw = colW * 0.34f, sx = right - sw, frac = (float)((row.Num() - row.Lo) / (row.Hi - row.Lo));
-                        Fill(g, track, new RectangleF(sx, mid - 4 * u, sw, 8 * u), 4 * u);
-                        Fill(g, on ? accent : faint, new RectangleF(sx, mid - 4 * u, sw * frac, 8 * u), 4 * u);
-                        if (on) Fill(g, Color.FromArgb(60, accent), new RectangleF(sx + sw * frac - 20 * u, mid - 20 * u, 40 * u, 40 * u), 20 * u);
-                        Fill(g, on ? ink : mute, new RectangleF(sx + sw * frac - 12 * u, mid - 12 * u, 24 * u, 24 * u), 12 * u);
-                        TextRight(g, row.Value(), fv, on ? ink : mute, sx - 30 * u, mid - 18 * u);
+                        float sw = colW * 0.3f, sx = right - sw, frac = (float)((row.Num() - row.Lo) / (row.Hi - row.Lo));
+                        if (on)
+                        {
+                            Fill(g, Color.FromArgb(50, 255, 255, 255), new RectangleF(sx, mid - 3 * u, sw, 6 * u), 3 * u);
+                            Fill(g, ink, new RectangleF(sx, mid - 3 * u, sw * frac, 6 * u), 3 * u);
+                            Fill(g, ink, new RectangleF(sx + sw * frac - 11 * u, mid - 11 * u, 22 * u, 22 * u), 11 * u);
+                            TextRight(g, row.Value(), fv, ink, sx - 26 * u, mid - 17 * u);
+                        }
+                        else TextRight(g, row.Value(), fv, mute, right, mid - 17 * u);
                     }
-                    else TextRight(g, row.Value(), fv, on ? ink : mute, right, mid - 18 * u);
+                    else TextRight(g, row.Value(), fv, on ? ink : mute, right, mid - 17 * u);
                 }
-                hint = rows[sel].Hint;
+                hint = rows[sel].Hint; if (rows[sel].Speakers != null) lit = rows[sel].Speakers();
+                float mx = x0 + colW + 60 * u;
+                DrawSpeakers(g, new RectangleF(mx, top - 20 * u, W - x0 - mx, bottom - top + 20 * u), u, small, lit);
             }
-            Draw(g, System.Text.RegularExpressions.Regex.Replace(hint ?? "", @"\bA\b", KA), small, mute, x0, bottom + 26 * u);
-            if (status.Length > 0) Draw(g, status, small, status.StartsWith("FAIL") || status.Contains("could not") ? hot : ink, x0, bottom + 60 * u);
-            float kx = x0, ky = H - 74 * u;
-            if (rows == null) { kx = Key(g, "◀ ▶", "band", small, kx, ky, u); kx = Key(g, "▲ ▼", "level", small, kx, ky, u); kx = Key(g, KA, "reset band", small, kx, ky, u); kx = Key(g, KX + "  " + KY, "tone preset", small, kx, ky, u); }
-            else { kx = Key(g, "▲ ▼", "choose", small, kx, ky, u); kx = Key(g, "◀ ▶", "change", small, kx, ky, u); kx = Key(g, KA, "select or reset", small, kx, ky, u); }
-            kx = Key(g, KL + " " + KR, "tabs", small, kx, ky, u); Key(g, KB, "close", small, kx, ky, u);
-            DrawSpeakers(g, new RectangleF(x0 + colW + 36 * u, top, W - x0 - (x0 + colW + 36 * u), bottom - top), u, cap, fv);
+            Draw(g, System.Text.RegularExpressions.Regex.Replace(hint ?? "", @"\bA\b", KA), small, mute, x0, bottom + 22 * u);
+            if (status.Length > 0) Draw(g, status, small, status.StartsWith("FAIL") || status.Contains("could not") ? hot : ink, x0, bottom + 54 * u);
+            // button hints, bottom right
+            var keys = rows == null
+                ? new[] { "◀ ▶", "band", "▲ ▼", "level", KA, "reset band", KX + "  " + KY, "tone", KB, "close" }
+                : new[] { "▲ ▼", "choose", "◀ ▶", "change", KA, "select / reset", KB, "close" };
+            float total = 0; for (int k = 0; k < keys.Length; k += 2) total += g.MeasureString(keys[k], small).Width + 24 * u + 10 * u + g.MeasureString(keys[k + 1], small).Width + 34 * u;
+            float kx = W - x0 - total + 34 * u, ky = H - 76 * u;
+            for (int k = 0; k < keys.Length; k += 2) kx = Key(g, keys[k], keys[k + 1], small, kx, ky, u);
         }
+    }
+
+    static void Glow(Graphics g, Color c, float cx, float cy, float r, int alpha)
+    {
+        using (var p = new GraphicsPath()) { p.AddEllipse(cx - r, cy - r, r * 2, r * 2); using (var br = new PathGradientBrush(p) { CenterColor = Color.FromArgb(alpha, c), SurroundColors = new[] { Color.FromArgb(0, c) } }) g.FillPath(br, p); }
     }
 
     string DrawEq(Graphics g, RectangleF area, float u, Font small, Font fv)
     {
         int ti = Setup.ToneIndex(upmix);
-        Fill(g, card, area, 20 * u);
-        // tone presets as pills along the top
-        float px = area.X + 34 * u, py = area.Y + 30 * u;
-        Draw(g, "Tone", fv, ink, px, py); px += g.MeasureString("Tone", fv).Width + 24 * u;
+        float px = area.X, py = area.Y;
+        Draw(g, "Tone", fv, ink, px, py); px += g.MeasureString("Tone", fv).Width + 28 * u;
         for (int k = 0; k < Setup.ToneNames.Length; k++)
         {
-            float w; Pill(g, Setup.ToneNames[k], small, k == ti ? accent : track, k == ti ? bgBottom : mute, px, py + 2 * u, 18 * u, 8 * u, out w); px += w + 10 * u;
+            float w; Pill(g, Setup.ToneNames[k], small, k == ti ? ink : Color.FromArgb(34, 255, 255, 255), k == ti ? bgBottom : ink, px, py + 2 * u, 20 * u, 8 * u, out w); px += w + 10 * u;
         }
-        if (ti < 0) Draw(g, "Custom", small, mute, px + 6 * u, py + 10 * u);
-        float gx = area.X + 90 * u, gw = area.Width - 140 * u, gy = area.Y + 150 * u, gh = area.Height - 250 * u, cw = gw / 10, mid = gy + gh / 2;
-        using (var pen = new Pen(track, 1.5f * u)) { g.DrawLine(pen, gx, mid, gx + gw, mid); pen.DashStyle = DashStyle.Dot; g.DrawLine(pen, gx, gy, gx + gw, gy); g.DrawLine(pen, gx, gy + gh, gx + gw, gy + gh); }
-        TextRight(g, "+12", small, faint, gx - 10 * u, gy - 12 * u); TextRight(g, "0", small, faint, gx - 10 * u, mid - 12 * u); TextRight(g, "-12", small, faint, gx - 10 * u, gy + gh - 12 * u);
+        if (ti < 0) Draw(g, "Custom", small, mute, px + 8 * u, py + 10 * u);
+        TextRight(g, KX + "  " + KY + "  to change", small, faint, area.Right, py + 10 * u);
+        float gx = area.X + 60 * u, gw = area.Width - 60 * u, gy = area.Y + 150 * u, gh = area.Height - 240 * u, cw = gw / 10, mid = gy + gh / 2;
+        using (var pen = new Pen(Color.FromArgb(40, 255, 255, 255), 1.2f * u)) { g.DrawLine(pen, gx, mid, gx + gw, mid); pen.DashStyle = DashStyle.Dot; g.DrawLine(pen, gx, gy, gx + gw, gy); g.DrawLine(pen, gx, gy + gh, gx + gw, gy + gh); }
+        TextRight(g, "+12", small, faint, gx - 12 * u, gy - 12 * u); TextRight(g, "0", small, faint, gx - 12 * u, mid - 12 * u); TextRight(g, "-12", small, faint, gx - 12 * u, gy + gh - 12 * u);
         var pts = new PointF[10];
         for (int j = 0; j < 10; j++) pts[j] = new PointF(gx + cw * j + cw / 2, mid - (float)(upmix["eq" + j] / 12) * gh / 2);
-        // filled curve under the line
+        float sx = pts[band].X;
+        using (var br = new LinearGradientBrush(new RectangleF(sx - cw / 2, gy - 60 * u, cw, gh + 130 * u), Color.FromArgb(0, accent), Color.FromArgb(50, accent), 90f))
+            g.FillRectangle(br, sx - cw / 2 + 8 * u, gy - 60 * u, cw - 16 * u, gh + 130 * u);
         using (var path = new GraphicsPath())
         {
-            path.AddCurve(pts, 0.4f); path.AddLine(pts[9], new PointF(pts[9].X, mid)); path.AddLine(new PointF(pts[9].X, mid), new PointF(pts[0].X, mid)); path.CloseFigure();
-            using (var br = new SolidBrush(Color.FromArgb(40, accent))) g.FillPath(br, path);
+            path.AddCurve(pts, 0.4f); path.AddLine(pts[9], new PointF(pts[9].X, gy + gh)); path.AddLine(new PointF(pts[9].X, gy + gh), new PointF(pts[0].X, gy + gh)); path.CloseFigure();
+            using (var br = new LinearGradientBrush(new RectangleF(gx, gy, gw, gh), Color.FromArgb(70, accent), Color.FromArgb(0, accent2), 90f)) g.FillPath(br, path);
         }
-        using (var pen = new Pen(accent, 3 * u)) g.DrawCurve(pen, pts, 0.4f);
+        using (var pen = new Pen(accent, 3.5f * u)) g.DrawCurve(pen, pts, 0.4f);
         for (int j = 0; j < 10; j++)
         {
-            float cx = pts[j].X, vy = pts[j].Y; bool on = j == band;
-            if (on) { Fill(g, Color.FromArgb(90, cardSel), new RectangleF(cx - cw / 2 + 6 * u, gy - 50 * u, cw - 12 * u, gh + 120 * u), 16 * u); using (var pen = new Pen(Color.FromArgb(120, accent), 2 * u)) using (var p = Round(new RectangleF(cx - cw / 2 + 6 * u, gy - 50 * u, cw - 12 * u, gh + 120 * u), 16 * u)) g.DrawPath(pen, p); }
-            if (on) Fill(g, Color.FromArgb(70, accent), new RectangleF(cx - 22 * u, vy - 22 * u, 44 * u, 44 * u), 22 * u);
-            Fill(g, on ? ink : Color.FromArgb(200, 210, 225), new RectangleF(cx - 12 * u, vy - 12 * u, 24 * u, 24 * u), 12 * u);
+            bool on = j == band; float cx = pts[j].X, vy = pts[j].Y;
+            if (on) Fill(g, Color.FromArgb(80, accent), new RectangleF(cx - 24 * u, vy - 24 * u, 48 * u, 48 * u), 24 * u);
+            Fill(g, on ? ink : Color.FromArgb(170, 185, 205), new RectangleF(cx - (on ? 13 : 8) * u, vy - (on ? 13 : 8) * u, (on ? 26 : 16) * u, (on ? 26 : 16) * u), (on ? 13 : 8) * u);
             int hz = Setup.Bands[j]; string lab = hz < 1000 ? hz.ToString() : hz / 1000 + "k";
-            var lsz = g.MeasureString(lab, small); Draw(g, lab, small, on ? ink : mute, cx - lsz.Width / 2, gy + gh + 22 * u);
-            if (on) { string val = Db(upmix["eq" + j]); var vsz = g.MeasureString(val, small); Draw(g, val, small, ink, cx - vsz.Width / 2, gy - 42 * u); }
+            var lsz = g.MeasureString(lab, small); Draw(g, lab, small, on ? ink : faint, cx - lsz.Width / 2, gy + gh + 26 * u);
+            if (on) { string val = Db(upmix["eq" + j]); var vsz = g.MeasureString(val, fv); Draw(g, val, fv, ink, cx - vsz.Width / 2, gy - 62 * u); }
         }
         int b = Setup.Bands[band];
         return (b < 1000 ? b + " Hz" : b / 1000 + " kHz") + ": " + new[] { "rumble you feel", "deep bass", "bass punch", "warmth", "body", "presence", "voices", "clarity", "detail", "air and sparkle" }[band] + ". Shapes everything except movies sent as passthrough; boosts lower the overall level so nothing clips.";
     }
 
-    // The room from above: each speaker glows with what it's playing now (the loudest app on that channel).
-    void DrawSpeakers(Graphics g, RectangleF area, float u, Font small, Font fv)
+    // The room from above: speakers glow with what apps are playing; the ones the selected setting changes get a ring.
+    void DrawSpeakers(Graphics g, RectangleF area, float u, Font small, int[] lit)
     {
-        Fill(g, card, area, 20 * u);
-        Draw(g, "Your speakers", fv, ink, area.X + 34 * u, area.Y + 28 * u);
-        var apps = streams.Where(s => s.Name != "SoundKeepAlive" && s.Peaks.Any(p => p > 0.003f)).Select(s => s.Name).Distinct().ToList();
-        Draw(g, apps.Count == 0 ? "Nothing playing" : string.Join(", ", apps.Take(3)) + "  ·  as sent, before the upmix", small, mute, area.X + 34 * u, area.Y + 72 * u);
         var lv = new float[8];   // FL FR C LFE RL RR SL SR
         foreach (var s in streams) for (int c = 0; c < Math.Min(8, s.Channels); c++) lv[c] = Math.Max(lv[c], s.Peaks[c]);
-        float rx = area.X + 40 * u, ry = area.Y + 130 * u, rw = area.Width - 80 * u, rh = area.Height - 170 * u;
-        using (var pen = new Pen(track, 2 * u) { DashStyle = DashStyle.Dash }) using (var p = Round(new RectangleF(rx, ry, rw, rh), 24 * u)) g.DrawPath(pen, p);
-        Fill(g, faint, new RectangleF(rx + rw / 2 - 14 * u, ry + rh * 0.62f - 14 * u, 28 * u, 28 * u), 14 * u);   // you
-        var spk = new[] { Tuple.Create("FL", 0, 0.18f, 0.12f), Tuple.Create("C", 2, 0.5f, 0.08f), Tuple.Create("FR", 1, 0.82f, 0.12f), Tuple.Create("SUB", 3, 0.66f, 0.2f),
-            Tuple.Create("SL", 6, 0.08f, 0.58f), Tuple.Create("SR", 7, 0.92f, 0.58f), Tuple.Create("RL", 4, 0.26f, 0.9f), Tuple.Create("RR", 5, 0.74f, 0.9f) };
+        var apps = streams.Where(s => s.Name != "SoundKeepAlive" && s.Peaks.Any(p => p > 0.003f)).Select(s => s.Name).Distinct().ToList();
+        float side = Math.Min(area.Width, area.Height - 60 * u), rx = area.X + (area.Width - side) / 2, ry = area.Y, rw = side, rh = side;
+        using (var pen = new Pen(Color.FromArgb(30, 255, 255, 255), 1.5f * u)) { g.DrawEllipse(pen, rx + rw * 0.12f, ry + rh * 0.12f, rw * 0.76f, rh * 0.76f); g.DrawEllipse(pen, rx + rw * 0.3f, ry + rh * 0.3f, rw * 0.4f, rh * 0.4f); }
+        Fill(g, Color.FromArgb(60, 255, 255, 255), new RectangleF(rx + rw / 2 - 10 * u, ry + rh / 2 - 10 * u, 20 * u, 20 * u), 10 * u);   // you
+        var spk = new[] { Tuple.Create("FL", 0, 0.2f, 0.16f), Tuple.Create("C", 2, 0.5f, 0.06f), Tuple.Create("FR", 1, 0.8f, 0.16f), Tuple.Create("SUB", 3, 0.7f, 0.3f),
+            Tuple.Create("SL", 6, 0.06f, 0.52f), Tuple.Create("SR", 7, 0.94f, 0.52f), Tuple.Create("RL", 4, 0.24f, 0.88f), Tuple.Create("RR", 5, 0.76f, 0.88f) };
         foreach (var t in spk)
         {
-            float l = Math.Min(1f, lv[t.Item2]), cx = rx + rw * t.Item3, cy = ry + rh * t.Item4, rad = (t.Item1 == "SUB" ? 26 : 32) * u;
-            if (l > 0.003f) { float gr = rad + 30 * u * (float)Math.Sqrt(l); Fill(g, Color.FromArgb((int)(40 + 80 * l), l > 0.9f ? hot : accent), new RectangleF(cx - gr, cy - gr, gr * 2, gr * 2), gr); }
-            Fill(g, l > 0.003f ? Color.FromArgb(60, 90, 130) : track, new RectangleF(cx - rad, cy - rad, rad * 2, rad * 2), t.Item1 == "SUB" ? 8 * u : rad);
-            var sz = g.MeasureString(t.Item1, small); Draw(g, t.Item1, small, l > 0.003f ? ink : mute, cx - sz.Width / 2, cy - sz.Height / 2);
+            float l = Math.Min(1f, lv[t.Item2]), cx = rx + rw * t.Item3, cy = ry + rh * t.Item4, rad = (t.Item1 == "SUB" ? 30 : 38) * u;
+            bool sel = lit != null && lit.Contains(t.Item2);
+            if (l > 0.003f) Glow(g, l > 0.9f ? hot : accent, cx, cy, rad + 50 * u * (float)Math.Sqrt(l), (int)(90 + 120 * l));
+            Fill(g, sel ? Color.FromArgb(56, 72, 104) : card, new RectangleF(cx - rad, cy - rad, rad * 2, rad * 2), t.Item1 == "SUB" ? 12 * u : rad);
+            using (var pen = new Pen(sel ? accent : Color.FromArgb(40, 255, 255, 255), (sel ? 3 : 1.5f) * u)) using (var p = Round(new RectangleF(cx - rad, cy - rad, rad * 2, rad * 2), t.Item1 == "SUB" ? 12 * u : rad)) g.DrawPath(pen, p);
+            var sz = g.MeasureString(t.Item1, small); Draw(g, t.Item1, small, sel || l > 0.003f ? ink : mute, cx - sz.Width / 2, cy - sz.Height / 2);
         }
+        string what = apps.Count == 0 ? "Nothing playing" : string.Join(", ", apps.Take(3)) + "  ·  as sent, before the upmix";
+        var wsz = g.MeasureString(what, small); Draw(g, what, small, faint, rx + (rw - wsz.Width) / 2, ry + rh + 16 * u);
     }
 
     [STAThread]
