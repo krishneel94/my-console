@@ -30,6 +30,10 @@ You can run setup again whenever you like. It skips whatever is already done. To
 Open Playnite > Media > Update my-console. It installs the newest release and keeps your answers and anything you
 changed on the PC. It runs as a scheduled task, so there's no admin prompt.
 
+Setup installs the exact app and driver versions tested for each release (listed under `pinned` and
+`playnite_addons` in `defaults.psd1`), and checks each file's sha256 before running it. Apps already on the PC are
+left as they are. To take the newest releases instead, set `"pinned": {}` in your settings.
+
 ## What it sets up
 
 ### Boot
