@@ -45,9 +45,16 @@ Step 'Spotify' {
 Step 'On-screen keyboard (L3+View) and Spotify button card' {
     if (-not $Cfg.keyboard) { Skip 'off'; return }
     Protect-Dir 'C:\ProgramData\ConsolePad'
+    $stamp = 'C:\ProgramData\ConsolePad\ConsolePad.exe.sha256'; $was = Get-Content $stamp -ErrorAction SilentlyContinue
     Build-CSharp "$Root\files\apps\ConsolePad.cs" 'C:\ProgramData\ConsolePad\ConsolePad.exe' $forms
     $flags = @(if ($Cfg.controller -ne 'xbox') { '--playstation' }) + @(if ($Cfg.spotify -and $Cfg.spotify_card) { '--spotify' })
     Set-LogonTask 'Console Pad' 'C:\ProgramData\ConsolePad\ConsolePad.exe' ($flags -join ' ') 10
+    # a copy left running is now ConsolePad.exe.old, which JoyXoff's keyboard profile doesn't match: restart it
+    if ((Get-Content $stamp) -ne $was -and (Get-Process ConsolePad -ErrorAction SilentlyContinue)) {
+        Stop-Process -Name ConsolePad -Force; Start-ScheduledTask 'Console Pad'
+    }
+    # Windows' touch keyboard pops up over text boxes when no keyboard is plugged in; this one replaces it
+    Use-UserHive { param($U) foreach ($n in 'TouchKeyboardTapInvoke', 'EnableDesktopModeAutoInvoke') { Set-Reg "$U\Software\Microsoft\TabletTip\1.7" $n 0 } }
 }
 
 Step 'Spotify allowed on private networks' {
