@@ -33,7 +33,8 @@ Step 'Soundbar stays on while nothing plays' {
     if (-not ($Cfg.sound -and $Cfg.keep_soundbar_awake)) { Skip 'off'; return }
     Protect-Dir 'C:\ProgramData\SoundKeepAlive'
     Build-CSharp "$Root\files\apps\SoundKeepAlive.cs" 'C:\ProgramData\SoundKeepAlive\SoundKeepAlive.exe'
-    Set-LogonTask 'Soundbar Keep-Alive' 'C:\ProgramData\SoundKeepAlive\SoundKeepAlive.exe' '' 20
+    $stop = if ($Cfg.sleep -and $Cfg.sleep_minutes -gt 1) { "$($Cfg.sleep_minutes - 1)" } else { '' }   # let the PC sleep on time
+    Set-LogonTask 'Soundbar Keep-Alive' 'C:\ProgramData\SoundKeepAlive\SoundKeepAlive.exe' $stop 20
 }
 
 Step 'Dolby Access (Dolby Atmos for Home Theater)' {
