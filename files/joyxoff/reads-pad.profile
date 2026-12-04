@@ -1,7 +1,5 @@
-# Reads the controller itself: JoyXoff only adds its keyboard (L3+X) and the guide button, so presses don't count twice
-target process
-path C:\ProgramData\AudioLab\AudioLab.exe
-name Audio Lab
+# Body of the profile for apps that read the controller themselves (Media tiles with "pad": true): JoyXoff adds only
+# its keyboard (L3+X) and the guide button, so presses don't count twice.
 mod+Back = nothing (repeat)
 mod+X = show keyboard
 L3 = modifier

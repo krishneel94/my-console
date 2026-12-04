@@ -6,13 +6,18 @@ $jxExe = "${env:ProgramFiles(x86)}\Joyxoff\Joyxoff.exe"
 Step 'JoyXoff profiles' {
     if (-not ($Cfg.joyxoff -and (Test-Path $jxExe))) { Skip 'JoyXoff is off or not installed'; return }
     . "$Root\lib\joyxoff.ps1"
-    $files = @{}; foreach ($d in "$Root\files\joyxoff", "$Data\joyxoff") { Get-ChildItem "$d\*.txt" -ErrorAction SilentlyContinue | ForEach-Object { $files[$_.Name] = $_.FullName } }
+    $profiles = @{}; foreach ($d in "$Root\files\joyxoff", "$Data\joyxoff") { Get-ChildItem "$d\*.txt" -ErrorAction SilentlyContinue | ForEach-Object { $profiles[$_.Name] = @(Get-Content $_.FullName) } }
+    # Media tiles marked "pad": true read the controller themselves, so their app gets JoyXoff's keyboard and guide button only
+    $padApp = @(Get-Content "$Root\files\joyxoff\reads-pad.profile")
+    foreach ($list in "$Root\files\playnite\ConsoleMedia\entries.json", "$Data\media.json") {
+        if (Test-Path $list) { foreach ($e in (Get-Content $list -Raw | ConvertFrom-Json) | Where-Object pad) { $profiles["tile $($e.name)"] = @('target process', "path $($e.path)", "name $($e.name)") + $padApp } }
+    }
     $tmp = "$env:TEMP\my-console-joyx"; New-Item -ItemType Directory $tmp -Force | Out-Null
     $jx = { param([string[]]$a) Start-Process $jxExe -ArgumentList $a -Wait -WindowStyle Hidden }
-    foreach ($f in $files.Values | Sort-Object) {
-        $lines = Get-Content $f
+    foreach ($name in $profiles.Keys | Sort-Object) {
+        $lines = $profiles[$name]
         $field = { param($n) foreach ($l in $lines) { if ($l -match "^$n (.+)") { return $Matches[1] } }; '' }
-        $path = (& $field path).Replace('%APPDATA%', $Roaming).Replace('%LOCALAPPDATA%', $Local)
+        $path = [Environment]::ExpandEnvironmentVariables((& $field path).Replace('%APPDATA%', $Roaming).Replace('%LOCALAPPDATA%', $Local))
         $sel = switch (& $field target) { 'desktop' { '-desktop' } 'keyboard' { '-vk' } default { "-procpath `"$path`"" } }
         if ($path -and -not (Test-Path $path)) { continue }   # the app isn't installed
         $want = ConvertTo-Joyx $lines; $have = "$tmp\have.joyx"; Remove-Item $have -ErrorAction SilentlyContinue
@@ -21,7 +26,7 @@ Step 'JoyXoff profiles' {
         elseif ([Convert]::ToBase64String([IO.File]::ReadAllBytes($have)[10..3209]) -eq [Convert]::ToBase64String($want[10..3209])) { continue }
         [IO.File]::WriteAllBytes("$tmp\want.joyx", $want)
         & $jx "-import -srcpath `"$tmp\want.joyx`" $sel"
-        "$(Split-Path $f -Leaf)"; Changed
+        $name; Changed
     }
     Remove-Item $tmp -Recurse -ErrorAction SilentlyContinue
 }
