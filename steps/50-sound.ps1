@@ -29,6 +29,13 @@ Step 'TV / soundbar output' {
     "$($tv.Name)$(if ($tv.Mat) { ', takes Dolby Atmos' } else { ', no Dolby Atmos (MAT): plain PCM' })"
 }
 
+Step 'Soundbar stays on while nothing plays' {
+    if (-not ($Cfg.sound -and $Cfg.keep_soundbar_awake)) { Skip 'off'; return }
+    Protect-Dir 'C:\ProgramData\SoundKeepAlive'
+    Build-CSharp "$Root\files\apps\SoundKeepAlive.cs" 'C:\ProgramData\SoundKeepAlive\SoundKeepAlive.exe'
+    Set-LogonTask 'Soundbar Keep-Alive' 'C:\ProgramData\SoundKeepAlive\SoundKeepAlive.exe' '' 20
+}
+
 Step 'Dolby Access (Dolby Atmos for Home Theater)' {
     if (-not ($Cfg.sound -and $tv -and $tv.Mat)) { Skip 'no Atmos output'; return }
     if (Get-AppxPackage -AllUsers DolbyLaboratories.DolbyAccess) { return }

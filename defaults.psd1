@@ -6,6 +6,7 @@
     console_name    = ''          # Solaris profile name, e.g. "Living Room"
     console_welcome = ''          # Solaris lock-screen greeting, e.g. "Welcome back"
     album_link      = ''          # shared Google Photos album for the screensaver
+    screensaver_minutes = 10      # idle minutes before the photo screensaver starts
     intro           = $false      # boot intro (assets\intro.frames, see files/apps/ConsoleIntro.cs)
     boot_logo       = $false      # boot logo (assets\bootlogo.png, HackBGRT; Secure Boot and BitLocker must be off)
     controller      = 'playstation'   # playstation (PS4/PS5/Switch pads, through DS4Windows) or xbox (any XInput pad)
@@ -26,6 +27,7 @@
     sound           = $true       # Dolby Atmos for Home Theater + Equalizer APO stereo upmix + Audio Lab
     stereo_upmix    = $true
     passthrough     = $true       # Kodi and NuvioDeck send Dolby / DTS tracks to the receiver untouched
+    keep_soundbar_awake = $true   # an inaudible sound keeps the soundbar out of standby while nothing plays
     rustdesk        = $false      # remote access (asked on the first run)
     ssh_key         = ''          # SSH public key: turns on SSH for its own key-only admin account (asked on the first run)
     ssh_user        = 'sshadmin'

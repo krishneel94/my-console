@@ -12,11 +12,11 @@
   <LightbarMode>DS4Win</LightbarMode>
   <ledAsBatteryIndicator>False</ledAsBatteryIndicator>
   <FlashType>0</FlashType>
-  <flashBatteryAt>0</flashBatteryAt>
+  <flashBatteryAt>20</flashBatteryAt>
   <touchSensitivity>100</touchSensitivity>
   <LowColor>0,0,0</LowColor>
   <ChargingColor>0,0,0</ChargingColor>
-  <FlashColor>0,0,0</FlashColor>
+  <FlashColor>255,0,0</FlashColor>
   <touchpadJitterCompensation>True</touchpadJitterCompensation>
   <lowerRCOn>False</lowerRCOn>
   <tapSensitivity>0</tapSensitivity>
