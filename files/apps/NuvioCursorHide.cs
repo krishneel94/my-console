@@ -1,9 +1,11 @@
 using System;
 using System.Diagnostics;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
 
-// Hides the mouse pointer while Nuvio or NuvioDeck is the app in front and the mouse has been still for a few seconds.
+// Hides the mouse pointer while an app driven by the controller (NuvioDeck, Playnite) is in front and the mouse has been
+// still for a few seconds.
 // Any mouse movement, or switching to another app, brings it back.
 public static class NuvioCursorHide
 {
@@ -18,7 +20,8 @@ public static class NuvioCursorHide
     const uint SPI_SETCURSORS = 0x57;
     static readonly uint[] Ids = { 32512, 32513, 32514, 32515, 32516, 32642, 32643, 32644, 32645, 32646, 32648, 32649, 32650, 32651 };
     static bool hidden;
-    static uint lastPid; static bool lastIsNuvio;
+    static readonly string[] Apps = { "Nuvio", "NuvioDeck", "Playnite.FullscreenApp" };
+    static uint lastPid; static bool lastInApp;
 
     static void Hide()
     {
@@ -36,14 +39,14 @@ public static class NuvioCursorHide
         hidden = false;
     }
 
-    static bool NuvioInFront()
+    static bool AppInFront()
     {
         uint pid; GetWindowThreadProcessId(GetForegroundWindow(), out pid);
-        if (pid == lastPid) return lastIsNuvio;
+        if (pid == lastPid) return lastInApp;
         lastPid = pid;
-        try { string n = Process.GetProcessById((int)pid).ProcessName; lastIsNuvio = n.Equals("Nuvio", StringComparison.OrdinalIgnoreCase) || n.Equals("NuvioDeck", StringComparison.OrdinalIgnoreCase); }
-        catch { lastIsNuvio = false; }
-        return lastIsNuvio;
+        try { string n = Process.GetProcessById((int)pid).ProcessName; lastInApp = Apps.Any(a => a.Equals(n, StringComparison.OrdinalIgnoreCase)); }
+        catch { lastInApp = false; }
+        return lastInApp;
     }
 
     public static void Main(string[] args)
@@ -64,7 +67,7 @@ public static class NuvioCursorHide
                 bool moved = p.X != last.X || p.Y != last.Y;
                 last = p;
                 stillFor = moved ? 0 : stillFor + 150;
-                if (moved || !NuvioInFront()) Show();
+                if (moved || !AppInFront()) Show();
                 else if (stillFor >= idleMs) Hide();
             }
         }
