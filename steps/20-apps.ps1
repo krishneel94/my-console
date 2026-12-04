@@ -7,6 +7,8 @@ Step 'Helpers (pointer auto-hide, Audio Lab, screensaver)' {
     Protect-Dir 'C:\ProgramData\AlbumScreensaver' 'hidden.txt', 'last.log'
     Build-CSharp "$Root\files\apps\NuvioCursorHide.cs" 'C:\ProgramData\NuvioCursorHide\NuvioCursorHide.exe'
     Build-CSharp "$Root\files\apps\AudioLab.cs" 'C:\ProgramData\AudioLab\AudioLab.exe' $forms
+    $c = 'C:\ProgramData\AudioLab\controller.txt'   # Audio Lab names the buttons as printed on this pad
+    if ((Get-Content $c -ErrorAction SilentlyContinue) -ne $Cfg.controller) { Set-Content $c $Cfg.controller; Changed }
     Build-CSharp "$Root\files\apps\AlbumScreensaver.cs" 'C:\ProgramData\AlbumScreensaver\AlbumScreensaver.scr' ($forms + 'System.Web.Extensions.dll')
     Set-LogonTask 'Nuvio Cursor Hide' 'C:\ProgramData\NuvioCursorHide\NuvioCursorHide.exe' '3000'
 }

@@ -95,8 +95,10 @@ too quiet to hear so the soundbar stays on; it doesn't stop the PC from sleeping
 Without an Atmos device (or with a TV that only has plain ARC, which can't carry MAT), setup only makes the TV or
 receiver the default output and the sound stays normal PCM.
 
-Audio Lab (in Media) plays a test sound on each speaker, shows what every app is sending, has upmix presets and an
-on/off comparison, checks that the upmix reaches the right speakers, and has a lip-sync clip.
+Audio Lab (in Media) plays a test sound on each speaker, shows on a map of your speakers what every app is sending, has upmix presets and an
+on/off comparison, checks that the upmix reaches the right speakers, and has a lip-sync clip. Its Equalizer tab
+(LB/RB switch tabs) has tone presets (Dialogue, Bass boost, Night, Soft treble) and a 10-band equalizer. For anything else Equalizer APO
+can do, an administrator can put its commands in `C:\ProgramData\AudioLab\custom.txt`.
 
 ### Power
 
@@ -119,7 +121,7 @@ below doesn't apply to it, and a Switch Pro pad gets the PlayStation profile unt
 | Other apps | JoyXoff: left stick moves the pointer, A clicks, B goes back. |
 | Everywhere | L3+View opens the on-screen keyboard: A types, X deletes, Y adds a space, LB/RB move the cursor, Start types it into the app and presses Enter, B closes it. L3+X opens JoyXoff's keyboard instead, which also works on the sign-in screen. |
 | Spotify | Left stick moves the pointer, A clicks, B goes back, X plays or pauses, LB/RB skip tracks, LT/RT change the volume, the right stick scrolls. Y or View opens the on-screen keyboard in Spotify's search box. A card listing these buttons shows when Spotify comes to the front; Start hides it or brings it back. |
-| Audio Lab | D-pad picks a row, left and right change it, A runs it, B closes. |
+| Audio Lab | LB/RB switch tabs, the D-pad picks and changes, A runs or resets, B closes. On the Equalizer tab, left and right pick a band, up and down set it, X and Y change the tone preset. |
 | PlayStation pad (DS4Windows) | Mute closes the app in front (Alt+F4), PS switches apps (Alt+Tab), swiping the touchpad left or right changes the volume. The pad turns itself off after 15 minutes without input to save its battery; PS wakes it. Its light flashes red when the battery is down to 20%. |
 | Photo screensaver | LB+RB together hides the photo on screen for good. |
 
