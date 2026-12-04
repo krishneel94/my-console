@@ -361,6 +361,7 @@ class Lab : Form
 
     public Lab()
     {
+        Shown += (s, e) => Cursor.Hide();   // it's driven by the controller; a parked pointer would only sit on top
         Text = "Audio Lab"; FormBorderStyle = FormBorderStyle.None; WindowState = FormWindowState.Maximized; BackColor = bgBottom; DoubleBuffered = true; KeyPreview = true; TopMost = true;
         var sound = tabRows[0];
         sound.Add(new Row { Label = "Stereo upmix", Caption = "spreads stereo to every speaker", Options = Setup.PresetNames, Index = () => Setup.PresetIndex(upmix), Hint = "YouTube, Spotify and games are stereo; this fills the centre, surrounds and sub. Left/Right: preset, A: on/off",
