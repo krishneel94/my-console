@@ -54,7 +54,8 @@
     startup_disable_common     = @()
     startup_disable_tasks      = @('OneDrive Startup Task-*')
 
-    # ---- sources (latest GitHub releases unless pinned with a url + sha256)
+    # ---- sources. Every download is pinned to a release tested on the author's PC, with the sha256 of the file.
+    #      Not pinned: the .NET runtime and Spotify (signed by Microsoft / Spotify) and Dolby Access (Microsoft Store).
     repo             = 'krishneel94/my-console'
     playnite_repo    = 'JosefNemec/Playnite'
     ds4windows_repo  = 'schmaldeo/DS4Windows'
@@ -63,11 +64,25 @@
     nuviodeck_repo   = 'kllakm/NuvioDeck'
     vacuumtube_repo  = 'shy1132/VacuumTube'
     rustdesk_repo    = 'rustdesk/rustdesk'
-    playnite_addons  = @(
-        @{ id = 'Solaris_b6e50d04-24ae-4ecd-bd3a-080367930992'; kind = 'Themes\Fullscreen'; manifest = 'https://raw.githubusercontent.com/And360red/Solaris/main/InstallerManifest.yaml' }
-        @{ id = 'ThemeOptions_904cbf3b-573f-48f8-9642-0a09d05c64ef'; kind = 'Extensions'; manifest = 'https://codeberg.org/ashpynov/ThemeOptions/raw/branch/main/ThemeOptions.yaml' }
-        @{ id = 'ExtraMetadataLoader_705fdbca-e1fc-4004-b839-1d040b8b4429'; kind = 'Extensions'; manifest = 'https://raw.githubusercontent.com/darklinkpower/PlayniteExtensionsCollection/master/manifests/Generic_ExtraMetadataLoader.yaml' }
-        @{ id = 'Extra_Metadata_tools_2e0349ed-6da2-4095-9457-4c9fb544551e'; kind = 'Extensions'; manifest = 'https://raw.githubusercontent.com/darklinkpower/PlayniteExtensionsCollection/master/manifests/Generic_ExtraMetadataTools.yaml' }
+    # GitHub release tag and sha256 of the file setup installs. A repo not listed (e.g. your own fork) gets its latest release.
+    pinned = @{
+        'JosefNemec/Playnite'  = '10.65', '99959aabf2feae11c71b8a4dbd4286f01071ed2a865b02f3c069974acf8244f1'
+        'schmaldeo/DS4Windows' = 'v3.9.9', '70c4fe79ef63c039e603e298f73dc41a971a9884348288c8a7eb9dc739c4cb9f'
+        'nefarius/ViGEmBus'    = 'v1.22.0', '89220a7865076b342892f98865f3499fb7c4cfd673159e89d352c360fd014c6a'
+        'nefarius/HidHide'     = 'v1.5.230.0', 'f4bbbcb82e6258641b887c74bc81c4c5f66e4aa811808dfc304347687b7605f6'
+        'kllakm/NuvioDeck'     = 'v0.1.36', 'cf9004b99bb0eab3d955e5bfdf9f4595c911c082aa6c9658cf098b49f6a5663a'
+        'shy1132/VacuumTube'   = 'v2.1.1', 'bb9299b7712a2d1d32c02e1165e3a6776cfa2e80dfa05e098049892decac7b1d'
+        'rustdesk/rustdesk'    = '1.4.9', 'eaedeb0088e687bf46f7c46a9c6ea5493ce51f3134dfd6acbedb47b5b9136274'
+    }
+    playnite_addons  = @(   # Solaris 1.3.10, ThemeOptions 0.32, Extra Metadata Loader 1.87, Extra Metadata Tools 2.17
+        @{ id = 'Solaris_b6e50d04-24ae-4ecd-bd3a-080367930992'; kind = 'Themes\Fullscreen'; sha256 = '14e7ba5ff53afb0d6ca2eea45b434216f8f2cdb1df9a8e9da69025ce6a7ac646'
+           url = 'https://github.com/And360red/Solaris/releases/download/v1.3.10/Solaris_b6e50d04-24ae-4ecd-bd3a-080367930992_1_3_10.pthm' }
+        @{ id = 'ThemeOptions_904cbf3b-573f-48f8-9642-0a09d05c64ef'; kind = 'Extensions'; sha256 = 'f6451acb27a403aceb248b6ed1c4840ec7a810fba61474ab21719b9ea28f1a2f'
+           url = 'https://codeberg.org/ashpynov/ThemeOptions/releases/download/v0.32/ThemeOptions_904cbf3b-573f-48f8-9642-0a09d05c64ef_0_32.pext' }
+        @{ id = 'ExtraMetadataLoader_705fdbca-e1fc-4004-b839-1d040b8b4429'; kind = 'Extensions'; sha256 = '7ff1f0bbabd3d7fd240f886b094b053a8df2135278076b80c922b48bffa6616e'
+           url = 'https://github.com/darklinkpower/PlayniteExtensionsCollection/releases/download/2026.04.11_afc951aa/ExtraMetadataLoader_705fdbca-e1fc-4004-b839-1d040b8b4429_1_87.pext' }
+        @{ id = 'Extra_Metadata_tools_2e0349ed-6da2-4095-9457-4c9fb544551e'; kind = 'Extensions'; sha256 = 'c65848287873e15ae84fa1afda74b1cb8eb67d27cd467dda282f053d030091bc'
+           url = 'https://github.com/darklinkpower/PlayniteExtensionsCollection/releases/download/2024.05.12_b43337e1/Extra_Metadata_tools_2e0349ed-6da2-4095-9457-4c9fb544551e_2_17.pext' }
     )
     equalizerapo_url    = 'https://sourceforge.net/projects/equalizerapo/files/1.4.2/EqualizerAPO-x64-1.4.2.exe/download'
     equalizerapo_sha256 = '7403be7427bbe1936a40dded082829b6e217fc4f5990fee5cba501f0ae055afa'

@@ -56,12 +56,14 @@ function Protect-Dir([string]$Path, [string[]]$UserFiles = @()) {
     }
 }
 
-# Latest GitHub release asset matching a regex, with GitHub's sha256 digest when it has one.
+# GitHub release asset matching a regex: the release pinned in settings (tag, sha256), else the latest with GitHub's digest.
 function Get-GitHubAsset([string]$Repo, [string]$Pattern) {
-    $r = Invoke-RestMethod "https://api.github.com/repos/$Repo/releases/latest" -Headers @{ 'User-Agent' = 'my-console'; Accept = 'application/vnd.github+json' }
+    $pin = $Cfg.pinned.$Repo
+    $r = Invoke-RestMethod "https://api.github.com/repos/$Repo/releases/$(if ($pin) { "tags/$($pin[0])" } else { 'latest' })" -Headers @{ 'User-Agent' = 'my-console'; Accept = 'application/vnd.github+json' }
     $a = @($r.assets | Where-Object { $_.name -match $Pattern }) | Select-Object -First 1
     if (-not $a) { throw "no asset matching $Pattern in $Repo $($r.tag_name)" }
-    [pscustomobject]@{ Url = $a.browser_download_url; Name = $a.name; Sha256 = "$($a.digest)" -replace '^sha256:', ''; Version = $r.tag_name }
+    $sha = if ($pin) { $pin[1] } else { "$($a.digest)" -replace '^sha256:', '' }
+    [pscustomobject]@{ Url = $a.browser_download_url; Name = $a.name; Sha256 = $sha; Version = $r.tag_name }
 }
 
 function Install-Exe([string]$Path, [string]$Arguments) {
