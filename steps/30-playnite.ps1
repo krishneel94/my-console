@@ -17,7 +17,7 @@ Step 'Playnite' {
         # first start goes straight to fullscreen with Solaris, no first-run wizard
         New-Item -ItemType Directory $pnData -Force | Out-Null
         @{ FirstTimeWizardComplete = $true; StartInFullscreen = $true } | ConvertTo-Json | Set-Content "$pnData\config.json" -Encoding UTF8
-        @{ Theme = $Cfg.playnite_addons[0].id; HorizontalLayout = $true } | ConvertTo-Json | Set-Content "$pnData\fullscreenConfig.json" -Encoding UTF8
+        @{ Theme = $Cfg.playnite_addons[0].id; HorizontalLayout = $true; MinimizeAfterGameStartup = $false } | ConvertTo-Json | Set-Content "$pnData\fullscreenConfig.json" -Encoding UTF8
         Give-ToUser $pnData; Changed
     }
     if (Test-Path $pnExe) { return }
