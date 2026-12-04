@@ -331,6 +331,7 @@ class Lab : Form
     [StructLayout(LayoutKind.Sequential)] struct XGAMEPAD { public ushort Buttons; public byte LT, RT; public short LX, LY, RX, RY; }
     [StructLayout(LayoutKind.Sequential)] struct XSTATE { public uint Packet; public XGAMEPAD Pad; }
     [DllImport("xinput1_4.dll", EntryPoint = "XInputGetState")] static extern int XInputGetState(int i, out XSTATE s);
+    [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
     const ushort UP = 1, DOWN = 2, LEFT = 4, RIGHT = 8, LB = 0x100, RB = 0x200, A = 0x1000, B = 0x2000, X = 0x4000, Y = 0x8000;
 
     // A setting row: Num/Lo/Hi draw a slider for numeric values.
@@ -495,8 +496,8 @@ class Lab : Form
             glow.AddEllipse(-W * 0.2f, -H * 0.6f, W * 0.9f, H * 1.1f);
             using (var pg = new PathGradientBrush(glow) { CenterColor = Color.FromArgb(40, accent), SurroundColors = new[] { Color.FromArgb(0, accent) } }) g.FillPath(pg, glow);
         }
-        using (var title = new Font("Segoe UI Semibold", 50 * u)) using (var sub = new Font("Segoe UI", 20 * u)) using (var tabF = new Font("Segoe UI Semibold", 22 * u))
-        using (var f = new Font("Segoe UI Semibold", 25 * u)) using (var cap = new Font("Segoe UI", 17 * u)) using (var fv = new Font("Segoe UI Semibold", 25 * u)) using (var small = new Font("Segoe UI", 17 * u))
+        using (var title = new Font("Segoe UI Semibold", 50 * u * 4 / 3f, GraphicsUnit.Pixel)) using (var sub = new Font("Segoe UI", 20 * u * 4 / 3f, GraphicsUnit.Pixel)) using (var tabF = new Font("Segoe UI Semibold", 22 * u * 4 / 3f, GraphicsUnit.Pixel))
+        using (var f = new Font("Segoe UI Semibold", 25 * u * 4 / 3f, GraphicsUnit.Pixel)) using (var cap = new Font("Segoe UI", 17 * u * 4 / 3f, GraphicsUnit.Pixel)) using (var fv = new Font("Segoe UI Semibold", 25 * u * 4 / 3f, GraphicsUnit.Pixel)) using (var small = new Font("Segoe UI", 17 * u * 4 / 3f, GraphicsUnit.Pixel))
         {
             Draw(g, "Audio Lab", title, ink, x0 - 6 * u, y);
             Draw(g, "Upmix, equalizer and speaker tests for " + System.Text.RegularExpressions.Regex.Replace(Audio.DefaultName().Split('(')[0], @"^\s*\d+\s*-\s*", "").Trim(), sub, mute, x0, y + 84 * u);
@@ -637,6 +638,7 @@ class Lab : Form
             var r = new List<string> { DateTime.Now.ToString("s") }; bool ok = Setup.CheckUpmix(Setup.LoadUpmix(), r);
             File.WriteAllLines(args.Length > 1 ? args[1] : Path.Combine(Setup.Dir, "selftest.txt"), r); return ok ? 0 : 1;
         }
+        SetProcessDPIAware();   // draw at the TV's real resolution instead of being stretched by Windows scaling
         Application.EnableVisualStyles(); Application.Run(new Lab()); return 0;
     }
 }
