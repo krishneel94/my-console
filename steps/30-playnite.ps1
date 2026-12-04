@@ -34,16 +34,9 @@ Step 'Playnite theme and add-ons' {
     foreach ($addon in $Cfg.playnite_addons) {
         $dest = "$pnData\$($addon.kind)\$($addon.id)"
         if (Test-Path $dest) { continue }
-        $y = (Invoke-WebRequest $addon.manifest -UseBasicParsing -UserAgent 'my-console').Content
-        $pkgs = [regex]::Matches($y, '(?ms)^\s*-\s*Version:\s*([\d.]+).*?PackageUrl:\s*(\S+)') | ForEach-Object {
-            $v = $_.Groups[1].Value; if ($v -notmatch '\.') { $v += '.0' }
-            [pscustomobject]@{ V = [version]$v; Url = $_.Groups[2].Value }
-        }
-        $pkg = $pkgs | Sort-Object V | Select-Object -Last 1
-        if (-not $pkg) { throw "no package in $($addon.manifest)" }
-        $zip = Get-Download $pkg.Url "$($addon.id)_$($pkg.V).zip"
+        $zip = Get-Download $addon.url "$(Split-Path $addon.url -Leaf).zip" $addon.sha256
         Expand-Archive $zip $dest -Force; Give-ToUser $dest; Changed
-        "$($addon.id.Split('_')[0]) $($pkg.V)"
+        $addon.id.Split('_')[0]
     }
 }
 
