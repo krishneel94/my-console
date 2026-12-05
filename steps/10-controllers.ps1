@@ -63,6 +63,17 @@ Step 'DS4Windows' {
         Copy-Item "$Root\files\ds4windows\$f" "$Roaming\DS4Windows\$f"
         & icacls "$Roaming\DS4Windows" /setowner $User.Account /T /C /Q | Out-Null; Changed
     }
+    # the pads' battery badge in Playnite reads DS4Windows' DSU server (this PC only); DS4Windows saves its settings
+    # on exit, so it has to be closed to switch the server on
+    $cfg = "$Roaming\DS4Windows\Profiles.xml"
+    if ((Get-Content $cfg -Raw) -match '<UseUDPServer>False</UseUDPServer>') {
+        $running = Get-Process DS4Windows -ErrorAction SilentlyContinue
+        Stop-App DS4Windows, viiper
+        (Get-Content $cfg -Raw) -replace '<UseUDPServer>False</UseUDPServer>', '<UseUDPServer>True</UseUDPServer>' -replace '<UDPServerListenAddress>[^<]*<', '<UDPServerListenAddress>127.0.0.1<' |
+            Set-Content $cfg -NoNewline
+        if ($running) { Start-ScheduledTask 'DS4Windows' -ErrorAction SilentlyContinue }
+        Changed
+    }
 }
 
 Step 'HidHide: allow DS4Windows, hide the controllers' {
