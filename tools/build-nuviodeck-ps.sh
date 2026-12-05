@@ -1,16 +1,18 @@
 #!/usr/bin/env bash
-# Rebuilds files/nuviodeck/hintbar/ (the PlayStation-glyph hint bar classes that files/nuviodeck/patch.ps1 swaps in)
-# when a NuvioDeck release changes ControllerHintToolbar.kt. Bump ND_TAG/ND_COMMIT/ND_JAR_SHA256/KOTLIN_* first.
+# Rebuilds a class patch that files/nuviodeck/patch.ps1 swaps into NuvioDeck: files/nuviodeck/hintbar/ (PlayStation
+# glyphs in the hint bar, ControllerHintToolbar.kt) or files/nuviodeck/hdrtitle/ ("HDR" in the window title for Smart
+# HDR Manager, NativePlayerController.kt). Rerun when a NuvioDeck release changes that file; bump
+# ND_TAG/ND_COMMIT/ND_JAR_SHA256/KOTLIN_* first.
 #
-#   tools/build-nuviodeck-ps.sh                    # base jars from NUVIODECK_HOST
+#   tools/build-nuviodeck-ps.sh [hintbar|hdrtitle] # default hintbar; base jars from NUVIODECK_HOST
 #   NUVIODECK_HOST=admin@192.168.1.80 ./build-nuviodeck-ps.sh
 #   NUVIODECK_APP_DIR=/path/to/NuvioDeck/app ./build-nuviodeck-ps.sh   # a local copy of the app\ folder
 #
 # How: a "class patch", not a full Gradle build (that needs the Android SDK, iOS/native toolchains and
-# release secrets). Only ControllerHintToolbar.kt changes (files/nuviodeck/hintbar.patch), so we
+# release secrets). Only one source file changes (files/nuviodeck/<name>.patch), so we
 #   1. take the official v0.1.36 jars (from a PC with v0.1.36 installed; the original backup is used if
 #      that PC already has the patched jar) and check the app jar's sha256,
-#   2. compile the stock v0.1.36 ControllerHintToolbar.kt with kotlinc 2.4.10 + the Compose plugin
+#   2. compile the stock v0.1.36 source file with kotlinc 2.4.10 + the Compose plugin
 #      against those jars and require the result to be byte-identical to the shipped classes,
 #   3. apply the patch, compile again, and swap only that file's classes into a copy of the shipped jar.
 # Everything else in the jar (BuildConfig, keys, resources) stays exactly as released.
@@ -25,8 +27,13 @@ ND_COMMIT=a7531a603b7636a90028b63ec092a37078c9a2db
 ND_JAR_SHA256=d49d3b7caf12b6e8e9b4b7c379800b30cc7032a06f1479a9729fbbe7ac1b81bb   # composeApp-desktop jar in the v0.1.36 MSI
 KOTLIN_VERSION=2.4.10
 KOTLIN_SHA256=473dd66c7a3ef4b182065b3da670466c1bf2773a9dbb0ed8b33a39fe9d4f876d
-SRC_FILE=composeApp/src/commonMain/kotlin/com/nuvio/app/controller/ControllerHintToolbar.kt
-PATCH=$repo/files/nuviodeck/hintbar.patch
+NAME=${1:-hintbar}
+case $NAME in
+  hintbar)  SRC_FILE=composeApp/src/commonMain/kotlin/com/nuvio/app/controller/ControllerHintToolbar.kt ;;
+  hdrtitle) SRC_FILE=composeApp/src/desktopMain/kotlin/com/nuvio/app/features/player/desktop/NativePlayerController.kt ;;
+  *) echo "usage: $0 [hintbar|hdrtitle]" >&2; exit 1 ;;
+esac
+PATCH=$repo/files/nuviodeck/$NAME.patch
 OUT_DIR=$repo/files/build
 WORK=$OUT_DIR/nuviodeck-ps-work
 mkdir -p "$WORK"
@@ -66,8 +73,8 @@ SRC=$WORK/src
 if [ ! -d "$SRC/.git" ]; then
   say "Fetching NuvioDeck $ND_TAG source"
   git clone -q --filter=blob:none --no-checkout --depth 1 --branch "$ND_TAG" https://github.com/kllakm/NuvioDeck.git "$SRC"
-  git -C "$SRC" sparse-checkout set --no-cone "/$SRC_FILE" /composeApp/compose_stability_config.conf
 fi
+git -C "$SRC" sparse-checkout set --no-cone "/$SRC_FILE" /composeApp/compose_stability_config.conf
 git -C "$SRC" checkout -q -f "$ND_TAG"
 [ "$(git -C "$SRC" rev-parse HEAD)" = "$ND_COMMIT" ] || die "$ND_TAG does not point at $ND_COMMIT"
 
@@ -93,7 +100,7 @@ fi
 appjar=$(cd "$BASE" && ls composeApp-desktop-*.jar) || die "no composeApp-desktop-*.jar in $BASE"
 echo "$ND_JAR_SHA256  $BASE/$appjar" | sha256sum -c --quiet || die "$appjar is not the stock $ND_TAG jar (sha256 mismatch)"
 
-# ---- compile helper. The release build uses module "Nuvio:composeApp", JVM 11, Compose source info,
+# ---- compile helper. The release build uses module "Nuvio:composeApp", JVM 11, Compose source info, kotlinx.serialization,
 # and Kotlin's own stdlib at compile time (the app ships a newer one only at run time).
 compile() {   # $1 = output dir
   rm -rf "$1"
@@ -101,27 +108,35 @@ compile() {   # $1 = output dir
   "$KOTLINC/bin/kotlinc" -nowarn -jvm-target 11 -module-name Nuvio:composeApp -no-reflect \
     -cp "$cp" -Xfriend-paths="$BASE/$appjar" \
     -Xplugin="$KOTLINC/lib/compose-compiler-plugin.jar" \
+    -Xplugin="$KOTLINC/lib/kotlinx-serialization-compiler-plugin.jar" \
     -P plugin:androidx.compose.compiler.plugins.kotlin:sourceInformation=true \
     -P "plugin:androidx.compose.compiler.plugins.kotlin:stabilityConfigurationPath=$SRC/composeApp/compose_stability_config.conf" \
     -d "$1" "$SRC/$SRC_FILE"
   rm -rf "$1/META-INF"
 }
 
-say "Compiling stock ControllerHintToolbar.kt (toolchain check)"
+say "Compiling stock $(basename "$SRC_FILE") (toolchain check)"
 compile "$WORK/classes-stock"
-python3 -I - "$BASE/$appjar" "$WORK/classes-stock" <<'EOF'
-import os, sys, zipfile
-jar, d = sys.argv[1], sys.argv[2]
+# Byte-identical, or, when compiled apart from the rest of the app, the same members and bytecode in another order
+# (Kotlin can emit interface default-method stubs in a different order then).
+python3 -I - "$BASE/$appjar" "$WORK/classes-stock" "$JAVA_HOME/bin/javap" <<'EOF'
+import os, re, subprocess, sys, tempfile, zipfile
+jar, d, javap = sys.argv[1:4]
 z = zipfile.ZipFile(jar)
-bad = []
+def members(path):
+    out = subprocess.run([javap, '-c', '-p', path], capture_output=True, text=True, check=True).stdout
+    return sorted(re.sub(r'#\d+', '#', out).split('\n\n'))
+bad, reordered = [], []
 for root, _, files in os.walk(d):
     for f in files:
-        rel = os.path.relpath(os.path.join(root, f), d).replace(os.sep, '/')
-        if open(os.path.join(root, f), 'rb').read() != z.read(rel):
-            bad.append(rel)
+        p = os.path.join(root, f); rel = os.path.relpath(p, d).replace(os.sep, '/')
+        rb = z.read(rel)
+        if open(p, 'rb').read() == rb: continue
+        with tempfile.NamedTemporaryFile(suffix='.class', delete=False) as t: t.write(rb)
+        (reordered if members(p) == members(t.name) else bad).append(rel); os.unlink(t.name)
 if bad:
     sys.exit('toolchain check failed, rebuilt stock classes differ from the release: ' + ', '.join(bad))
-print('    stock classes rebuilt byte-identical to the release')
+print('    stock classes match the release' + (f' ({len(reordered)} with members in another order)' if reordered else ''))
 EOF
 
 say "Applying $(basename "$PATCH") and compiling"
@@ -129,20 +144,21 @@ git -C "$SRC" apply "$PATCH"
 compile "$WORK/classes-ps"
 git -C "$SRC" checkout -q -f "$ND_TAG"
 
-say "Writing files/nuviodeck/hintbar"
-python3 -I - "$WORK/classes-stock" "$WORK/classes-ps" "$repo/files/nuviodeck" <<'EOF'
-import hashlib, os, shutil, sys
-stock, new, dest = sys.argv[1:4]
+say "Writing files/nuviodeck/$NAME"
+python3 -I - "$WORK/classes-stock" "$WORK/classes-ps" "$repo/files/nuviodeck" "$NAME" "$BASE/$appjar" <<'EOF'
+import hashlib, os, shutil, sys, zipfile
+stock, new, dest, name, jar = sys.argv[1:6]
+z = zipfile.ZipFile(jar)
 def walk(d):
     for root, _, files in os.walk(d):
         for f in files:
             p = os.path.join(root, f)
             yield os.path.relpath(p, d).replace(os.sep, '/'), p
-shutil.rmtree(os.path.join(dest, 'hintbar'), ignore_errors=True)
+shutil.rmtree(os.path.join(dest, name), ignore_errors=True)
 for rel, p in walk(new):
-    out = os.path.join(dest, 'hintbar', rel); os.makedirs(os.path.dirname(out), exist_ok=True); shutil.copyfile(p, out)
-lines = sorted(f"{hashlib.sha256(open(p, 'rb').read()).hexdigest()} {rel}" for rel, p in walk(stock))
-open(os.path.join(dest, 'hintbar-stock.sha256'), 'w').write('\n'.join(lines) + '\n')
+    out = os.path.join(dest, name, rel); os.makedirs(os.path.dirname(out), exist_ok=True); shutil.copyfile(p, out)
+lines = sorted(f"{hashlib.sha256(z.read(rel)).hexdigest()} {rel}" for rel, _ in walk(stock))   # the release's own bytes
+open(os.path.join(dest, name + '-stock.sha256'), 'w').write('\n'.join(lines) + '\n')
 print(f'    {len(lines)} stock classes fingerprinted')
 EOF
 say "Done"
