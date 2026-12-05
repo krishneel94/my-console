@@ -65,7 +65,7 @@ you play.
 
 ### Apps
 
-Playnite gets a Media row with YouTube and NuvioDeck first, then Spotify, Kodi (if you have it), Audio Lab, and tiles
+Playnite gets a Media row with YouTube and NuvioDeck first, then Spotify, Kodi (if you have it), Audio Lab, Bluetooth, and tiles
 for the NuvioDeck patch and for updates. YouTube is VacuumTube, YouTube's TV interface for the PC, so it works with the
 controller like on a console.
 
@@ -129,6 +129,7 @@ below doesn't apply to it, and a Switch Pro pad gets the PlayStation profile unt
 | Other apps | JoyXoff: left stick moves the pointer, A clicks, B goes back. |
 | Everywhere | L3+View opens the on-screen keyboard: A types, X deletes, Y adds a space, LB/RB move the cursor, LT is Shift (twice for Caps Lock), RT switches to symbols, Start types it into the app and presses Enter, B closes it. Its bottom row also has Tab (fills this box and moves to the next) and Paste. It replaces Windows' touch keyboard, which setup stops from popping up. L3+X opens JoyXoff's keyboard instead, which also works on the sign-in screen. |
 | Spotify | Left stick moves the pointer, A clicks, B goes back, X plays or pauses, LB/RB skip tracks, LT/RT change the volume, the right stick scrolls. Y or View opens the on-screen keyboard in Spotify's search box. A card listing these buttons shows when Spotify comes to the front; Start hides it or brings it back. |
+| Bluetooth | Pair, connect and forget devices: X scans for ones in pairing mode, A pairs a new one or connects / disconnects headphones and speakers, Y twice forgets one, B closes. Pads, keyboards and mice connect by themselves once paired. |
 | Audio Lab | LB/RB switch tabs, the D-pad picks and changes, A runs or resets, B closes. On the Equalizer tab, left and right pick a band, up and down set it, X and Y change the tone preset. |
 | PlayStation pad (DS4Windows) | Mute closes the app in front (Alt+F4), PS switches apps (Alt+Tab), swiping the touchpad left or right changes the volume. The pad turns itself off after 15 minutes without input to save its battery; PS wakes it. Its light flashes red when the battery is down to 20%. |
 | Photo screensaver | LB+RB together hides the photo on screen for good. |
