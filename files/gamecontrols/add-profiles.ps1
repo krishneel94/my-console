@@ -19,15 +19,4 @@ foreach ($req in Get-ChildItem "$here\requests\*.txt" -ErrorAction SilentlyConti
     & $jx "-import -srcpath `"$tmp`" -procpath `"$exe`""
     & $log "added $exe"; $added = $true
 }
-# JoyXoff reads its profiles when it starts: restart its window for whoever was running it
-$jxProc = Get-CimInstance Win32_Process -Filter "Name='Joyxoff.exe'" | Select-Object -First 1
-if ($added -and $jxProc) {
-    $owner = Invoke-CimMethod -InputObject $jxProc -MethodName GetOwner
-    Stop-Process -Id $jxProc.ProcessId -Force; Start-Sleep 1
-    $p = New-ScheduledTaskPrincipal -UserId "$($owner.Domain)\$($owner.User)" -LogonType Interactive -RunLevel Highest
-    $args_ = $jxProc.CommandLine -replace '^\s*("[^"]*"|\S+)\s*'   # start it the way it was started
-    $act = if ($args_) { New-ScheduledTaskAction -Execute $jxExe -Argument $args_ } else { New-ScheduledTaskAction -Execute $jxExe }
-    Register-ScheduledTask 'JoyXoff restart' -Action $act -Principal $p -Force | Out-Null
-    Start-ScheduledTask 'JoyXoff restart'; Start-Sleep 3; Unregister-ScheduledTask 'JoyXoff restart' -Confirm:$false
-    & $log "restarted JoyXoff for $($owner.User)"
-}
+if ($added) { Restart-JoyXoff; & $log "restarted JoyXoff" }
