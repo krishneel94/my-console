@@ -287,8 +287,10 @@ static class Setup
             var lines = new List<string> {
                 "# Written by Audio Lab (C:\\ProgramData\\AudioLab\\upmix.ini). Spreads front left/right to the other speakers.",
                 "Stage: pre-mix" };
-            if (SurroundMode && u["center"] != 0)   // a film's own centre channel carries the dialogue: lift it against the rest
-                lines.AddRange(new[] { "Channel: all", "Preamp: " + f(-Math.Max(0, u["center"])) + " dB", "Channel: C", "Preamp: " + f(Math.Max(0, u["center"]) + Math.Min(0, u["center"])) + " dB", "Channel: all" });
+            // A film's centre channel carries the dialogue and the front pair the music it competes with: lifting voices turns
+            // the front pair down (so nothing clips), lowering them turns the centre down; surrounds and sub stay as mixed.
+            if (SurroundMode && u["center"] != 0)
+                lines.AddRange(new[] { u["center"] > 0 ? "Channel: L R" : "Channel: C", "Preamp: " + f(-Math.Abs(u["center"])) + " dB", "Channel: all" });
             if (u["on"] > 0 && !SurroundMode)
                 lines.AddRange(new[] {
                 "Copy: C=C+" + f(c) + "*L+" + f(c) + "*R SL=SL+" + f(s) + "*L+-" + f(sx) + "*R SR=SR+" + f(s) + "*R+-" + f(sx) + "*L RL=RL+" + f(r) + "*L+-" + f(rx) + "*R RR=RR+" + f(r) + "*R+-" + f(rx) + "*L SUB=SUB+" + f(b) + "*L+" + f(b) + "*R",
