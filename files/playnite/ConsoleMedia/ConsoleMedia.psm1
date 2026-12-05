@@ -1,5 +1,6 @@
-# Media row for the console: adds the tiles in entries.json (and C:\ProgramData\my-console\media.json, your own, which
+# Media and Utilities rows for the console: adds the tiles in entries.json (and C:\ProgramData\my-console\media.json, your own, which
 # wins on the same name) when the app is installed, keeps their launch command as listed, puts them in the Media category / filter preset
+# (or Utilities, for an entry with "row": "Utilities")
 # (an entry's "sort" is its sorting name, so "01" puts it first), and applies art from media\<name>\
 # (or C:\ProgramData\my-console\assets\media\<name>\) to any game with that name. Bump art.txt to replace art.
 # Tiles track only the process they start: a browser can leave other processes behind that keep a tile "running".
@@ -10,21 +11,27 @@ function OnApplicationStarted()
     $artDirs = @((Join-Path $here 'media'), 'C:\ProgramData\my-console\assets\media')
     $safe = { param($n) $n -replace '[^A-Za-z0-9._-]', '_' }
     try {
-        $cat = $db.Categories | Where-Object { $_.Name -eq 'Media' } | Select-Object -First 1
-        if (-not $cat) { $cat = New-Object 'Playnite.SDK.Models.Category' 'Media'; $cat.Id = [Guid]'eb893120-d2ad-495c-beb2-3b419263cb4d'; $db.Categories.Add($cat) }
-        if (-not ($db.FilterPresets | Where-Object { $_.Name -match 'media' })) {
-            try {
-                $p = New-Object 'Playnite.SDK.Models.FilterPreset'; $p.Name = 'Media'; $p.ShowInFullscreeQuickSelection = $true
-                $p.Settings = New-Object 'Playnite.SDK.Models.FilterPresetSettings'
-                $p.Settings.Category = [Playnite.SDK.Models.IdItemFilterItemProperties]::new($cat.Id)
-                $db.FilterPresets.Add($p)
-            } catch { $__logger.Warn("ConsoleMedia: no Media filter preset: $($_.Exception.Message)") }
+        # each row is a category with its own filter preset (what the theme shows as a row); tiles pick one with "row"
+        $rowFor = @{}
+        foreach ($r in @(@('Media', 'eb893120-d2ad-495c-beb2-3b419263cb4d'), @('Utilities', '5f0c2a71-3d6e-4b8a-9c1f-7a2e8d4b6c90'))) {
+            $c = $db.Categories | Where-Object { $_.Name -eq $r[0] } | Select-Object -First 1
+            if (-not $c) { $c = New-Object 'Playnite.SDK.Models.Category' $r[0]; $c.Id = [Guid]$r[1]; $db.Categories.Add($c) }
+            if (-not ($db.FilterPresets | Where-Object { $_.Name -eq $r[0] })) {
+                try {
+                    $p = New-Object 'Playnite.SDK.Models.FilterPreset'; $p.Name = $r[0]; $p.ShowInFullscreeQuickSelection = $true
+                    $p.Settings = New-Object 'Playnite.SDK.Models.FilterPresetSettings'
+                    $p.Settings.Category = [Playnite.SDK.Models.IdItemFilterItemProperties]::new($c.Id)
+                    $db.FilterPresets.Add($p)
+                } catch { $__logger.Warn("ConsoleMedia: no $($r[0]) filter preset: $($_.Exception.Message)") }
+            }
+            $rowFor[$r[0]] = $c
         }
 
         $byName = [ordered]@{}
         foreach ($e in (Get-Content (Join-Path $here 'entries.json') -Raw | ConvertFrom-Json)) { $byName[$e.name] = $e }
         if (Test-Path 'C:\ProgramData\my-console\media.json') { foreach ($e in (Get-Content 'C:\ProgramData\my-console\media.json' -Raw | ConvertFrom-Json)) { $byName[$e.name] = $e } }
         foreach ($e in $byName.Values) {
+            $cat = $rowFor[$(if ($e.row) { $e.row } else { 'Media' })]; $other = @($rowFor.Values | Where-Object { $_.Id -ne $cat.Id })
             $exe = [Environment]::ExpandEnvironmentVariables($e.path)
             $args_ = if ($e.args) { [Environment]::ExpandEnvironmentVariables($e.args) } else { '' }
             $need = if ($e.requires) { [Environment]::ExpandEnvironmentVariables($e.requires) } else { $exe }
@@ -57,6 +64,7 @@ function OnApplicationStarted()
                     if (-not $game.CategoryIds) { $game.CategoryIds = New-Object 'System.Collections.Generic.List[Guid]' }
                     $game.CategoryIds.Add($cat.Id); $changed = $true
                 }
+                foreach ($o in $other) { if ($game.CategoryIds.Remove($o.Id)) { $changed = $true } }   # moved to another row
                 if ($changed) { $db.Games.Update($game) }
             }
         }

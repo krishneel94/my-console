@@ -65,8 +65,8 @@ you play.
 
 ### Apps
 
-Playnite gets a Media row with YouTube and NuvioDeck first, then Spotify, Kodi (if you have it), Audio Lab, Bluetooth, Power, and tiles
-for the NuvioDeck patch and for updates. YouTube is VacuumTube, YouTube's TV interface for the PC, so it works with the
+Playnite gets a Media row with YouTube and NuvioDeck first, then Spotify, Kodi (if you have it) and your own tiles, and a
+Utilities row with Audio Lab, Bluetooth, Power, the NuvioDeck patch and updates. YouTube is VacuumTube, YouTube's TV interface for the PC, so it works with the
 controller like on a console.
 
 The mouse pointer hides itself after 3 seconds without moving, and the screensaver streams a shared Google Photos album (LB+RB hides a
@@ -146,7 +146,7 @@ and art in `media\<tile name>\`) and clone it as `private` next to `setup.ps1`. 
 More Media tiles go in `C:\ProgramData\my-console\media.json` (or `private\media.json`), in the same format as
 `files\playnite\ConsoleMedia\entries.json`. Playnite keeps each tile starting the way the file says, and a tile there
 with the same name as a built-in one replaces it. The row is in name order; give a tile `"sort": "03"` to move it to
-the front (YouTube is `01` and NuvioDeck `02`). If the app reads the controller itself, like YouTube's TV interface, add `"pad": true`:
+the front (YouTube is `01` and NuvioDeck `02`). Add `"row": "Utilities"` to put a tile in the Utilities row instead. If the app reads the controller itself, like YouTube's TV interface, add `"pad": true`:
 setup then keeps JoyXoff's mouse and keys out of it, so presses don't count twice.
 
 To bring your Playnite library, controller profiles and sign-ins from a PC that's already set up, run
