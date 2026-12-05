@@ -3,8 +3,7 @@
 @{
     # ---- personal (asked on the first run; blank = off / leave as is)
     user            = ''          # account that signs in and uses the controller (default: whoever runs setup)
-    console_name    = ''          # Solaris profile name, e.g. "Living Room"
-    console_welcome = ''          # Solaris lock-screen greeting, e.g. "Welcome back"
+    console_name    = ''          # Selene profile name, e.g. "Living Room" ("&" works here, not in Selene's keyboard)
     album_link      = ''          # shared Google Photos album for the screensaver
     screensaver_minutes = 10      # idle minutes before the photo screensaver starts
     intro           = $false      # boot intro (assets\intro.frames, see files/apps/ConsoleIntro.cs)
@@ -75,11 +74,11 @@
         'shy1132/VacuumTube'   = 'v2.1.1', 'bb9299b7712a2d1d32c02e1165e3a6776cfa2e80dfa05e098049892decac7b1d'
         'rustdesk/rustdesk'    = '1.4.9', 'eaedeb0088e687bf46f7c46a9c6ea5493ce51f3134dfd6acbedb47b5b9136274'
     }
-    playnite_addons  = @(   # Solaris 1.3.10, ThemeOptions 0.32, Extra Metadata Loader 1.87, Extra Metadata Tools 2.17
-        @{ id = 'Solaris_b6e50d04-24ae-4ecd-bd3a-080367930992'; kind = 'Themes\Fullscreen'; sha256 = '14e7ba5ff53afb0d6ca2eea45b434216f8f2cdb1df9a8e9da69025ce6a7ac646'
-           url = 'https://github.com/And360red/Solaris/releases/download/v1.3.10/Solaris_b6e50d04-24ae-4ecd-bd3a-080367930992_1_3_10.pthm' }
-        @{ id = 'ThemeOptions_904cbf3b-573f-48f8-9642-0a09d05c64ef'; kind = 'Extensions'; sha256 = 'f6451acb27a403aceb248b6ed1c4840ec7a810fba61474ab21719b9ea28f1a2f'
-           url = 'https://codeberg.org/ashpynov/ThemeOptions/releases/download/v0.32/ThemeOptions_904cbf3b-573f-48f8-9642-0a09d05c64ef_0_32.pext' }
+    playnite_addons  = @(   # Selene 1.5.8 (theme + Selene Core), Extra Metadata Loader 1.87, Extra Metadata Tools 2.17
+        @{ id = 'Selene_a98e0027-fa6a-4f5e-a087-bad8d69f2443'; kind = 'Themes\Fullscreen'; sha256 = '8398d05e02565ca947b0acb8aebacbb37fc2294566ebcb3479c586e207fd7c23'
+           url = 'https://github.com/mattxslv/Selene/releases/download/v1.5.8/Selene.pthm' }
+        @{ id = 'SeleneCore_cd424c29-97f4-4dd0-aa66-4d8e01cc8724'; kind = 'Extensions'; sha256 = 'f453455130625fa02171cb9d70e5d2aa5ff34e187b6ad0601f4949a17bd8ecdd'
+           url = 'https://github.com/mattxslv/Selene/releases/download/v1.5.8/SeleneCore.pext' }
         @{ id = 'ExtraMetadataLoader_705fdbca-e1fc-4004-b839-1d040b8b4429'; kind = 'Extensions'; sha256 = '7ff1f0bbabd3d7fd240f886b094b053a8df2135278076b80c922b48bffa6616e'
            url = 'https://github.com/darklinkpower/PlayniteExtensionsCollection/releases/download/2026.04.11_afc951aa/ExtraMetadataLoader_705fdbca-e1fc-4004-b839-1d040b8b4429_1_87.pext' }
         @{ id = 'Extra_Metadata_tools_2e0349ed-6da2-4095-9457-4c9fb544551e'; kind = 'Extensions'; sha256 = 'c65848287873e15ae84fa1afda74b1cb8eb67d27cd467dda282f053d030091bc'

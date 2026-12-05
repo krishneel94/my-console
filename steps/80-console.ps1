@@ -1,5 +1,5 @@
 # Console-style sign-in and look for the user: automatic sign-in with no password, boot intro, Playnite fullscreen
-# as the shell (Explorer starts behind it), Solaris name / greeting, auto-hidden taskbar, black desktop,
+# as the shell (Explorer starts behind it), Selene's tabs and profile name, auto-hidden taskbar, black desktop,
 # no desktop icons, quiet sign-in screen and only the startup apps a TV needs.
 $intro = 'C:\ProgramData\ConsoleIntro'
 $pnExe = "$Local\Playnite\Playnite.DesktopApp.exe"
@@ -41,22 +41,18 @@ Step 'Boot into Playnite (intro, Explorer behind it)' {
     Set-Reg 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon' Shell 'explorer.exe' String   # other accounts, Store apps
 }
 
-Step 'Solaris name and greeting' {
-    if (-not ($Cfg.console_name -or $Cfg.console_welcome)) { Skip 'not set'; return }
-    $data = "$Roaming\Playnite"
-    $theme = Get-ChildItem "$data\Themes\Fullscreen" -Directory -Filter 'Solaris_*' -ErrorAction SilentlyContinue | Select-Object -First 1
-    if (-not $theme) { Skip 'Solaris is not installed'; return }
-    $esc = { param($t) [Security.SecurityElement]::Escape($t) }
-    foreach ($f in @("$($theme.FullName)\Constants.xaml") + @(Get-ChildItem "$($theme.FullName)\Localization" -Filter *.xaml | ForEach-Object FullName)) {
-        $x = Get-Content $f -Raw; $n = $x
-        if ($Cfg.console_name) { $n = $n -replace '(x:Key="TO_UserName">)[^<]*', "`${1}$(& $esc $Cfg.console_name)" }
-        if ($Cfg.console_welcome) { $n = $n -replace '(x:Key="LOC_WelcomeMessage">)[^<]*', "`${1}$(& $esc $Cfg.console_welcome)" }
-        if ($n -ne $x) { [IO.File]::WriteAllText($f, $n); Changed }
-    }
-    $to = "$data\ExtensionsData\904cbf3b-573f-48f8-9642-0a09d05c64ef\config.json"     # Theme Options keeps its own copy
-    if ($Cfg.console_name -and (Test-Path $to)) {
-        $j = Get-Content $to -Raw | ConvertFrom-Json; $s = $j.UserSettings.($theme.Name)
-        if ($s -and $s.TO_UserName -and $s.TO_UserName.Value -ne $Cfg.console_name) { $s.TO_UserName.Value = $Cfg.console_name; $j | ConvertTo-Json -Depth 20 | Set-Content $to -Encoding UTF8; Changed }
+Step 'Selene tabs and profile name' {
+    $dir = "$Roaming\Playnite\ExtensionsData\cd424c29-97f4-4dd0-aa66-4d8e01cc8724"   # Selene Core's data
+    if (-not (Test-Path "$Roaming\Playnite\Extensions\SeleneCore_cd424c29-97f4-4dd0-aa66-4d8e01cc8724")) { Skip 'Selene is not installed'; return }
+    if (Get-Process Playnite.FullscreenApp, Playnite.DesktopApp -ErrorAction SilentlyContinue) { Skip 'Playnite is running (Selene saves over these files)'; return }
+    $utf8 = New-Object Text.UTF8Encoding $false; New-Item -ItemType Directory $dir -Force | Out-Null
+    # the console's rows (Games, Media, Utilities) as Selene's tabs, unless chosen otherwise in Selene
+    $c = if (Test-Path "$dir\config.json") { Get-Content "$dir\config.json" -Raw | ConvertFrom-Json } else { [pscustomobject]@{ Values = [pscustomobject]@{} } }
+    if (-not $c.Values.filtertabs) { $c.Values | Add-Member filtertabs 'playnite' -Force; [IO.File]::WriteAllText("$dir\config.json", ($c | ConvertTo-Json -Depth 10), $utf8); Changed }
+    # the profile name from settings: Selene's on-screen keyboard has no "&"
+    $p = if ($Cfg.console_name -and (Test-Path "$dir\profiles.json")) { Get-Content "$dir\profiles.json" -Raw | ConvertFrom-Json }
+    if ($p -and @($p.Profiles).Count -eq 1 -and $p.Profiles[0].Name -ne $Cfg.console_name) {
+        $p.Profiles[0].Name = $Cfg.console_name; [IO.File]::WriteAllText("$dir\profiles.json", ($p | ConvertTo-Json -Depth 10), $utf8); Changed
     }
 }
 
