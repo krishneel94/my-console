@@ -99,3 +99,16 @@ function ConvertTo-Joyx([string[]]$Lines) {
     [Text.Encoding]::ASCII.GetBytes("JBD09`0$kind`0").CopyTo($b, 0)
     $b
 }
+
+# JoyXoff reads its profiles when it starts: restart its window as whoever ran it, the way it was started.
+function Restart-JoyXoff {
+    $p = Get-CimInstance Win32_Process -Filter "Name='Joyxoff.exe'" | Select-Object -First 1
+    if (-not $p) { return }
+    $owner = Invoke-CimMethod -InputObject $p -MethodName GetOwner
+    $arguments = $p.CommandLine -replace '^\s*("[^"]*"|\S+)\s*'
+    Stop-Process -Id $p.ProcessId -Force; Start-Sleep 1
+    $act = if ($arguments) { New-ScheduledTaskAction -Execute $p.ExecutablePath -Argument $arguments } else { New-ScheduledTaskAction -Execute $p.ExecutablePath }
+    $who = New-ScheduledTaskPrincipal -UserId "$($owner.Domain)\$($owner.User)" -LogonType Interactive -RunLevel Highest
+    Register-ScheduledTask 'JoyXoff restart' -Action $act -Principal $who -Force | Out-Null
+    Start-ScheduledTask 'JoyXoff restart'; Start-Sleep 3; Unregister-ScheduledTask 'JoyXoff restart' -Confirm:$false
+}

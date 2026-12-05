@@ -1,5 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
 using System.Runtime.InteropServices;
 using System.Drawing;
 using System.Threading;
@@ -95,18 +100,10 @@ class Keyboard : Form
 
 // Spotify's buttons (JoyXoff's Spotify profile, files\joyxoff\spotify.txt): a see-through card in the corner that shows
 // when Spotify comes to the front; Start hides it or brings it back.
-class Card : Form
+// A click-through, see-through window that never takes focus; subclasses draw it with per-pixel alpha.
+abstract class Overlay : Form
 {
-    static readonly string[,] Rows = {
-        { "A", "Click" }, { "B", "Back" }, { "X", "Play / pause" }, { "Y", "Search (or View)" }, { "LS", "Move pointer" }, { "RS", "Scroll" },
-        { "LB RB", "Previous / next" }, { "LT RT", "Volume" }, { "Start", "Hide this" } };
-    public Card()
-    {
-        FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true; DoubleBuffered = true;
-        StartPosition = FormStartPosition.Manual;
-        var sc = Screen.PrimaryScreen.Bounds; Width = sc.Width * 21 / 100; Height = Width * 92 / 100;
-        Location = new Point(sc.Right - Width - sc.Width / 40, sc.Bottom - Height - sc.Height / 7);
-    }
+    protected Overlay() { FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true; StartPosition = FormStartPosition.Manual; }
     protected override bool ShowWithoutActivation { get { return true; } }
     protected override CreateParams CreateParams { get { var p = base.CreateParams; p.ExStyle |= 0x08000000 | 0x80000 | 0x80 | 0x8 | 0x20; return p; } }   // no activate, layered, tool window, topmost, click-through
     [StructLayout(LayoutKind.Sequential, Pack = 1)] struct BLEND { public byte Op, Flags, Alpha, Format; }
@@ -117,23 +114,33 @@ class Card : Form
     [DllImport("gdi32.dll")] static extern IntPtr SelectObject(IntPtr dc, IntPtr o);
     [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr o);
     [DllImport("gdi32.dll")] static extern bool DeleteDC(IntPtr dc);
-    // per-pixel alpha, so only the background is see-through and the text stays solid
-    protected override void OnVisibleChanged(EventArgs e)
+    protected abstract void Draw(Graphics g);
+    protected override void OnVisibleChanged(EventArgs e) { base.OnVisibleChanged(e); if (Visible) Redraw(); }
+    public void Redraw()
     {
-        base.OnVisibleChanged(e); if (!Visible) return;
         using (var bmp = new Bitmap(Width, Height, System.Drawing.Imaging.PixelFormat.Format32bppArgb))
         {
-            using (var g = Graphics.FromImage(bmp)) Draw(g);
+            using (var g = Graphics.FromImage(bmp)) { g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias; g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAlias; Draw(g); }
             IntPtr screen = GetDC(IntPtr.Zero), mem = CreateCompatibleDC(screen), hbm = bmp.GetHbitmap(Color.FromArgb(0)), old = SelectObject(mem, hbm);
             var size = new Size(Width, Height); var at = Location; var zero = Point.Empty; var b = new BLEND { Alpha = 255, Format = 1 };
             UpdateLayeredWindow(Handle, screen, ref at, ref size, mem, ref zero, 0, ref b, 2);
             SelectObject(mem, old); DeleteObject(hbm); DeleteDC(mem); ReleaseDC(IntPtr.Zero, screen);
         }
     }
-    void Draw(Graphics g)
+}
+
+class Card : Overlay
+{
+    static readonly string[,] Rows = {
+        { "A", "Click" }, { "B", "Back" }, { "X", "Play / pause" }, { "Y", "Search (or View)" }, { "LS", "Move pointer" }, { "RS", "Scroll" },
+        { "LB RB", "Previous / next" }, { "LT RT", "Volume" }, { "Start", "Hide this" } };
+    public Card()
     {
-        g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAlias;
+        var sc = Screen.PrimaryScreen.Bounds; Width = sc.Width * 21 / 100; Height = Width * 92 / 100;
+        Location = new Point(sc.Right - Width - sc.Width / 40, sc.Bottom - Height - sc.Height / 7);
+    }
+    protected override void Draw(Graphics g)
+    {
         using (var path = Pad.Round(new RectangleF(0, 0, Width - 1, Height - 1), Width / 16f)) using (var bg = new SolidBrush(Color.FromArgb(195, 12, 12, 12))) g.FillPath(bg, path);
         float pad = Width / 16f, head = Height * 0.11f, lh = (Height - pad * 2 - head) / Rows.GetLength(0), h = lh * 0.86f;
         using (var border = new Pen(Color.FromArgb(110, 90, 90, 90), Width / 300f)) using (var path = Pad.Round(new RectangleF(1, 1, Width - 3, Height - 3), Width / 16f)) g.DrawPath(border, path);
@@ -152,6 +159,77 @@ class Card : Form
 }
 
 // Button names and icons: PlayStation shapes and names with --playstation, otherwise the Xbox letters.
+// Each connected pad's battery, read from DS4Windows' DSU server (the cemuhook protocol, local only, port 26760).
+static class Batteries
+{
+    // DSU battery codes: 1 dying, 2 low, 3 medium, 4 high, 5 full, 0xEE charging, 0xEF charged
+    public static readonly Dictionary<int, byte> Levels = new Dictionary<int, byte>();
+    static UdpClient udp; static uint[] crcTable; static DateTime asked; static readonly HashSet<int> answered = new HashSet<int>();
+    static uint Crc(byte[] b)
+    {
+        if (crcTable == null) { crcTable = new uint[256]; for (uint n = 0; n < 256; n++) { uint c = n; for (int k = 0; k < 8; k++) c = (c & 1) != 0 ? 0xEDB88320 ^ (c >> 1) : c >> 1; crcTable[n] = c; } }
+        uint r = 0xFFFFFFFF; foreach (byte x in b) r = crcTable[(r ^ x) & 0xFF] ^ (r >> 8); return ~r;
+    }
+    public static void Ask()
+    {
+        try
+        {
+            if (udp == null) { udp = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0)); udp.Connect(IPAddress.Loopback, 26760); }
+            var p = new byte[28]; Encoding.ASCII.GetBytes("DSUC").CopyTo(p, 0);
+            BitConverter.GetBytes((ushort)1001).CopyTo(p, 4); BitConverter.GetBytes((ushort)12).CopyTo(p, 6);
+            BitConverter.GetBytes(0x100001).CopyTo(p, 16); BitConverter.GetBytes(4).CopyTo(p, 20); p[24] = 0; p[25] = 1; p[26] = 2; p[27] = 3;   // controller info for slots 0-3
+            BitConverter.GetBytes(Crc(p)).CopyTo(p, 8);
+            asked = DateTime.Now; answered.Clear(); udp.Send(p, p.Length);
+        }
+        catch { }
+    }
+    // Reads whatever answers arrived; true when something changed
+    public static bool Read()
+    {
+        bool changed = false;
+        try
+        {
+            var from = new IPEndPoint(IPAddress.Any, 0);
+            while (udp != null && udp.Available > 0)
+            {
+                var r = udp.Receive(ref from);
+                if (r.Length < 31 || Encoding.ASCII.GetString(r, 0, 4) != "DSUS" || BitConverter.ToInt32(r, 16) != 0x100001) continue;
+                if (r[21] == 2) { byte old; if (!Levels.TryGetValue(r[20], out old) || old != r[30]) changed = true; Levels[r[20]] = r[30]; answered.Add(r[20]); }   // slot connected
+            }
+        }
+        catch { }
+        if ((DateTime.Now - asked).TotalSeconds > 1)   // pads that didn't answer the last ask are gone
+            foreach (var slot in Levels.Keys.Where(k => !answered.Contains(k)).ToList()) { Levels.Remove(slot); changed = true; }
+        return changed;
+    }
+}
+
+// Top-right badge with each pad's battery, shown while Playnite is in front.
+class BatteryBadge : Overlay
+{
+    public BatteryBadge() { var sc = Screen.PrimaryScreen.Bounds; Width = sc.Width * 14 / 100; Height = sc.Height * 6 / 100; Location = new Point(sc.Right - Width - sc.Width / 40, sc.Top + sc.Height / 30); }
+    protected override void Draw(Graphics g)
+    {
+        float h = Height, cell = h * 2.3f, x = Width - cell * Batteries.Levels.Count;
+        foreach (var kv in Batteries.Levels.OrderBy(k => k.Key))
+        {
+            byte v = kv.Value; bool charging = v >= 0xEE; int bars = charging ? 4 : Math.Max(0, Math.Min(4, v - 1));
+            Color c = charging ? Color.FromArgb(110, 220, 140) : bars <= 1 ? Color.FromArgb(255, 95, 80) : Color.FromArgb(235, 235, 235);
+            using (var path = Pad.Round(new RectangleF(x, 0, cell - h * 0.2f, h - 1), h * 0.3f)) using (var bg = new SolidBrush(Color.FromArgb(185, 12, 12, 12))) g.FillPath(bg, path);
+            // a battery: outline, nub, and up to four bars
+            float bx = x + h * 0.35f, by = h * 0.3f, bw = cell - h * 1.0f, bh = h * 0.4f;
+            using (var pen = new Pen(c, h * 0.06f)) g.DrawRectangle(pen, bx, by, bw, bh);
+            using (var br = new SolidBrush(c))
+            {
+                g.FillRectangle(br, bx + bw, by + bh * 0.3f, h * 0.07f, bh * 0.4f);
+                float gap = h * 0.05f, seg = (bw - gap * 5) / 4;
+                for (int i = 0; i < bars; i++) g.FillRectangle(br, bx + gap + i * (seg + gap), by + gap, seg, bh - gap * 2);
+            }
+            x += cell;
+        }
+    }
+}
+
 static class Pad
 {
     public static bool PlayStation;
@@ -277,11 +355,11 @@ public static class ConsolePad
         SetCursorPos((r.Left + r.Right) / 2, r.Top + (int)(32 * GetDpiForWindow(w) / 96.0));
         Mouse(0x2); Mouse(0x4); Thread.Sleep(150); Press(0x41, VK_CTRL);   // and select what's already in it
     }
-    static bool SpotifyInFront()
+    static bool InFront(string app)
     {
         IntPtr w = GetForegroundWindow(); uint pid; GetWindowThreadProcessId(w, out pid);
         if (IsIconic(w)) return false;   // a minimized window can still count as the one in front
-        try { return Process.GetProcessById((int)pid).ProcessName.Equals("Spotify", StringComparison.OrdinalIgnoreCase); } catch { return false; }
+        try { return Process.GetProcessById((int)pid).ProcessName.Equals(app, StringComparison.OrdinalIgnoreCase); } catch { return false; }
     }
     // Windows only lets the app in front hand over focus; joining its input queue for a moment makes this process count.
     static void Front(IntPtr h)
@@ -296,7 +374,7 @@ public static class ConsolePad
         SetProcessDPIAware(); Pad.PlayStation = Array.IndexOf(args, "--playstation") >= 0;
         bool spotifyCard = Array.IndexOf(args, "--spotify") >= 0, wantCard = false, spotify = false;
         var kb = new Keyboard(); kb.Handle.ToInt64();   // create its window now: keyboard.cs finds it by title while it is hidden
-        var card = new Card(); card.CreateControl();
+        var card = new Card(); card.CreateControl(); var badge = new BatteryBadge(); badge.CreateControl(); bool playnite = false; DateTime nextAsk = DateTime.MinValue;
         altF4Hook = OnKey; SetWindowsHookEx(13, altF4Hook, GetModuleHandle(null), 0);   // WH_KEYBOARD_LL
         IntPtr target = IntPtr.Zero; ushort last = 0, held = 0; DateTime repeat = DateTime.MaxValue, nextPoke = DateTime.MinValue; int frame = 0;
         Action close = () => { Press(0x12); SetForegroundWindow(target); kb.Hide(); };   // an Alt tap lets us hand focus back
@@ -306,9 +384,13 @@ public static class ConsolePad
             if (frame++ % 30 == 0)
             {
                 if (kb.Visible && GetForegroundWindow() != kb.Handle) kb.Hide();   // another app came to the front
-                bool was = spotify; spotify = spotifyCard && SpotifyInFront();
+                bool was = spotify; spotify = spotifyCard && InFront("Spotify");
                 if (spotify && !was) wantCard = true;
+                bool wasPlaynite = playnite; playnite = InFront("Playnite.FullscreenApp");
+                if (DateTime.Now >= nextAsk || playnite && !wasPlaynite) { Batteries.Ask(); nextAsk = DateTime.Now.AddSeconds(30); }   // and on coming back to Playnite
             }
+            bool newLevels = Batteries.Read(), showBadge = playnite && !kb.Visible && Batteries.Levels.Count > 0;
+            if (showBadge != badge.Visible) { if (showBadge) badge.Show(); else badge.Hide(); } else if (newLevels && showBadge) badge.Redraw();
             bool show = spotify && wantCard && !kb.Visible;
             if (show != card.Visible) { if (show) card.Show(); else card.Hide(); }
             XSTATE s; ushort b = 0; short lx = 0, ly = 0; bool used = false;
