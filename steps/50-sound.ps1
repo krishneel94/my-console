@@ -2,7 +2,8 @@
 #   apps -> Equalizer APO (upmixes stereo-only streams) -> Windows mixer -> "Dolby Atmos for Home Theater"
 #        -> Dolby MAT (lossless) over HDMI -> TV (eARC) -> soundbar.
 # Without an output that takes Dolby MAT, the TV still becomes the default output and the Atmos parts are skipped.
-# Kodi and NuvioDeck send Dolby / DTS movie tracks as passthrough (exclusive, so they skip the upmix and the mixer).
+# Films go through the PC too (5.1 / 7.1, so Audio Lab can lift the dialogue). With "passthrough": true, Kodi and NuvioDeck
+# send the film's own Dolby / DTS track to the soundbar instead (exclusive, skipping the upmix and the mixer).
 $surround = 'C:\ProgramData\SurroundKeeper\Surround.exe'
 $tv = $null
 
@@ -76,7 +77,7 @@ Step 'Spatial sound' {
     if (-not $on) { Note "Turn on Dolby Atmos once: Settings > System > Sound > $($tv.Name) > Spatial sound = Dolby Atmos for Home Theater. Then try Audio Lab (Playnite > Media)." }
 }
 
-Step 'Kodi sound (7.1, passthrough)' {
+Step 'Kodi sound (7.1, passthrough when set)' {
     $gui = "$Roaming\Kodi\userdata\guisettings.xml"
     if (-not ($Cfg.sound -and (Test-Path $gui))) { Skip 'no Kodi settings yet'; return }
     if (Get-Process kodi -ErrorAction SilentlyContinue) { Skip 'Kodi is open: updated on the next run'; return }

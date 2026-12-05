@@ -263,8 +263,9 @@ static class Setup
     }
     public static Dictionary<string, double> LoadUpmix()
     {
-        var d = new Dictionary<string, double> { { "on", 1 }, { "center", 0 }, { "surround", 0 }, { "sub", 0 }, { "delay", 12 }, { "crossover", 100 } };
-        for (int j = 0; j < 10; j++) d["eq" + j] = 0;
+        // Out of the box it favours dialogue (Clear voices, Dialogue tone, films' dialogue +3 dB); Balanced + Flat is "normal"
+        var d = new Dictionary<string, double> { { "on", 1 }, { "center", 3 }, { "surround", -3 }, { "sub", -2 }, { "delay", 12 }, { "crossover", 100 } };
+        for (int j = 0; j < 10; j++) d["eq" + j] = Tones[1][j];
         try { foreach (var l in File.ReadAllLines(Path.Combine(Dir, "upmix.ini"))) { var kv = l.Split('='); if (kv.Length == 2) d[kv[0].Trim()] = double.Parse(kv[1], CultureInfo.InvariantCulture); } } catch { }
         return d;
     }
@@ -286,6 +287,8 @@ static class Setup
             var lines = new List<string> {
                 "# Written by Audio Lab (C:\\ProgramData\\AudioLab\\upmix.ini). Spreads front left/right to the other speakers.",
                 "Stage: pre-mix" };
+            if (SurroundMode && u["center"] != 0)   // a film's own centre channel carries the dialogue: lift it against the rest
+                lines.AddRange(new[] { "Channel: all", "Preamp: " + f(-Math.Max(0, u["center"])) + " dB", "Channel: C", "Preamp: " + f(Math.Max(0, u["center"]) + Math.Min(0, u["center"])) + " dB", "Channel: all" });
             if (u["on"] > 0 && !SurroundMode)
                 lines.AddRange(new[] {
                 "Copy: C=C+" + f(c) + "*L+" + f(c) + "*R SL=SL+" + f(s) + "*L+-" + f(sx) + "*R SR=SR+" + f(s) + "*R+-" + f(sx) + "*L RL=RL+" + f(r) + "*L+-" + f(rx) + "*R RR=RR+" + f(r) + "*R+-" + f(rx) + "*L SUB=SUB+" + f(b) + "*L+" + f(b) + "*R",
@@ -381,7 +384,7 @@ class Lab : Form
             Change = d => { int i = Math.Max(0, Setup.PresetIndex(upmix)), n = Setup.PresetNames.Length; Setup.UsePreset(upmix, (i + d + n) % n); SaveUpmix(); },
             Activate = () => { upmix["on"] = upmix["on"] > 0 ? 0 : 1; SaveUpmix(); } });
         int[] surrounds = { 4, 5, 6, 7 }, centre = { 2 }, subw = { 3 };
-        sound.Add(Level("Centre", "voices", "center", -20, 6, 1, 0, " dB", "How much of the stereo goes to the centre speaker. A resets", centre));
+        sound.Add(Level("Centre", "voices", "center", -20, 6, 1, 0, " dB", "Louder voices: for stereo, how much goes to the centre speaker; for films through the PC, the dialogue against everything else. A resets", centre));
         sound.Add(Level("Surrounds", "ambience", "surround", -20, 6, 1, 0, " dB", "How much goes to the side and rear speakers. A resets", surrounds));
         sound.Add(Level("Sub", "bass", "sub", -20, 6, 1, 0, " dB", "How much bass goes to the sub. A resets", subw));
         sound.Add(Level("Surround delay", "keeps voices up front", "delay", 0, 30, 1, 12, " ms", "Delaying the surrounds keeps voices anchored to the front. A resets to 12 ms", surrounds));
