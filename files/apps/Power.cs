@@ -1,5 +1,5 @@
-// Power: a full-screen controller menu to sleep, restart or shut down the PC, or turn the pads off (Playnite > Media).
-// Left/Right picks, A acts (restart and shut down ask for a second press), Up/Down set the sleep time, B closes.
+// Power: a full-screen controller menu to sleep, restart or shut down the PC, turn the pads off, or restart into the
+// BIOS (Playnite > Utilities). Left/Right picks, A acts (restart, shut down and BIOS ask for a second press), Up/Down set the sleep time, B closes.
 using System;
 using System.Diagnostics;
 using System.Drawing;
@@ -50,7 +50,7 @@ class Menu : Form
     // Graphite and white, red only for shutting down
     static readonly Color bg = Color.FromArgb(18, 19, 21), disc = Color.FromArgb(34, 37, 42), discOn = Color.FromArgb(58, 62, 70), ink = Color.FromArgb(242, 243, 245),
         mute = Color.FromArgb(140, 146, 156), red = Color.FromArgb(255, 92, 80);
-    static readonly string[] Names = { "Sleep", "Restart", "Shut down", "Controllers off" };
+    static readonly string[] Names = { "Sleep", "Restart", "Shut down", "Controllers off", "BIOS" };
     static readonly int[] Times = { 15, 30, 60, 120, 0 };   // minutes without use before the PC sleeps; 0: never
 
     [DllImport("powrprof.dll")] static extern uint PowerGetActiveScheme(IntPtr root, out IntPtr scheme);
@@ -95,10 +95,11 @@ class Menu : Form
 
     void Act()
     {
-        if ((sel == 1 || sel == 2) && armed != sel) { armed = sel; note = "Press " + KA + " again to " + Names[sel].ToLower(); return; }
+        if ((sel == 1 || sel == 2 || sel == 4) && armed != sel) { armed = sel; note = "Press " + KA + " again to " + (sel == 4 ? "restart into the BIOS" : Names[sel].ToLower()); return; }
         if (sel == 0) { Hide(); Application.SetSuspendState(PowerState.Suspend, false, false); Close(); }
         else if (sel == 1 || sel == 2) { Hide(); Process.Start(new ProcessStartInfo("shutdown.exe", (sel == 1 ? "/r" : "/s") + " /t 0") { CreateNoWindow = true, UseShellExecute = false }); Close(); }
-        else { int n = PadsOff(); if (n > 0) Close(); else note = "No Bluetooth controllers are connected"; }
+        else if (sel == 3) { int n = PadsOff(); if (n > 0) Close(); else note = "No Bluetooth controllers are connected"; }
+        else { Process.Start(new ProcessStartInfo("schtasks.exe", "/run /tn \"Restart to BIOS\"") { CreateNoWindow = true, UseShellExecute = false }); note = "Restarting into the BIOS…"; }
     }
 
     void Poll()
@@ -135,13 +136,22 @@ class Menu : Form
                     g.DrawArc(pen, cx - r, cy - r * 0.8f, r * 2, r * 2, -55, 290);
                     g.DrawLine(pen, cx, cy - r * 1.05f, cx, cy + r * 0.1f);
                     break;
-                default:  // pad with a slash
+                case 3:   // pad with a slash
                     using (var p = new GraphicsPath())
                     {
                         float w = z * 0.86f, h = z * 0.46f, d = h;
                         p.AddArc(cx - w / 2, cy - h / 2, d, d, 90, 180); p.AddArc(cx + w / 2 - d, cy - h / 2, d, d, 270, 180); p.CloseFigure(); g.DrawPath(pen, p);
                     }
                     g.DrawLine(pen, cx - z * 0.46f, cy + z * 0.42f, cx + z * 0.46f, cy - z * 0.42f);
+                    break;
+                default:  // chip with pins
+                    g.DrawRectangle(pen, cx - r * 0.8f, cy - r * 0.8f, r * 1.6f, r * 1.6f);
+                    for (int i = -1; i <= 1; i++)
+                    {
+                        float o = i * r * 0.5f;
+                        g.DrawLine(pen, cx + o, cy - r * 0.8f, cx + o, cy - r * 1.15f); g.DrawLine(pen, cx + o, cy + r * 0.8f, cx + o, cy + r * 1.15f);
+                        g.DrawLine(pen, cx - r * 0.8f, cy + o, cx - r * 1.15f, cy + o); g.DrawLine(pen, cx + r * 0.8f, cy + o, cx + r * 1.15f, cy + o);
+                    }
                     break;
             }
         }
@@ -157,7 +167,7 @@ class Menu : Form
             for (int i = 0; i < Names.Length; i++)
             {
                 bool on = i == sel, hot = on && armed == i; float cx = x + d / 2, grow = on ? 1.1f : 1f, r = d / 2 * grow;
-                using (var br = new SolidBrush(hot && i == 2 ? red : on ? discOn : disc)) g.FillEllipse(br, cx - r, cy - r, r * 2, r * 2);
+                using (var br = new SolidBrush(hot && (i == 2 || i == 4) ? red : on ? discOn : disc)) g.FillEllipse(br, cx - r, cy - r, r * 2, r * 2);
                 if (on) using (var pen = new Pen(ink, 4 * u)) g.DrawEllipse(pen, cx - r - 10 * u, cy - r - 10 * u, (r + 10 * u) * 2, (r + 10 * u) * 2);
                 Glyph(g, i, cx, cy, d * 0.42f * grow, on ? ink : mute);
                 var sz = g.MeasureString(Names[i], label);

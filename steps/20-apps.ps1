@@ -12,6 +12,8 @@ Step 'Helpers (pointer auto-hide, Audio Lab, Bluetooth, Power, Display, screensa
     Build-CSharp "$Root\files\apps\Bluetooth.cs" 'C:\ProgramData\Bluetooth\Bluetooth.exe' $forms
     Protect-Dir 'C:\ProgramData\Power'
     Build-CSharp "$Root\files\apps\Power.cs" 'C:\ProgramData\Power\Power.exe' $forms
+    Copy-Changed "$Root\files\apps\restart-to-bios.ps1" 'C:\ProgramData\Power\restart-to-bios.ps1'
+    Set-SystemTask 'Restart to BIOS' 'C:\ProgramData\Power\restart-to-bios.ps1' -Minutes 1
     Protect-Dir 'C:\ProgramData\Display'
     Build-CSharp "$Root\files\apps\Display.cs" 'C:\ProgramData\Display\Display.exe' $wpf
     $c = 'C:\ProgramData\AudioLab\controller.txt'   # Audio Lab names the buttons as printed on this pad
