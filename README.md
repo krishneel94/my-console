@@ -115,7 +115,11 @@ can do, an administrator can put its commands in `C:\ProgramData\AudioLab\custom
 
 ### Power
 
-The PC sleeps after 30 minutes and wakes with Wake-on-LAN.
+The PC sleeps after 30 minutes without use and wakes with Wake-on-LAN. Up and down in the Power tile change that
+(15 minutes to 2 hours, or never), as does Settings > Power; setup only puts back `sleep_minutes` when you change it
+in `settings.json`. Windows wouldn't sleep on its own here, since any open audio stream to the TV (the soundbar
+keep-alive, Playnite's music) counts as busy, so the keep-alive puts the PC to sleep itself, unless a program asks to
+stay awake: a film playing or a download.
 
 ## Controls
 
@@ -134,7 +138,7 @@ below doesn't apply to it, and a Switch Pro pad gets the PlayStation profile unt
 | Other apps | JoyXoff: left stick moves the pointer, A clicks, B goes back. |
 | Everywhere | L3+View opens the on-screen keyboard: A types, X deletes, Y adds a space, LB/RB move the cursor, LT is Shift (twice for Caps Lock), RT switches to symbols, Start types it into the app and presses Enter, B closes it. Its bottom row also has Tab (fills this box and moves to the next) and Paste. It replaces Windows' touch keyboard, which setup stops from popping up. L3+X opens JoyXoff's keyboard instead, which also works on the sign-in screen. |
 | Spotify | Left stick moves the pointer, A clicks, B goes back, X plays or pauses, LB/RB skip tracks, LT/RT change the volume, the right stick scrolls. Y or View opens the on-screen keyboard in Spotify's search box. A card listing these buttons shows when Spotify comes to the front; Start hides it or brings it back. |
-| Power | Left and right pick Sleep, Restart, Shut down or Controllers off (turns every Bluetooth pad off); A selects, and Restart and Shut down ask for a second press. B closes. |
+| Power | Left and right pick Sleep, Restart, Shut down or Controllers off (turns every Bluetooth pad off); A selects, and Restart and Shut down ask for a second press. Up and down change how long the PC waits before sleeping. B closes. |
 | Bluetooth | Pair, connect and forget devices: X scans for ones in pairing mode, A pairs a new one or connects / disconnects headphones and speakers, Y twice forgets one, B closes. Pads, keyboards and mice connect by themselves once paired. |
 | Audio Lab | LB/RB switch tabs, the D-pad picks and changes, A runs or resets, B closes. On the Equalizer tab, left and right pick a band, up and down set it, X and Y change the tone preset. |
 | PlayStation pad (DS4Windows) | Mute closes the app in front (Alt+F4), PS switches apps (Alt+Tab), swiping the touchpad left or right changes the volume. The pad turns itself off after 15 minutes without input to save its battery; PS wakes it. Its light flashes red when the battery is down to 20%. Playnite shows each pad's battery in its top-right corner for a few seconds when you come back to it, and keeps it up while a pad is low. |
