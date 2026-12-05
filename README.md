@@ -7,6 +7,9 @@ It's meant for a PC that sits by the TV and does nothing else. By default the ac
 password (setup asks first), and the desktop, taskbar and startup apps are stripped back, so don't run it on a
 computer you also use at a desk.
 
+> **Beta.** my-console runs every day on the author's living-room PC, but it changes Windows deeply and few people
+> have tried it yet. Releases are marked as pre-releases until 1.0. Please report what breaks.
+
 ![Playnite fullscreen, games](docs/playnite-games.jpg)
 
 ## Install
