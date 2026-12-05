@@ -24,7 +24,7 @@ Step 'TV / soundbar output' {
     $match = ($tv.Name -replace '^\d+ - ', '' -split ' \(')[0]
     if ((Get-Content 'C:\ProgramData\AudioLab\output.txt' -ErrorAction SilentlyContinue) -ne $match) { Set-Content 'C:\ProgramData\AudioLab\output.txt' $match; Changed }
     & $surround default $match | Out-Null
-    Set-LogonTask 'Sound Output' 'C:\ProgramData\AudioLab\AudioLab.exe' '--apply' 15
+    Set-LogonTask 'Sound Output' 'C:\ProgramData\AudioLab\AudioLab.exe' '--watch' 15   # TV as output, upmix for stereo only
     foreach ($old in 'Surround Encoder', 'Surround Guard') { if (Get-ScheduledTask $old -ErrorAction SilentlyContinue) { Unregister-ScheduledTask $old -Confirm:$false; Changed } }
     "$($tv.Name)$(if ($tv.Mat) { ', takes Dolby Atmos' } else { ', no Dolby Atmos (MAT): plain PCM' })"
 }

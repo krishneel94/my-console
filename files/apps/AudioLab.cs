@@ -1,6 +1,7 @@
 // Audio Lab: a controller-friendly full-screen sound panel for the TV PC. Works without any agent.
 //   AudioLab.exe            open the panel (LB/RB tabs, D-pad/arrows move, Left/Right change, A/Enter run, B/Esc close)
-//   AudioLab.exe --apply    make the TV the default output again (run at sign-in by the "Sound Output" task)
+//   AudioLab.exe --apply    make the TV the default output again
+//   AudioLab.exe --watch    --apply, then keep the upmix to stereo sources (the "Sound Output" task runs this at sign-in)
 // What it does (sound goes: apps -> Equalizer APO stereo upmix -> Dolby Atmos for Home Theater -> TV -> soundbar):
 //   * Speaker test: noise bursts on one speaker at a time, in the device's own channel layout.
 //   * Live per-app levels: which apps play, with how many channels (stereo or 5.1/7.1), and how loud.
@@ -77,6 +78,12 @@ static class Audio
         catch { return "?"; }
     }
     public class Stream { public string Name; public int Pid, Channels; public float[] Peaks; }
+    // An app sending its own surround mix (a film's 5.1 decoded by NuvioDeck, say): sound on the centre, sub or
+    // surrounds before the upmix. Audio Lab's own speaker test and the keep-alive don't count.
+    public static bool SurroundPlaying()
+    {
+        return Sessions().Any(s => s.Name != "AudioLab" && s.Name != "SoundKeepAlive" && s.Peaks.Skip(2).Any(p => p > 0.003f));
+    }
     // Per-app sessions on the default output: these still report levels when Dolby Atmos bypasses the device meter.
     public static List<Stream> Sessions()
     {
@@ -261,6 +268,9 @@ static class Setup
         try { foreach (var l in File.ReadAllLines(Path.Combine(Dir, "upmix.ini"))) { var kv = l.Split('='); if (kv.Length == 2) d[kv[0].Trim()] = double.Parse(kv[1], CultureInfo.InvariantCulture); } } catch { }
         return d;
     }
+    // The watcher (--watch) keeps this up to date: while an app plays its own surround mix the upmix steps aside,
+    // because copying the front pair into the centre would lay music and effects over the dialogue.
+    public static bool SurroundMode;
     public static string SaveUpmix(Dictionary<string, double> u)
     {
         try
@@ -276,7 +286,7 @@ static class Setup
             var lines = new List<string> {
                 "# Written by Audio Lab (C:\\ProgramData\\AudioLab\\upmix.ini). Spreads front left/right to the other speakers.",
                 "Stage: pre-mix" };
-            if (u["on"] > 0)
+            if (u["on"] > 0 && !SurroundMode)
                 lines.AddRange(new[] {
                 "Copy: C=C+" + f(c) + "*L+" + f(c) + "*R SL=SL+" + f(s) + "*L+-" + f(sx) + "*R SR=SR+" + f(s) + "*R+-" + f(sx) + "*L RL=RL+" + f(r) + "*L+-" + f(rx) + "*R RR=RR+" + f(r) + "*R+-" + f(rx) + "*L SUB=SUB+" + f(b) + "*L+" + f(b) + "*R",
                 "Channel: SL SR RL RR", "Delay: " + f(u["delay"]) + " ms", "Channel: SUB", "Filter: ON LP Fc " + f(u["crossover"]) + " Hz", "Channel: L R", "Preamp: -2 dB", "Channel: all" });
@@ -666,10 +676,30 @@ class Lab : Form
         var wsz = g.MeasureString(what, small); Draw(g, what, small, faint, rx + (rw - wsz.Width) / 2, ry + rh + 16 * u);
     }
 
+    // Runs from sign-in: switches the upmix off while an app plays surround and back on 30 s after it stops (so a quiet
+    // scene doesn't flip it), and puts the right config back if Audio Lab rewrote it meanwhile.
+    static void Watch()
+    {
+        var cfg = new FileInfo(@"C:\Program Files\EqualizerAPO\config\config.txt"); DateTime lastSurround = DateTime.MinValue, written = DateTime.MinValue;
+        while (true)
+        {
+            if (Audio.SurroundPlaying()) lastSurround = DateTime.Now;
+            bool surround = (DateTime.Now - lastSurround).TotalSeconds < 30;
+            cfg.Refresh();
+            if (surround != Setup.SurroundMode || surround && cfg.LastWriteTimeUtc != written)
+            {
+                Setup.SurroundMode = surround; Setup.SaveUpmix(Setup.LoadUpmix());
+                cfg.Refresh(); written = cfg.LastWriteTimeUtc;
+            }
+            Thread.Sleep(1000);
+        }
+    }
+
     [STAThread]
     static int Main(string[] args)
     {
         if (args.Length > 0 && args[0] == "--apply") { Setup.Apply(); return 0; }
+        if (args.Length > 0 && args[0] == "--watch") { Setup.Apply(); Watch(); return 0; }
         if (args.Length > 0 && args[0] == "--write-config") { Setup.SaveUpmix(Setup.LoadUpmix()); return 0; }
         if (args.Length > 1 && args[0] == "--measure") { File.WriteAllText(args[1], string.Join(" ", Setup.Measure().Select(x => x.ToString("0.000", CultureInfo.InvariantCulture)))); return 0; }
         if (args.Length > 0 && args[0] == "--selftest")
