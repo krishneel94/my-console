@@ -55,7 +55,7 @@ controller, and HidHide stops them seeing the pad twice. DS4Windows starts minim
 or anything else that speaks XInput, work without any of that.
 
 JoyXoff turns the pad into a mouse and keyboard in apps that don't support it: the left stick moves the pointer, A
-clicks and B goes back. L3+View opens my-console's on-screen keyboard in any app, and L3+X opens JoyXoff's, which
+clicks and B goes back. L3+Start opens my-console's on-screen keyboard in any app, and L3+X opens JoyXoff's, which
 also works on the sign-in screen and admin prompts. Its profiles are text files in `files\joyxoff` (yours can go in
 `private\joyxoff`). Setup imports them, and `tools\joyxoff-export.ps1` writes back changes you make in JoyXoff's window.
 Games are left alone: the first time Playnite starts one, it gets an empty JoyXoff profile, so the sticks only drive
@@ -142,7 +142,7 @@ below doesn't apply to it, and a Switch Pro pad gets the PlayStation profile unt
 | YouTube | VacuumTube reads the controller itself, like YouTube on a TV. Mute (Alt+F4) closes it. |
 | Kodi | A selects, B goes back. While a video plays, X opens the on-screen menu, where you can change audio and subtitles. |
 | Other apps | JoyXoff: left stick moves the pointer, A clicks, B goes back. |
-| Everywhere | L3+View opens the on-screen keyboard: A types, X deletes, Y adds a space, LB/RB move the cursor, LT is Shift (twice for Caps Lock), RT switches to symbols, Start types it into the app and presses Enter, B closes it. Its bottom row also has Tab (fills this box and moves to the next) and Paste. It replaces Windows' touch keyboard, which setup stops from popping up. L3+X opens JoyXoff's keyboard instead, which also works on the sign-in screen. |
+| Everywhere | L3+Start opens the on-screen keyboard with the text already in the box, so you can fix it there: A types, X deletes, Y adds a space, LB/RB move the cursor, LT is Shift (twice for Caps Lock), RT switches to symbols. B puts the text back in the box, Start does and presses Enter, View cancels. Its bottom row also has Tab (fills this box and moves to the next) and Paste. It replaces Windows' touch keyboard, which setup stops from popping up. L3+X opens JoyXoff's keyboard instead, which also works on the sign-in screen. |
 | Spotify | Left stick moves the pointer, A clicks, B goes back, X plays or pauses, LB/RB skip tracks, LT/RT change the volume, the right stick scrolls. Y or View opens the on-screen keyboard in Spotify's search box. A card listing these buttons shows when Spotify comes to the front; Start hides it or brings it back. |
 | Power | Left and right pick Sleep, Restart, Shut down or Controllers off (turns every Bluetooth pad off); A selects, and Restart and Shut down ask for a second press. Up and down change how long the PC waits before sleeping. B closes. |
 | Display | Up and down pick a setting, left and right change it, A turns HDR on or off or shows the test pattern, B closes. After a refresh rate or resolution change, A keeps it and B goes back. |

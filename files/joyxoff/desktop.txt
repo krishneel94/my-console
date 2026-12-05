@@ -2,7 +2,7 @@ target desktop
 Back = raw 35
 mod+Back = nothing (repeat)
 Start = key Return
-mod+Start = toggle bindings
+mod+Start = nothing (repeat)
 A = click
 B = key BrowserBack (tap)
 mod+B = key BrowserBack (tap)
