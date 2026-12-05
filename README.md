@@ -74,6 +74,13 @@ album (LB+RB hides a photo you don't want).
 
 ![Playnite fullscreen, media](docs/playnite-media.jpg)
 
+![Playnite fullscreen, utilities](docs/playnite-utilities.jpg)
+
+<table>
+  <tr><td><img src="docs/tool-audiolab.jpg" alt="Audio Lab"></td><td><img src="docs/tool-display.jpg" alt="Display"></td></tr>
+  <tr><td><img src="docs/tool-bluetooth.jpg" alt="Bluetooth"></td><td><img src="docs/tool-power.jpg" alt="Power"></td></tr>
+</table>
+
 ### NuvioDeck patch
 
 NuvioDeck's player menus run in an Edge (WebView2) overlay on top of the video. Controller-to-mouse tools like
