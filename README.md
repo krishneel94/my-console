@@ -7,7 +7,7 @@ It's meant for a PC that sits by the TV and does nothing else. By default the ac
 password (setup asks first), and the desktop, taskbar and startup apps are stripped back, so don't run it on a
 computer you also use at a desk.
 
-![Playnite fullscreen, games](docs/playnite-games.jpg)
+![Selene's home on the Games tab](docs/playnite-games.jpg)
 
 ## Install
 
@@ -40,8 +40,14 @@ left as they are. To take the newest releases instead, set `"pinned": {}` in you
 
 The PC signs in by itself and goes straight into Playnite fullscreen with the [Selene](https://github.com/mattxslv/Selene)
 theme, after an intro if you give it one. Selene's home has a tab for each row (Games, Media, Utilities), and View
-opens the whole library as a grid. Name its profile in setup (`console_name`), since Selene's own keyboard has no "&". Setup asks before making the account an administrator with no password. A blank password
-only works at the PC, never over the network.
+opens the whole library as a grid. Name its profile in setup (`console_name`), since Selene's own keyboard has no "&".
+
+<table>
+  <tr><td><img src="docs/playnite-profiles.jpg" alt="Selene's profile picker"></td><td><img src="docs/playnite-collection.jpg" alt="The library grid"></td></tr>
+</table>
+
+Setup asks before making the account an administrator with no password. A blank password only works at the PC, never
+over the network.
 
 Explorer still starts behind Playnite, so Store apps, Settings and notifications work. The taskbar auto-hides, the
 desktop is black, and launchers such as Steam and OneDrive no longer start at sign-in (re-enable them in Task Manager).
@@ -73,9 +79,7 @@ VacuumTube, YouTube's TV interface for the PC, so it works with the controller l
 The mouse pointer hides itself after 3 seconds without moving, and the screensaver streams a shared Google Photos
 album (LB+RB hides a photo you don't want).
 
-![Playnite fullscreen, media](docs/playnite-media.jpg)
-
-![Playnite fullscreen, utilities](docs/playnite-utilities.jpg)
+![The Utilities tab](docs/playnite-utilities.jpg)
 
 <table>
   <tr><td><img src="docs/tool-audiolab.jpg" alt="Audio Lab"></td><td><img src="docs/tool-display.jpg" alt="Display"></td></tr>
