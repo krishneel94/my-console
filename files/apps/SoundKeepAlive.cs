@@ -1,8 +1,9 @@
 // Keeps the TV / soundbar audio link busy so the soundbar doesn't go to standby while nothing plays.
 // Loops a sound too quiet to hear (+-1 bit of noise, about -90 dB) on the default output.
 // Windows won't sleep by itself here: any open audio stream to the TV (this one, Playnite's music) counts as busy.
-// So once nobody has touched the PC for Windows' own sleep time (Settings or the Power tile; Never: stays on), this
-// stops the sound and asks the SYSTEM task "Idle Sleep" to sleep the PC. --no-sound does only the sleeping.
+// So after 5 idle minutes this asks the SYSTEM task "Idle Sleep" every 5 minutes, which sleeps the PC once both the last
+// input and the last film or download are Windows' own sleep time ago (Settings or the Power tile; Never: stays on).
+// The sound stops a minute before the sleep time. --no-sound does only the sleeping.
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -52,9 +53,10 @@ public static class SoundKeepAlive
             if (want && (!playing || DateTime.Now >= restart)) { try { player.PlayLooping(); } catch { } restart = DateTime.Now.AddMinutes(5); }
             if (!want && playing) player.Stop();
             playing = want;
-            if (sleep > 0 && idle >= sleep && DateTime.Now >= asked)
+            if (sleep > 0 && idle >= 5 && DateTime.Now >= asked)
             {
                 asked = DateTime.Now.AddMinutes(5);
+                try { File.WriteAllText(@"C:\ProgramData\SoundKeepAlive\idle.txt", idle.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)); } catch { }
                 try { Process.Start(new ProcessStartInfo("schtasks.exe", "/run /tn \"Idle Sleep\"") { CreateNoWindow = true, UseShellExecute = false }); } catch { }
             }
             Thread.Sleep(TimeSpan.FromSeconds(20));

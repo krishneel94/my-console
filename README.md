@@ -118,8 +118,8 @@ can do, an administrator can put its commands in `C:\ProgramData\AudioLab\custom
 The PC sleeps after 30 minutes without use and wakes with Wake-on-LAN. Up and down in the Power tile change that
 (15 minutes to 2 hours, or never), as does Settings > Power; setup only puts back `sleep_minutes` when you change it
 in `settings.json`. Windows wouldn't sleep on its own here, since any open audio stream to the TV (the soundbar
-keep-alive, Playnite's music) counts as busy, so the keep-alive puts the PC to sleep itself, unless a program asks to
-stay awake: a film playing or a download.
+keep-alive, Playnite's music) counts as busy, so the keep-alive puts the PC to sleep itself. Like Windows, it waits
+while a program asks to stay awake (a film playing, a download) and counts the time from when that ends.
 
 ### Display
 
