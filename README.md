@@ -38,8 +38,9 @@ left as they are. To take the newest releases instead, set `"pinned": {}` in you
 
 ### Boot
 
-The PC signs in by itself and goes straight into Playnite fullscreen (Solaris theme, horizontal layout), after an
-intro if you give it one. Setup asks before making the account an administrator with no password. A blank password
+The PC signs in by itself and goes straight into Playnite fullscreen with the [Selene](https://github.com/mattxslv/Selene)
+theme, after an intro if you give it one. Selene's home has a tab for each row (Games, Media, Utilities), and View
+opens the whole library as a grid. Name its profile in setup (`console_name`), since Selene's own keyboard has no "&". Setup asks before making the account an administrator with no password. A blank password
 only works at the PC, never over the network.
 
 Explorer still starts behind Playnite, so Store apps, Settings and notifications work. The taskbar auto-hides, the
@@ -140,9 +141,11 @@ The Display tile turns HDR on or off, sets how bright normal (SDR) pictures look
 
 Buttons are named the Xbox way; on a PlayStation pad A is Cross, B is Circle, X is Square and Y is Triangle.
 
-The button layout is the author's own setup with a PS5 DualSense, and that's what you get when you pick `playstation`
-in setup. There are no tuned defaults for Xbox or Switch pads yet: an Xbox pad skips DS4Windows, so the PlayStation row
-below doesn't apply to it, and a Switch Pro pad gets the PlayStation profile untested.
+Setup is tuned for a PS5 DualSense, the author's pad: that's the button layout you get when you pick `playstation`.
+Xbox (XInput) pads should work too but are untested. Picking `xbox` skips DS4Windows and HidHide, and everything else
+(the keyboard, the Utilities tools, JoyXoff, NuvioDeck) reads the pad through XInput and names the buttons A/B/X/Y. What an
+Xbox pad doesn't get is what DS4Windows adds: the PlayStation row below (Mute closes the app, PS switches apps, touchpad
+volume), turning itself off after 15 minutes, and the battery badge. A Switch Pro pad gets the PlayStation profile, untested.
 
 | App | Controls |
 |---|---|
@@ -200,9 +203,8 @@ a NuvioDeck release changes them.
 
 my-console installs and builds on other people's work. Thanks to everyone behind these projects:
 
-- [Playnite](https://github.com/JosefNemec/Playnite) by Josef Nemec, with the [Solaris](https://github.com/And360red/Solaris)
-  theme by And360red, [Theme Options](https://codeberg.org/ashpynov/ThemeOptions) by ashpynov, and Extra Metadata
-  Loader and Tools from darklinkpower's [Playnite extensions](https://github.com/darklinkpower/PlayniteExtensionsCollection)
+- [Playnite](https://github.com/JosefNemec/Playnite) by Josef Nemec, with the [Selene](https://github.com/mattxslv/Selene)
+  theme and Selene Core by mattxslv, and Extra Metadata Loader and Tools from darklinkpower's [Playnite extensions](https://github.com/darklinkpower/PlayniteExtensionsCollection)
 - [NuvioDeck](https://github.com/kllakm/NuvioDeck) by kllakm, which the NuvioDeck patch modifies, and
   [mpv](https://mpv.io), its video player
 - [JoyXoff](https://joyxoff.com) by Diego Ferracini
