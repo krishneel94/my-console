@@ -374,7 +374,7 @@ public static class ConsolePad
         SetProcessDPIAware(); Pad.PlayStation = Array.IndexOf(args, "--playstation") >= 0;
         bool spotifyCard = Array.IndexOf(args, "--spotify") >= 0, wantCard = false, spotify = false;
         var kb = new Keyboard(); kb.Handle.ToInt64();   // create its window now: keyboard.cs finds it by title while it is hidden
-        var card = new Card(); card.CreateControl(); var badge = new BatteryBadge(); badge.CreateControl(); bool playnite = false; DateTime nextAsk = DateTime.MinValue;
+        var card = new Card(); card.CreateControl(); var badge = new BatteryBadge(); badge.CreateControl(); bool playnite = false; DateTime nextAsk = DateTime.MinValue, badgeUntil = DateTime.MinValue;
         altF4Hook = OnKey; SetWindowsHookEx(13, altF4Hook, GetModuleHandle(null), 0);   // WH_KEYBOARD_LL
         IntPtr target = IntPtr.Zero; ushort last = 0, held = 0; DateTime repeat = DateTime.MaxValue, nextPoke = DateTime.MinValue; int frame = 0;
         Action close = () => { Press(0x12); SetForegroundWindow(target); kb.Hide(); };   // an Alt tap lets us hand focus back
@@ -388,8 +388,13 @@ public static class ConsolePad
                 if (spotify && !was) wantCard = true;
                 bool wasPlaynite = playnite; playnite = InFront("Playnite.FullscreenApp");
                 if (DateTime.Now >= nextAsk || playnite && !wasPlaynite) { Batteries.Ask(); nextAsk = DateTime.Now.AddSeconds(30); }   // and on coming back to Playnite
+                if (playnite && !wasPlaynite) badgeUntil = DateTime.Now.AddSeconds(6);
             }
-            bool newLevels = Batteries.Read(), showBadge = playnite && !kb.Visible && Batteries.Levels.Count > 0;
+            // A window over Playnite stops Windows from showing it at full speed, so the badge only flashes up for a few seconds
+            // (coming back to Playnite, a level changing) and stays only while a pad is low.
+            bool newLevels = Batteries.Read();
+            if (newLevels) badgeUntil = DateTime.Now.AddSeconds(6);
+            bool low = Batteries.Levels.Values.Any(v => v <= 2), showBadge = playnite && !kb.Visible && Batteries.Levels.Count > 0 && (low || DateTime.Now < badgeUntil);
             if (showBadge != badge.Visible) { if (showBadge) badge.Show(); else badge.Hide(); } else if (newLevels && showBadge) badge.Redraw();
             bool show = spotify && wantCard && !kb.Visible;
             if (show != card.Visible) { if (show) card.Show(); else card.Hide(); }
