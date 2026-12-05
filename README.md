@@ -137,7 +137,7 @@ below doesn't apply to it, and a Switch Pro pad gets the PlayStation profile unt
 | Power | Left and right pick Sleep, Restart, Shut down or Controllers off (turns every Bluetooth pad off); A selects, and Restart and Shut down ask for a second press. B closes. |
 | Bluetooth | Pair, connect and forget devices: X scans for ones in pairing mode, A pairs a new one or connects / disconnects headphones and speakers, Y twice forgets one, B closes. Pads, keyboards and mice connect by themselves once paired. |
 | Audio Lab | LB/RB switch tabs, the D-pad picks and changes, A runs or resets, B closes. On the Equalizer tab, left and right pick a band, up and down set it, X and Y change the tone preset. |
-| PlayStation pad (DS4Windows) | Mute closes the app in front (Alt+F4), PS switches apps (Alt+Tab), swiping the touchpad left or right changes the volume. The pad turns itself off after 15 minutes without input to save its battery; PS wakes it. Its light flashes red when the battery is down to 20%. Playnite shows each pad's battery in its top-right corner. |
+| PlayStation pad (DS4Windows) | Mute closes the app in front (Alt+F4), PS switches apps (Alt+Tab), swiping the touchpad left or right changes the volume. The pad turns itself off after 15 minutes without input to save its battery; PS wakes it. Its light flashes red when the battery is down to 20%. Playnite shows each pad's battery in its top-right corner for a few seconds when you come back to it, and keeps it up while a pad is low. |
 | Photo screensaver | LB+RB together hides the photo on screen for good. |
 
 ## Your own settings
