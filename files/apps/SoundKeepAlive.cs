@@ -44,10 +44,13 @@ public static class SoundKeepAlive
     {
         bool sound = Array.IndexOf(args, "--no-sound") < 0;
         var player = new SoundPlayer(new MemoryStream(Wav(10)));
-        bool playing = false; DateTime restart = DateTime.MinValue, asked = DateTime.MinValue;
+        bool playing = false; DateTime restart = DateTime.MinValue, asked = DateTime.MinValue, awake = DateTime.Now, tick = DateTime.Now;
         while (true)
         {
-            double idle = IdleMinutes(), sleep = SleepMinutes();
+            // waking counts as use: a pad press that wakes the PC isn't input to Windows, and the last input is from before it slept
+            if ((DateTime.Now - tick).TotalMinutes > 1) awake = DateTime.Now;
+            tick = DateTime.Now;
+            double idle = Math.Min(IdleMinutes(), (DateTime.Now - awake).TotalMinutes), sleep = SleepMinutes();
             bool want = sound && (sleep == 0 || idle < sleep - 1);
             // restarted now and then: an app taking the output for itself (passthrough) stops it
             if (want && (!playing || DateTime.Now >= restart)) { try { player.PlayLooping(); } catch { } restart = DateTime.Now.AddMinutes(5); }
