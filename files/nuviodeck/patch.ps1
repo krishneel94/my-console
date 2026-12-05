@@ -1,7 +1,8 @@
 # Patches the installed NuvioDeck: PlayStation button glyphs (hint bar + video player) and a controller fix for the
 # player's menus (the audio list dropped D-pad focus on every playback update, and fake mouse input in the top-left corner
 # during controller use pulled focus away, so X picked the playing track), and search boxes open my-console's on-screen
-# keyboard (keyboard.exe) instead of Windows' touch keyboard.
+# keyboard (keyboard.exe) instead of Windows' touch keyboard. "HDR" shows in the window title while HDR video plays,
+# so Smart HDR Manager turns Windows HDR on.
 # Runs as SYSTEM from the "NuvioDeck Patch" task (startup, daily, on demand); safe to run again, a patched jar is skipped.
 param([switch]$Force)   # -Force (or the 'force' flag file): close NuvioDeck if it is running
 $ErrorActionPreference = 'Stop'
@@ -12,7 +13,7 @@ $flag = Join-Path $here 'requests\force'
 if (Test-Path $flag) { $Force = $true; Remove-Item $flag }
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 $xbox = Test-Path (Join-Path $here 'xbox')     # Xbox pads: keep NuvioDeck's own Xbox icons, only the menu fixes
-$marker = "controller-pc/patched-v4$(if ($xbox) { '-xbox' })"
+$marker = "controller-pc/patched-v5$(if ($xbox) { '-xbox' })"
 
 $jar = Get-ChildItem "$env:ProgramFiles\NuvioDeck\app\composeApp-desktop-*.jar" -ErrorAction SilentlyContinue | Select-Object -First 1
 if (-not $jar) { Say 'NuvioDeck is not installed'; exit 0 }
@@ -54,17 +55,23 @@ try {
     WriteEntry 'player-ui/controls.js' ([Text.Encoding]::UTF8.GetBytes($js))
     Say "  player overlay: $(if ($ok) { 'patched' } else { 'partly patched' })"
 
-    # hint bar (compiled Kotlin): swap in the prebuilt classes only if the originals are the ones they were built from
+    # compiled Kotlin class patches (files\nuviodeck\<name>, build-nuviodeck-ps.sh): swapped in only if the
+    # originals are the ones they were built from
     $sha = [Security.Cryptography.SHA256]::Create()
-    $stock = Get-Content (Join-Path $here 'hintbar-stock.sha256') | ForEach-Object { $h, $n = $_ -split ' ', 2; [pscustomobject]@{ hash = $h; name = $n } }
-    $same = -not ($stock | Where-Object { $b = ReadBytes $_.name; -not $b -or (-join ($sha.ComputeHash($b) | ForEach-Object { $_.ToString('x2') })) -ne $_.hash })
-    if ($xbox) { Say '  hint bar: Xbox icons kept' }
-    elseif ($same) {
+    $classes = { param($name)
+        $stock = Get-Content (Join-Path $here "$name-stock.sha256") | ForEach-Object { $h, $n = $_ -split ' ', 2; [pscustomobject]@{ hash = $h; name = $n } }
+        if ($stock | Where-Object { $b = ReadBytes $_.name; -not $b -or (-join ($sha.ComputeHash($b) | ForEach-Object { $_.ToString('x2') })) -ne $_.hash }) { return $false }
         $stock | ForEach-Object { $z.GetEntry($_.name).Delete() }
-        $root = Join-Path $here 'hintbar'
+        $root = Join-Path $here $name
         Get-ChildItem $root -Recurse -File | ForEach-Object { WriteEntry ($_.FullName.Substring($root.Length + 1) -replace '\\', '/') ([IO.File]::ReadAllBytes($_.FullName)) }
-        Say '  hint bar: patched'
-    } else { Say '  hint bar: skipped (NuvioDeck changed it; rebuild files/nuviodeck/hintbar with build-nuviodeck-ps.sh)' }
+        $true
+    }
+    if ($xbox) { Say '  hint bar: Xbox icons kept' }
+    elseif (& $classes 'hintbar') { Say '  hint bar: patched' }
+    else { Say '  hint bar: skipped (NuvioDeck changed it; rebuild files/nuviodeck/hintbar with build-nuviodeck-ps.sh)' }
+    # "HDR" in the window title while HDR video plays, for Smart HDR Manager
+    if (& $classes 'hdrtitle') { Say '  HDR window title: patched' }
+    else { Say '  HDR window title: skipped (NuvioDeck changed its player; rebuild with build-nuviodeck-ps.sh hdrtitle)' }
 
     # search boxes: NuvioDeck starts TabTip.exe by its full path; point that at keyboard.exe (a class-file string: tag 1, u2 length, bytes)
     $cls = 'com/nuvio/app/controller/WindowsVirtualKeyboardManager.class'
