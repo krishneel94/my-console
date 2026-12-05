@@ -93,8 +93,10 @@ PC. Windows' "Dolby Atmos for Home Theater" then wraps all of the PC's audio in 
 that eARC carries, so games, browsers and apps reach the soundbar with their channels intact. Equalizer APO spreads
 front left/right sound to the centre, surrounds and sub, so YouTube and Spotify fill the room.
 
-Kodi and NuvioDeck send a movie's own Dolby or DTS track to the soundbar untouched (passthrough), so Atmos films keep
-their height channels and skip the upmix. During those, use the TV remote for volume; Windows can't change it.
+Films go through the PC like everything else, so Audio Lab's Centre slider lifts the dialogue and the equalizer applies;
+the upmix stays out of anything that already has its own surround mix. `"passthrough": true` instead sends a film's own
+Dolby or DTS track to the soundbar untouched (Kodi and NuvioDeck), which keeps Atmos height effects but leaves dialogue
+and volume to the soundbar and the TV remote.
 
 Many soundbars go to standby after a few minutes without sound, even with the TV on. A small helper plays a sound
 too quiet to hear so the soundbar stays on, and stops a minute before the PC is due to sleep. Turn it off with
@@ -102,6 +104,9 @@ too quiet to hear so the soundbar stays on, and stops a minute before the PC is 
 
 Without an Atmos device (or with a TV that only has plain ARC, which can't carry MAT), setup only makes the TV or
 receiver the default output and the sound stays normal PCM.
+
+Out of the box the sound favours dialogue: the Clear voices upmix, the Dialogue tone, and films' dialogue lifted 3 dB. For
+neutral sound, pick Balanced and Flat in Audio Lab.
 
 Audio Lab (in Media) plays a test sound on each speaker, shows on a map of your speakers what every app is sending, has upmix presets and an
 on/off comparison, checks that the upmix reaches the right speakers, and has a lip-sync clip. Its Equalizer tab
