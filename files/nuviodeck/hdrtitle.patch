@@ -1,0 +1,43 @@
+diff --git a/composeApp/src/desktopMain/kotlin/com/nuvio/app/features/player/desktop/NativePlayerController.kt b/composeApp/src/desktopMain/kotlin/com/nuvio/app/features/player/desktop/NativePlayerController.kt
+index 0f2f4a2..e1e0629 100644
+--- a/composeApp/src/desktopMain/kotlin/com/nuvio/app/features/player/desktop/NativePlayerController.kt
++++ b/composeApp/src/desktopMain/kotlin/com/nuvio/app/features/player/desktop/NativePlayerController.kt
+@@ -762,6 +762,7 @@ internal class NativePlayerController(
+                 log.w { "NativePlayerController: detected debrid error slate (duration=${durationMs}ms)" }
+             }
+             val videoSize = desktopMpvVideoSize { name -> NativePlayerBridge.stringProperty(current, name) }
++            DesktopHdrTitle.update(!isEnded && NativePlayerBridge.stringProperty(current, "video-params/gamma") in DesktopHdrTitle.hdrGammas)
+             PlayerPlaybackSnapshot(
+                 isLoading = isLoading,
+                 isPlaying = !NativePlayerBridge.isPaused(current) && !isLoading && !isEnded,
+@@ -892,6 +893,7 @@ internal class NativePlayerController(
+     }
+ 
+     fun dispose() {
++        DesktopHdrTitle.update(false)
+         host.resetCursorVisibility()
+         val accepted = synchronized(lifecycleLock) {
+             if (releaseRequested) {
+@@ -2142,3 +2144,22 @@ private fun String.toJsonString(): String =
+         }
+         append('"')
+     }
++
++/**
++ * my-console: puts "HDR" in the window title while HDR video (PQ or HLG) plays, so Smart HDR Manager, which
++ * watches video players' titles, turns Windows HDR on, and back off when the video ends or is SDR.
++ */
++internal object DesktopHdrTitle {
++    val hdrGammas = setOf("pq", "hlg")
++    @Volatile private var hdr = false
++
++    fun update(on: Boolean) {
++        if (on == hdr) return
++        hdr = on
++        java.awt.EventQueue.invokeLater {
++            java.awt.Frame.getFrames()
++                .filter { it.isDisplayable && it.title.startsWith("NuvioDeck") }
++                .forEach { it.title = if (on) "NuvioDeck - HDR" else "NuvioDeck" }
++        }
++    }
++}
