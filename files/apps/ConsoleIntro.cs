@@ -3,6 +3,7 @@
 //   ConsoleIntro.exe <program-to-start> [args...]      intro.frames (packed JPEG frames) is read from this exe's folder
 //   ConsoleIntro.exe --test                            just play the intro
 //   ConsoleIntro.exe --playnite-horizontal <program>   also switch Playnite fullscreen to its horizontal layout first
+//   (it always keeps Playnite full screen under the apps it starts)
 //   ConsoleIntro.exe --start-explorer <program>        once Playnite is on screen, start Explorer behind it (taskbar,
 //                                                      Store apps, notifications) so the desktop is never seen
 // Any key, mouse click or controller button skips the intro.
@@ -29,13 +30,14 @@ public static class ConsoleIntro
         string dir = AppDomain.CurrentDomain.BaseDirectory;
         string video = Path.Combine(dir, "intro.frames");
         bool test = args.Length > 0 && args[0] == "--test";
-        bool startExplorer = false;
+        bool startExplorer = false, horizontal = false;
         while (args.Length > 0 && args[0].StartsWith("--") && args[0] != "--test")
         {
-            if (args[0] == "--playnite-horizontal") PlayniteHorizontal();
+            if (args[0] == "--playnite-horizontal") horizontal = true;
             else if (args[0] == "--start-explorer") startExplorer = true;
             args = args.Skip(1).ToArray();
         }
+        if (!test) PlayniteSettings(horizontal);
         if (File.Exists(video)) { try { PlayIntro(video); } catch (Exception e) { Log("intro error: " + e); } } else Log("no intro.frames");
         if (test || args.Length == 0) return 0;
 
@@ -76,18 +78,20 @@ public static class ConsoleIntro
         catch (Exception e) { Log("start explorer: " + e.Message); }
     }
 
-    // Playnite saves its in-memory settings on exit, so the layout toggle in the theme can stick; reset it every boot.
-    static void PlayniteHorizontal()
+    // Playnite saves its in-memory settings on exit, so toggles in the theme can stick; reset these every boot:
+    // staying full screen under apps it starts (minimized, closing an app showed the desktop), and the horizontal layout.
+    static void PlayniteSettings(bool horizontal)
     {
         try
         {
             string f = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Playnite", "fullscreenConfig.json");
             if (!File.Exists(f)) return;
             string s = File.ReadAllText(f);
-            string t = System.Text.RegularExpressions.Regex.Replace(s, "(\"HorizontalLayout\"\\s*:\\s*)false", "${1}true");
-            if (t != s) { File.WriteAllText(f, t); Log("Playnite set to horizontal layout"); }
+            string t = !horizontal ? s : System.Text.RegularExpressions.Regex.Replace(s, "(\"HorizontalLayout\"\\s*:\\s*)false", "${1}true");
+            t = System.Text.RegularExpressions.Regex.Replace(t, "(\"MinimizeAfterGameStartup\"\\s*:\\s*)true", "${1}false");
+            if (t != s) { File.WriteAllText(f, t); Log("Playnite settings reset"); }
         }
-        catch (Exception e) { Log("horizontal layout: " + e.Message); }
+        catch (Exception e) { Log("Playnite settings: " + e.Message); }
     }
 
     static void Log(string m)
