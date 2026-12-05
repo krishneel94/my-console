@@ -13,6 +13,9 @@
   <DisconnectBTAtStop>False</DisconnectBTAtStop>
   <SwipeProfiles>False</SwipeProfiles>
   <CloseMinimizes>True</CloseMinimizes>
+  <UseUDPServer>True</UseUDPServer>
+  <UDPServerPort>26760</UDPServerPort>
+  <UDPServerListenAddress>127.0.0.1</UDPServerListenAddress>
   <DeviceOptions>
     <DS4SupportSettings><Enabled>True</Enabled></DS4SupportSettings>
     <DualSenseSupportSettings><Enabled>True</Enabled></DualSenseSupportSettings>
