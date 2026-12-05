@@ -11,8 +11,6 @@ function OnApplicationStarted()
     $artDirs = @((Join-Path $here 'media'), 'C:\ProgramData\my-console\assets\media')
     $safe = { param($n) $n -replace '[^A-Za-z0-9._-]', '_' }
     try {
-        # Playnite's Favorites preset is a row of its own in the fullscreen theme; the console keeps to Games, Media and Utilities
-        foreach ($f in @($db.FilterPresets | Where-Object { $_.Name -eq 'Favorites' -and $_.ShowInFullscreeQuickSelection })) { $f.ShowInFullscreeQuickSelection = $false; $db.FilterPresets.Update($f) }
         # each row is a category with its own filter preset (what the theme shows as a row); tiles pick one with "row"
         $rowFor = @{}
         foreach ($r in @(@('Media', 'eb893120-d2ad-495c-beb2-3b419263cb4d'), @('Utilities', '5f0c2a71-3d6e-4b8a-9c1f-7a2e8d4b6c90'))) {
