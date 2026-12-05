@@ -51,14 +51,11 @@ Step 'SSH access (key only)' {
 Step 'Sleep and Wake-on-LAN' {
     if (-not $Cfg.sleep) { Skip 'off'; return }
     $ac = { param($sub, $setting) [Convert]::ToInt32((((powercfg /q SCHEME_CURRENT $sub $setting | Select-String 'Current AC') -split ':')[1].Trim()), 16) }
-    if ((& $ac SUB_SLEEP STANDBYIDLE) -ne $Cfg.sleep_minutes * 60) { powercfg /change standby-timeout-ac $Cfg.sleep_minutes | Out-Null; Changed }
+    # applied when sleep_minutes changes, so a time picked later in Windows or the Power tile stays
+    $stamp = "$Data\sleep_minutes.applied"
+    if ((Get-Content $stamp -ErrorAction SilentlyContinue) -ne "$($Cfg.sleep_minutes)") { powercfg /change standby-timeout-ac $Cfg.sleep_minutes | Out-Null; Set-Content $stamp $Cfg.sleep_minutes; Changed }
     # Windows ends the screensaver when it turns the display off, so the display timer must not beat it
     if ((& $ac SUB_VIDEO VIDEOIDLE) -ne $Cfg.display_off_minutes * 60) { powercfg /change monitor-timeout-ac $Cfg.display_off_minutes | Out-Null; Changed }
-    # the TV's always-open HDMI audio stream must not keep the PC awake
-    $have = powercfg /requestsoverride | Out-String
-    foreach ($d in @(Get-PnpDevice -PresentOnly -Class MEDIA -ErrorAction SilentlyContinue | Where-Object FriendlyName -match 'High Definition Audio' | Select-Object -ExpandProperty FriendlyName -Unique)) {
-        if ($have -notmatch [regex]::Escape("$d SYSTEM")) { powercfg /requestsoverride DRIVER "$d" SYSTEM; Changed }
-    }
     # wake from a phone app (magic packet only, so ordinary network traffic doesn't wake it)
     $macs = @()
     foreach ($a in Get-NetAdapter -Physical | Where-Object { $_.Status -eq 'Up' -and $_.MediaType -eq '802.3' }) {
