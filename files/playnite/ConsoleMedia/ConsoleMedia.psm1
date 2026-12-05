@@ -27,6 +27,17 @@ function OnApplicationStarted()
             $rowFor[$r[0]] = $c
         }
 
+        # Playnite's own Favorites row goes after the console's rows. Moved, never hidden: Playnite keeps the last row's filter.
+        try {
+            $fav = $db.FilterPresets | Where-Object { $_.Name -eq 'Favorites' } | Select-Object -First 1
+            $set = $db.FilterPresets.GetSettings(); $ids = @($db.FilterPresets | ForEach-Object { $_.Id })
+            $order = @(@($set.SortingOrder) + $ids | Where-Object { $ids -contains $_ } | Select-Object -Unique)
+            if ($fav -and $order[-1] -ne $fav.Id) {
+                $set.SortingOrder = [Collections.Generic.List[Guid]]@(@($order | Where-Object { $_ -ne $fav.Id }) + $fav.Id)
+                $db.FilterPresets.SetSettings($set)
+            }
+        } catch { $__logger.Warn("ConsoleMedia: row order unchanged: $($_.Exception.Message)") }
+
         $byName = [ordered]@{}
         foreach ($e in (Get-Content (Join-Path $here 'entries.json') -Raw | ConvertFrom-Json)) { $byName[$e.name] = $e }
         if (Test-Path 'C:\ProgramData\my-console\media.json') { foreach ($e in (Get-Content 'C:\ProgramData\my-console\media.json' -Raw | ConvertFrom-Json)) { $byName[$e.name] = $e } }

@@ -66,7 +66,7 @@ you play.
 ### Apps
 
 Playnite gets a Media row with YouTube and NuvioDeck first, then Spotify, Kodi (if you have it) and your own tiles, and a
-Utilities row with Audio Lab, Bluetooth, Power, the NuvioDeck patch and updates. YouTube is VacuumTube, YouTube's TV interface for the PC, so it works with the
+Utilities row with Audio Lab, Bluetooth, Power, Display, the NuvioDeck patch and updates. YouTube is VacuumTube, YouTube's TV interface for the PC, so it works with the
 controller like on a console.
 
 The mouse pointer hides itself after 3 seconds without moving, and the screensaver streams a shared Google Photos album (LB+RB hides a
@@ -117,6 +117,12 @@ can do, an administrator can put its commands in `C:\ProgramData\AudioLab\custom
 
 The PC sleeps after 30 minutes and wakes with Wake-on-LAN.
 
+### Display
+
+The Display tile turns HDR on or off, sets how bright normal (SDR) pictures look while HDR is on, switches refresh rate
+(24 Hz for films) and resolution, and shows a test pattern. A refresh rate or resolution change goes back by itself after
+15 seconds unless you keep it, so a mode the TV can't show never leaves you with a blank screen.
+
 ## Controls
 
 Buttons are named the Xbox way; on a PlayStation pad A is Cross, B is Circle, X is Square and Y is Triangle.
@@ -135,6 +141,7 @@ below doesn't apply to it, and a Switch Pro pad gets the PlayStation profile unt
 | Everywhere | L3+View opens the on-screen keyboard: A types, X deletes, Y adds a space, LB/RB move the cursor, LT is Shift (twice for Caps Lock), RT switches to symbols, Start types it into the app and presses Enter, B closes it. Its bottom row also has Tab (fills this box and moves to the next) and Paste. It replaces Windows' touch keyboard, which setup stops from popping up. L3+X opens JoyXoff's keyboard instead, which also works on the sign-in screen. |
 | Spotify | Left stick moves the pointer, A clicks, B goes back, X plays or pauses, LB/RB skip tracks, LT/RT change the volume, the right stick scrolls. Y or View opens the on-screen keyboard in Spotify's search box. A card listing these buttons shows when Spotify comes to the front; Start hides it or brings it back. |
 | Power | Left and right pick Sleep, Restart, Shut down or Controllers off (turns every Bluetooth pad off); A selects, and Restart and Shut down ask for a second press. B closes. |
+| Display | Up and down pick a setting, left and right change it, A turns HDR on or off or shows the test pattern, B closes. After a refresh rate or resolution change, A keeps it and B goes back. |
 | Bluetooth | Pair, connect and forget devices: X scans for ones in pairing mode, A pairs a new one or connects / disconnects headphones and speakers, Y twice forgets one, B closes. Pads, keyboards and mice connect by themselves once paired. |
 | Audio Lab | LB/RB switch tabs, the D-pad picks and changes, A runs or resets, B closes. On the Equalizer tab, left and right pick a band, up and down set it, X and Y change the tone preset. |
 | PlayStation pad (DS4Windows) | Mute closes the app in front (Alt+F4), PS switches apps (Alt+Tab), swiping the touchpad left or right changes the volume. The pad turns itself off after 15 minutes without input to save its battery; PS wakes it. Its light flashes red when the battery is down to 20%. Playnite shows each pad's battery in its top-right corner. |
