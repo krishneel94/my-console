@@ -109,16 +109,15 @@ class Panel : FrameworkElement
         // HDR can change under us (Smart HDR Manager, a game, Windows Settings)
         var h = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) }; h.Tick += (s, e) => { bool was = Screen.Hdr; Screen.ReadHdr(); if (was != Screen.Hdr) { sdr = Screen.SdrBrightness(); InvalidateVisual(); } }; h.Start();
     }
-    Screen.DEVMODE Now() { return Screen.Current(); }
-    List<int> Rates() { var c = Now(); return modes.Where(m => m.width == c.width && m.height == c.height).Select(m => m.frequency).Distinct().OrderBy(f => f).ToList(); }
+    List<int> Rates() { var c = Screen.Current(); return modes.Where(m => m.width == c.width && m.height == c.height).Select(m => m.frequency).Distinct().OrderBy(f => f).ToList(); }
     List<Size> Resolutions() { return modes.Select(m => new Size(m.width, m.height)).Distinct().OrderByDescending(r => r.Width * r.Height).Take(6).ToList(); }
-    void Pick() { var c = Now(); rateIdx = Math.Max(0, Rates().IndexOf(c.frequency)); resIdx = Math.Max(0, Resolutions().IndexOf(new Size(c.width, c.height))); }
+    void Pick() { var c = Screen.Current(); rateIdx = Math.Max(0, Rates().IndexOf(c.frequency)); resIdx = Math.Max(0, Resolutions().IndexOf(new Size(c.width, c.height))); }
     static string Rate(int f) { return f == 23 || f == 24 ? f + " Hz  (films)" : f + " Hz"; }
 
     // Changes the mode, then waits for a keep; otherwise goes back
     void TryMode(Screen.DEVMODE want)
     {
-        keepFrom = Now();
+        keepFrom = Screen.Current();
         if (!Screen.Apply(want)) { status = "The TV doesn't take that mode"; return; }
         revertAt = DateTime.Now.AddSeconds(15); InvalidateVisual();
     }
@@ -147,8 +146,8 @@ class Panel : FrameworkElement
             if (sel == 0 && Screen.HdrSupported) { Screen.SetHdr(!Screen.Hdr); status = Screen.Hdr ? "HDR on" : "HDR off"; }
             else if (sel == 0) status = "This TV or cable doesn't report HDR";
             else if (sel == 1 && d != 0) { sdr = Math.Max(0, Math.Min(100, sdr + d * 5)); Screen.SetSdrBrightness(sdr); }
-            else if (sel == 2 && d != 0) { var r = Rates(); if (r.Count > 0) { rateIdx = (rateIdx + d + r.Count) % r.Count; var c = Now(); c.frequency = r[rateIdx]; TryMode(c); } }
-            else if (sel == 3 && d != 0) { var r = Resolutions(); resIdx = (resIdx + d + r.Count) % r.Count; var c = Now(); var best = modes.Where(m => m.width == (int)r[resIdx].Width && m.height == (int)r[resIdx].Height).OrderByDescending(m => m.frequency == c.frequency).ThenByDescending(m => m.frequency).First(); TryMode(best); }
+            else if (sel == 2 && d != 0) { var r = Rates(); if (r.Count > 0) { rateIdx = (rateIdx + d + r.Count) % r.Count; var c = Screen.Current(); c.frequency = r[rateIdx]; TryMode(c); } }
+            else if (sel == 3 && d != 0) { var r = Resolutions(); resIdx = (resIdx + d + r.Count) % r.Count; var c = Screen.Current(); var best = modes.Where(m => m.width == (int)r[resIdx].Width && m.height == (int)r[resIdx].Height).OrderByDescending(m => m.frequency == c.frequency).ThenByDescending(m => m.frequency).First(); TryMode(best); }
             else if (sel == 4 && (b & A) != 0) pattern = true;
         }
         InvalidateVisual();
@@ -172,7 +171,7 @@ class Panel : FrameworkElement
         if (pattern) { Pattern(g, W, H, u); return; }
         g.DrawRectangle(Spectrum, null, new Rect(x0, 92 * u, 180 * u, 4 * u));
         g.DrawText(T("Display", Light, 84 * u, Ink), new Point(x0 - 4 * u, 110 * u));
-        var c = Now();
+        var c = Screen.Current();
         g.DrawText(T(c.width + " × " + c.height + "   ·   " + c.frequency + " Hz   ·   HDR " + (Screen.Hdr ? "on" : "off"), Regular, 26 * u, Mute), new Point(x0, 232 * u));
         string[] values = {
             !Screen.HdrSupported ? "Not available" : Screen.Hdr ? "On" : "Off",
