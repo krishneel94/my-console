@@ -1,12 +1,16 @@
 # Helper apps built from files\apps, the photo screensaver, Spotify and per-game preferences.
 $forms = 'System.Windows.Forms.dll', 'System.Drawing.dll'
 
-Step 'Helpers (pointer auto-hide, Audio Lab, screensaver)' {
+Step 'Helpers (pointer auto-hide, Audio Lab, Bluetooth, Power, screensaver)' {
     Protect-Dir 'C:\ProgramData\NuvioCursorHide'
     Protect-Dir 'C:\ProgramData\AudioLab' 'upmix.ini', 'selftest.txt'
     Protect-Dir 'C:\ProgramData\AlbumScreensaver' 'hidden.txt', 'last.log'
     Build-CSharp "$Root\files\apps\NuvioCursorHide.cs" 'C:\ProgramData\NuvioCursorHide\NuvioCursorHide.exe'
     Build-CSharp "$Root\files\apps\AudioLab.cs" 'C:\ProgramData\AudioLab\AudioLab.exe' $forms
+    Protect-Dir 'C:\ProgramData\Bluetooth'
+    Build-CSharp "$Root\files\apps\Bluetooth.cs" 'C:\ProgramData\Bluetooth\Bluetooth.exe' $forms
+    Protect-Dir 'C:\ProgramData\Power'
+    Build-CSharp "$Root\files\apps\Power.cs" 'C:\ProgramData\Power\Power.exe' $forms
     $c = 'C:\ProgramData\AudioLab\controller.txt'   # Audio Lab names the buttons as printed on this pad
     if ((Get-Content $c -ErrorAction SilentlyContinue) -ne $Cfg.controller) { Set-Content $c $Cfg.controller; Changed }
     Build-CSharp "$Root\files\apps\AlbumScreensaver.cs" 'C:\ProgramData\AlbumScreensaver\AlbumScreensaver.scr' ($forms + 'System.Web.Extensions.dll')
