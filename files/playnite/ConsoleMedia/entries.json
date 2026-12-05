@@ -5,6 +5,7 @@
   { "name": "Kodi", "path": "C:\\Program Files\\Kodi\\kodi.exe", "args": "--start-fullscreen" },
   { "name": "Audio Lab", "path": "C:\\ProgramData\\AudioLab\\AudioLab.exe", "pad": true, "description": "Speaker test, stereo upmix levels and lip-sync check." },
   { "name": "Bluetooth", "path": "C:\\ProgramData\\Bluetooth\\Bluetooth.exe", "pad": true, "description": "Pair, connect and forget Bluetooth devices: headphones, speakers, pads, keyboards." },
+  { "name": "Power", "path": "C:\\ProgramData\\Power\\Power.exe", "pad": true, "description": "Sleep, restart or shut down the PC, or turn the controllers off." },
   { "name": "NuvioDeck Patch", "path": "%WINDIR%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe", "args": "-NoProfile -ExecutionPolicy Bypass -File C:\\ProgramData\\NuvioDeckPatch\\request.ps1", "requires": "C:\\ProgramData\\NuvioDeckPatch\\request.ps1", "description": "Re-applies the NuvioDeck fixes (PlayStation buttons, controller menus)." },
   { "name": "Update my-console", "path": "%WINDIR%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe", "args": "-NoProfile -ExecutionPolicy Bypass -File C:\\ProgramData\\my-console\\app\\update.ps1", "requires": "C:\\ProgramData\\my-console\\app\\update.ps1", "description": "Installs the newest my-console release." }
 ]
