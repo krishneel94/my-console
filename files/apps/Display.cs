@@ -106,6 +106,8 @@ class Panel : FrameworkElement
     {
         Screen.ReadHdr(); sdr = Screen.SdrBrightness(); modes = Screen.Modes(); Pick();
         var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(33) }; t.Tick += (s, e) => { Poll(); if (revertAt != DateTime.MaxValue) Tick(); }; t.Start();
+        // HDR can change under us (Smart HDR Manager, a game, Windows Settings)
+        var h = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) }; h.Tick += (s, e) => { bool was = Screen.Hdr; Screen.ReadHdr(); if (was != Screen.Hdr) { sdr = Screen.SdrBrightness(); InvalidateVisual(); } }; h.Start();
     }
     Screen.DEVMODE Now() { return Screen.Current(); }
     List<int> Rates() { var c = Now(); return modes.Where(m => m.width == c.width && m.height == c.height).Select(m => m.frequency).Distinct().OrderBy(f => f).ToList(); }
