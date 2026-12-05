@@ -6,6 +6,7 @@ $jxExe = "${env:ProgramFiles(x86)}\Joyxoff\Joyxoff.exe"
 Step 'JoyXoff profiles' {
     if (-not ($Cfg.joyxoff -and (Test-Path $jxExe))) { Skip 'JoyXoff is off or not installed'; return }
     . "$Root\lib\joyxoff.ps1"
+    $imported = $false
     $profiles = @{}; foreach ($d in "$Root\files\joyxoff", "$Data\joyxoff") { Get-ChildItem "$d\*.txt" -ErrorAction SilentlyContinue | ForEach-Object { $profiles[$_.Name] = @(Get-Content $_.FullName) } }
     # Media tiles marked "pad": true read the controller themselves, so their app gets JoyXoff's keyboard and guide button only
     $padApp = @(Get-Content "$Root\files\joyxoff\reads-pad.profile")
@@ -26,9 +27,10 @@ Step 'JoyXoff profiles' {
         elseif ([Convert]::ToBase64String([IO.File]::ReadAllBytes($have)[10..3209]) -eq [Convert]::ToBase64String($want[10..3209])) { continue }
         [IO.File]::WriteAllBytes("$tmp\want.joyx", $want)
         & $jx "-import -srcpath `"$tmp\want.joyx`" $sel"
-        $name; Changed
+        $name; Changed; $imported = $true
     }
     Remove-Item $tmp -Recurse -ErrorAction SilentlyContinue
+    if ($imported) { Restart-JoyXoff }
 }
 
 # Games get an empty profile the first time Playnite starts them (files\playnite\GameControls asks this task).
