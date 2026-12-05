@@ -27,7 +27,7 @@ You can run setup again whenever you like. It skips whatever is already done. To
 
 ## Updates
 
-Open Playnite > Media > Update my-console. It installs the newest release and keeps your answers and anything you
+Open Playnite > Utilities > Update my-console. It installs the newest release and keeps your answers and anything you
 changed on the PC. It runs as a scheduled task, so there's no admin prompt.
 
 Setup installs the exact app and driver versions tested for each release (listed under `pinned` and
@@ -59,18 +59,18 @@ clicks and B goes back. L3+View opens my-console's on-screen keyboard in any app
 also works on the sign-in screen and admin prompts. Its profiles are text files in `files\joyxoff` (yours can go in
 `private\joyxoff`). Setup imports them, and `tools\joyxoff-export.ps1` writes back changes you make in JoyXoff's window.
 Games are left alone: the first time Playnite starts one, it gets an empty JoyXoff profile, so the sticks only drive
-the game while it's in front. The touchpad still works as a mouse there, and other apps keep their controls after Alt+Tab. Windows doesn't count the pad as
-activity by itself, so the on-screen keyboard's helper tells it you're there and the screensaver and sleep wait while
-you play.
+the game while it's in front. The touchpad still works as a mouse there, and other apps keep their controls after
+Alt+Tab. Windows doesn't count the pad as activity by itself, so the on-screen keyboard's helper tells it you're
+there and the screensaver and sleep wait while you play.
 
 ### Apps
 
-Playnite gets a Media row with YouTube and NuvioDeck first, then Spotify, Kodi (if you have it) and your own tiles, and a
-Utilities row with Audio Lab, Bluetooth, Power, Display, the NuvioDeck patch and updates. YouTube is VacuumTube, YouTube's TV interface for the PC, so it works with the
-controller like on a console.
+Playnite gets a Media row with YouTube and NuvioDeck first, then Spotify, Kodi (if you have it) and your own tiles,
+and a Utilities row with Audio Lab, Bluetooth, Power, Display, the NuvioDeck patch and updates. YouTube is
+VacuumTube, YouTube's TV interface for the PC, so it works with the controller like on a console.
 
-The mouse pointer hides itself after 3 seconds without moving, and the screensaver streams a shared Google Photos album (LB+RB hides a
-photo you don't want).
+The mouse pointer hides itself after 3 seconds without moving, and the screensaver streams a shared Google Photos
+album (LB+RB hides a photo you don't want).
 
 ![Playnite fullscreen, media](docs/playnite-media.jpg)
 
@@ -81,10 +81,11 @@ JoyXoff can treat that overlay as Edge and apply their Edge profile, which sends
 you use the controller. That knocks the audio and subtitle menus out of controller mode, so pressing A or X closes
 them without picking anything. NuvioDeck also loses the highlighted row in the audio list on every playback update.
 The patch fixes both, and with a PlayStation pad it shows PlayStation button icons. It also stops JoyXoff's on-screen
-keyboard and NuvioDeck from both reacting to the same button press.
+keyboard and NuvioDeck from both reacting to the same button press, and puts "HDR" in NuvioDeck's window title while
+an HDR video plays, so HDR-switching tools such as Smart HDR Manager can turn HDR on for it.
 
 The patch keeps a copy of the original and re-applies itself after NuvioDeck updates. To run it right away, use the
-NuvioDeck Patch tile in Media.
+NuvioDeck Patch tile in Utilities.
 
 ### Sound
 
@@ -108,10 +109,11 @@ receiver the default output and the sound stays normal PCM.
 Out of the box the sound favours dialogue: the Clear voices upmix, the Dialogue tone, and films' dialogue lifted 3 dB. For
 neutral sound, pick Balanced and Flat in Audio Lab.
 
-Audio Lab (in Media) plays a test sound on each speaker, shows on a map of your speakers what every app is sending, has upmix presets and an
-on/off comparison, checks that the upmix reaches the right speakers, and has a lip-sync clip. Its Equalizer tab
-(LB/RB switch tabs) has tone presets (Dialogue, Bass boost, Night, Soft treble) and a 10-band equalizer. For anything else Equalizer APO
-can do, an administrator can put its commands in `C:\ProgramData\AudioLab\custom.txt`.
+Audio Lab (in Utilities) plays a test sound on each speaker, shows on a map of your speakers what every app is
+sending, has upmix presets and an on/off comparison, checks that the upmix reaches the right speakers, and has a
+lip-sync clip. Its Equalizer tab (LB/RB switch tabs) has tone presets (Dialogue, Bass boost, Night, Soft treble) and a
+10-band equalizer. For anything else Equalizer APO can do, an administrator can put its commands in
+`C:\ProgramData\AudioLab\custom.txt`.
 
 ### Power
 
@@ -162,8 +164,9 @@ and art in `media\<tile name>\`) and clone it as `private` next to `setup.ps1`. 
 More Media tiles go in `C:\ProgramData\my-console\media.json` (or `private\media.json`), in the same format as
 `files\playnite\ConsoleMedia\entries.json`. Playnite keeps each tile starting the way the file says, and a tile there
 with the same name as a built-in one replaces it. The row is in name order; give a tile `"sort": "03"` to move it to
-the front (YouTube is `01` and NuvioDeck `02`). Add `"row": "Utilities"` to put a tile in the Utilities row instead. If the app reads the controller itself, like YouTube's TV interface, add `"pad": true`:
-setup then keeps JoyXoff's mouse and keys out of it, so presses don't count twice.
+the front (YouTube is `01` and NuvioDeck `02`). Add `"row": "Utilities"` to put a tile in the Utilities row instead.
+If the app reads the controller itself, like YouTube's TV interface, add `"pad": true`: setup then keeps JoyXoff's
+mouse and keys out of it, so presses don't count twice.
 
 To bring your Playnite library, controller profiles and sign-ins from a PC that's already set up, run
 `tools\capture.ps1` on it in an admin PowerShell and give setup the `.tgz` file it writes. That file contains your
@@ -204,7 +207,7 @@ my-console installs and builds on other people's work. Thanks to everyone behind
   thebookisclosed, and Windows Update Blocker by [Sordum](https://www.sordum.org)
 - [RustDesk](https://github.com/rustdesk/rustdesk), [Kodi](https://kodi.tv) and Spotify
 - For building: [Zig](https://ziglang.org) for the DLLs, and [Kotlin](https://github.com/JetBrains/kotlin) with a JDK from
-  [Adoptium](https://adoptium.net) for NuvioDeck's hint-bar classes
+  [Adoptium](https://adoptium.net) for NuvioDeck's patched classes
 
 ## License
 
