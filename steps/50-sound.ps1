@@ -34,7 +34,7 @@ Step 'Soundbar stays on while nothing plays, PC still sleeps' {
     $keep = $Cfg.sound -and $Cfg.keep_soundbar_awake
     if (-not ($keep -or $Cfg.sleep)) { Skip 'off'; return }
     $d = 'C:\ProgramData\SoundKeepAlive'
-    Protect-Dir $d 'idle-sleep.log'
+    Protect-Dir $d 'idle.txt'   # SoundKeepAlive tells Idle Sleep how long nobody has touched the PC
     Build-CSharp "$Root\files\apps\SoundKeepAlive.cs" "$d\SoundKeepAlive.exe"
     Set-LogonTask 'Soundbar Keep-Alive' "$d\SoundKeepAlive.exe" $(if ($keep) { '' } else { '--no-sound' }) 20
     if ($Cfg.sleep) { Copy-Changed "$Root\files\apps\idle-sleep.ps1" "$d\idle-sleep.ps1"; Set-SystemTask 'Idle Sleep' "$d\idle-sleep.ps1" -Minutes 2 }
