@@ -368,6 +368,18 @@ public static class ConsolePad
         if (IsIconic(w)) return false;   // a minimized window can still count as the one in front
         try { return Process.GetProcessById((int)pid).ProcessName.Equals(app, StringComparison.OrdinalIgnoreCase); } catch { return false; }
     }
+    // NuvioDeck ignores the pad while the keyboard is up only with the keyboardpad patch in its current jar: patch.ps1
+    // writes this flag after patching, and a NuvioDeck update (a newer jar) makes it stale
+    static bool NuvioLeavesPad()
+    {
+        try
+        {
+            var flag = @"C:\ProgramData\NuvioDeckPatch\keyboardpad.on";
+            var jar = System.IO.Directory.GetFiles(@"C:\Program Files\NuvioDeck\app", "composeApp-desktop-*.jar");
+            return System.IO.File.Exists(flag) && jar.Length == 1 && System.IO.File.GetLastWriteTimeUtc(jar[0]) <= System.IO.File.GetLastWriteTimeUtc(flag);
+        }
+        catch { return false; }
+    }
     // Windows only lets the app in front hand over focus; joining its input queue for a moment makes this process count.
     static void Front(IntPtr h)
     {
@@ -383,7 +395,7 @@ public static class ConsolePad
         var kb = new Keyboard(); kb.Handle.ToInt64();   // create its window now: keyboard.cs finds it by title while it is hidden
         var card = new Card(); card.CreateControl(); var badge = new BatteryBadge(); badge.CreateControl(); bool playnite = false; DateTime nextAsk = DateTime.MinValue, badgeUntil = DateTime.MinValue;
         altF4Hook = OnKey; SetWindowsHookEx(13, altF4Hook, GetModuleHandle(null), 0);   // WH_KEYBOARD_LL
-        IntPtr target = IntPtr.Zero; Action pending = null; bool pendingCloses = false; ushort last = 0, held = 0; DateTime repeat = DateTime.MaxValue, nextPoke = DateTime.MinValue; int frame = 0;
+        IntPtr target = IntPtr.Zero; var pending = new List<KeyValuePair<Action, bool>>(); ushort last = 0, held = 0; DateTime repeat = DateTime.MaxValue, nextPoke = DateTime.MinValue; int frame = 0;
         DateTime closed = DateTime.MinValue;
         Action close = () => { if (!kb.Direct) SetForegroundWindow(target); kb.Hide(); closed = DateTime.Now; };
         // a key press goes to the app: focus to it (allowed, the keyboard is in front), the key, focus back
@@ -430,7 +442,7 @@ public static class ConsolePad
                 {
                     // NuvioDeck (files\nuviodeck\keyboardpad) ignores the pad while the keyboard is up; in other apps JoyXoff
                     // would act on it, so there the keyboard takes focus and hands it back for each key
-                    target = GetForegroundWindow(); kb.Direct = InFront("NuvioDeck"); kb.Reset(); held = 0; pending = null;
+                    target = GetForegroundWindow(); kb.Direct = InFront("NuvioDeck") && NuvioLeavesPad(); kb.Reset(); held = 0; pending.Clear();
                     kb.Show(); if (!kb.Direct) Front(kb.Handle); spotify = false;
                 }
                 continue;
@@ -459,8 +471,13 @@ public static class ConsolePad
             if ((down & START) != 0) { send = () => { close(); Thread.Sleep(40); Press(0x0D); }; finish = true; }
             else if ((down & (B | BACK)) != 0) { send = close; finish = true; }
             // done once the buttons are let go: the app (or JoyXoff for it) would take a button still held down as its own
-            if (send != null) { pending = send; pendingCloses = finish; }
-            if (pending != null && b == 0) { if (pendingCloses) pending(); else toApp(pending); pending = null; }
+            // queued, so rolling from one button to the next while typing fast loses nothing
+            if (send != null) pending.Add(new KeyValuePair<Action, bool>(send, finish));
+            if (pending.Count > 0 && b == 0)
+            {
+                foreach (var p in pending) { if (p.Value) { p.Key(); break; } toApp(p.Key); }
+                pending.Clear();
+            }
         }
     }
 }
