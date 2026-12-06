@@ -71,7 +71,7 @@ you play.
 
 ### Apps
 
-Playnite gets a Media row with YouTube and NuvioDeck first, then Spotify, Kodi (if you have it) and your own tiles, and a
+Playnite gets a Media row with YouTube and NuvioDeck first, then a Browser (Edge), Spotify, Kodi (if you have it) and your own tiles, and a
 Utilities row with Audio Lab, Bluetooth, Power, Display, the NuvioDeck patch and updates. YouTube is VacuumTube, YouTube's TV interface for the PC, so it works with the
 controller like on a console.
 
