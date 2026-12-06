@@ -1,5 +1,5 @@
 # Playnite: your library from the snapshot (restored once per PC), or a fresh install that starts in fullscreen
-# with Solaris, its add-ons and the Media row (files\playnite\ConsoleMedia).
+# with Selene, its add-ons and the console's rows (files\playnite\ConsoleMedia).
 $pnProgram = "$Local\Playnite"; $pnData = "$Roaming\Playnite"
 $pnExe = "$pnProgram\Playnite.DesktopApp.exe"
 function Give-ToUser([string]$Path) { & icacls $Path /setowner $User.Account /T /C /Q | Out-Null; & icacls $Path /reset /T /C /Q | Out-Null }
@@ -14,7 +14,7 @@ Step 'Playnite' {
         return "restored $($M.playnite.version) from the snapshot"
     }
     if (-not (Test-Path "$pnData\config.json")) {
-        # first start goes straight to fullscreen with Solaris, no first-run wizard
+        # first start goes straight to fullscreen with Selene, no first-run wizard
         New-Item -ItemType Directory $pnData -Force | Out-Null
         @{ FirstTimeWizardComplete = $true; StartInFullscreen = $true } | ConvertTo-Json | Set-Content "$pnData\config.json" -Encoding UTF8
         @{ Theme = $Cfg.playnite_addons[0].id; HorizontalLayout = $true; MinimizeAfterGameStartup = $false } | ConvertTo-Json | Set-Content "$pnData\fullscreenConfig.json" -Encoding UTF8

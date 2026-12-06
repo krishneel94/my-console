@@ -204,13 +204,13 @@ static class Batteries
     }
 }
 
-// Top-right badge with each pad's battery, shown while Playnite is in front.
+// Top-left badge with each pad's battery, shown while Playnite is in front (Selene keeps its clock top right).
 class BatteryBadge : Overlay
 {
-    public BatteryBadge() { var sc = Screen.PrimaryScreen.Bounds; Width = sc.Width * 14 / 100; Height = sc.Height * 6 / 100; Location = new Point(sc.Right - Width - sc.Width / 40, sc.Top + sc.Height / 30); }
+    public BatteryBadge() { var sc = Screen.PrimaryScreen.Bounds; Width = sc.Width * 14 / 100; Height = sc.Height * 6 / 100; Location = new Point(sc.Left + sc.Width / 40, sc.Top + sc.Height / 30); }
     protected override void Draw(Graphics g)
     {
-        float h = Height, cell = h * 2.3f, x = Width - cell * Batteries.Levels.Count;
+        float h = Height, cell = h * 2.3f, x = 0;
         foreach (var kv in Batteries.Levels.OrderBy(k => k.Key))
         {
             byte v = kv.Value; bool charging = v >= 0xEE; int bars = charging ? 4 : Math.Max(0, Math.Min(4, v - 1));
