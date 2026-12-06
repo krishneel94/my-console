@@ -76,7 +76,7 @@ public static class Surround
     static PROPERTYKEY PKEY_Name = new PROPERTYKEY("a45c254e-df1c-4efd-8020-67d146a850e0", 14);       // "1 - SAMSUNG (AMD High Definition Audio Device)"
     static PROPERTYKEY PKEY_Speakers = new PROPERTYKEY("1da5d803-d492-4edd-8c23-e0c0ffee7f0e", 3);   // physical speaker mask
     static PROPERTYKEY PKEY_DeviceFormat = new PROPERTYKEY("f19f064d-082c-4e27-bc73-6882a1bb8e4c", 0);
-    // Layouts, best first: 7.1, 5.1, stereo (channel masks as Windows' Speaker Setup writes them)
+    // Layouts, best first: 5.1, 7.1, stereo (channel masks as Windows' Speaker Setup writes them)
     static readonly int[] Ch = { 6, 8, 2 };
     static readonly uint[] Mask = { 0x3F, 0x63F, 0x3 };
     static readonly string[] Label = { "5.1", "7.1", "stereo" };
