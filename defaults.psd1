@@ -9,6 +9,7 @@
     intro           = $false      # boot intro (assets\intro.frames, see files/apps/ConsoleIntro.cs)
     boot_logo       = $false      # boot logo (assets\bootlogo.png, HackBGRT; Secure Boot and BitLocker must be off)
     controller      = 'playstation'   # playstation (PS4/PS5/Switch pads, through DS4Windows) or xbox (any XInput pad)
+    menu_sounds     = ''          # your own menu sounds: a folder or https .zip link (see README); blank = my-console's
     snapshot        = ''          # optional captured.tgz from tools/capture.ps1: your Playnite library, profiles, sign-ins
 
     # ---- what to set up
