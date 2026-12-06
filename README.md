@@ -5,6 +5,8 @@ Turn a Windows PC by the TV into a controller-run console.
 my-console sets up a PC so it boots straight into Playnite fullscreen and everything runs from a controller: games,
 YouTube, films, Spotify, sleep and power. It's for a PC that sits by the TV and does nothing else.
 
+It's tuned for a PS5 DualSense controller. Xbox pads should work, but the button layouts are built around the DualSense.
+
 ![Playnite with the Selene theme, Games tab](docs/playnite-games.jpg)
 
 > [!WARNING]
