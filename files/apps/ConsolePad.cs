@@ -12,8 +12,9 @@ using System.Windows.Forms;
 
 // On-screen keyboard for the controller, in any app: L3+Start opens it over the app in front (JoyXoff's own keyboard
 // stays on L3+X, for the sign-in screen and admin prompts this one can't reach). It types into the app's own box like
-// a real keyboard: it holds focus, so JoyXoff switches to its empty profile (files\joyxoff\console-keyboard.txt) and
-// leaves the pad to it, and hands focus back to the app for each key press.
+// a real keyboard. NuvioDeck keeps focus and its blinking cursor (patched to leave the pad alone while the keyboard is
+// up). Elsewhere the keyboard holds focus, so JoyXoff switches to its empty profile (files\joyxoff\console-keyboard.txt)
+// and leaves the pad to it, and it hands focus back to the app for each key press.
 // Each key on the bottom row shows the button that also does it (X backspace, Y space, LB/RB cursor, LT shift, twice
 // for caps lock, RT symbols, B done, Start enter); A presses the key under the cursor.
 // With --spotify it also shows Spotify's button card, and Y or View in Spotify opens the keyboard in its search box.
@@ -49,6 +50,8 @@ class Keyboard : Form
         Location = new Point(sc.X + (sc.Width - Width) / 2, sc.Bottom - Height - sc.Height / 20);
     }
     protected override CreateParams CreateParams { get { var p = base.CreateParams; p.ExStyle |= 0x80 | 0x8; return p; } }   // tool window, topmost
+    public bool Direct;   // the app keeps focus (and its blinking cursor) because it leaves the pad to the keyboard while it is up
+    protected override bool ShowWithoutActivation { get { return Direct; } }
     public bool OpenAsked;   // NuvioDeck's search box asked for a keyboard (files\nuviodeck\keyboard.cs)
     protected override void WndProc(ref Message m) { if (m.Msg == 0x8001) OpenAsked = true; base.WndProc(ref m); }
     public int Cols(int row) { return row < Rows.Length ? Rows[row].Length : Specials.Length; }
@@ -380,17 +383,17 @@ public static class ConsolePad
         var kb = new Keyboard(); kb.Handle.ToInt64();   // create its window now: keyboard.cs finds it by title while it is hidden
         var card = new Card(); card.CreateControl(); var badge = new BatteryBadge(); badge.CreateControl(); bool playnite = false; DateTime nextAsk = DateTime.MinValue, badgeUntil = DateTime.MinValue;
         altF4Hook = OnKey; SetWindowsHookEx(13, altF4Hook, GetModuleHandle(null), 0);   // WH_KEYBOARD_LL
-        IntPtr target = IntPtr.Zero; ushort last = 0, held = 0; DateTime repeat = DateTime.MaxValue, nextPoke = DateTime.MinValue; int frame = 0;
+        IntPtr target = IntPtr.Zero; Action pending = null; bool pendingCloses = false; ushort last = 0, held = 0; DateTime repeat = DateTime.MaxValue, nextPoke = DateTime.MinValue; int frame = 0;
         DateTime closed = DateTime.MinValue;
-        Action close = () => { SetForegroundWindow(target); kb.Hide(); closed = DateTime.Now; };
+        Action close = () => { if (!kb.Direct) SetForegroundWindow(target); kb.Hide(); closed = DateTime.Now; };
         // a key press goes to the app: focus to it (allowed, the keyboard is in front), the key, focus back
-        Action<Action> toApp = send => { SetForegroundWindow(target); Thread.Sleep(40); send(); Thread.Sleep(60); Front(kb.Handle); };
+        Action<Action> toApp = send => { if (kb.Direct) { send(); return; } SetForegroundWindow(target); Thread.Sleep(40); send(); Thread.Sleep(60); Front(kb.Handle); };
         while (true)
         {
             Thread.Sleep(16); Application.DoEvents();
             if (frame++ % 30 == 0)
             {
-                if (kb.Visible && GetForegroundWindow() != kb.Handle) kb.Hide();   // another app came to the front
+                if (kb.Visible && GetForegroundWindow() != (kb.Direct ? target : kb.Handle)) kb.Hide();   // another app came to the front
                 bool was = spotify; spotify = spotifyCard && InFront("Spotify");
                 if (spotify && !was) wantCard = true;
                 bool wasPlaynite = playnite; playnite = InFront("Playnite.FullscreenApp");
@@ -423,7 +426,13 @@ public static class ConsolePad
                     if ((down & START) != 0) wantCard = !wantCard;
                     if ((down & (Y | BACK)) != 0) { ClickSearch(GetForegroundWindow()); open = true; }
                 }
-                if (open) { target = GetForegroundWindow(); kb.Reset(); held = 0; kb.Show(); Front(kb.Handle); spotify = false; }
+                if (open)
+                {
+                    // NuvioDeck (files\nuviodeck\keyboardpad) ignores the pad while the keyboard is up; in other apps JoyXoff
+                    // would act on it, so there the keyboard takes focus and hands it back for each key
+                    target = GetForegroundWindow(); kb.Direct = InFront("NuvioDeck"); kb.Reset(); held = 0; pending = null;
+                    kb.Show(); if (!kb.Direct) Front(kb.Handle); spotify = false;
+                }
                 continue;
             }
             ushort dir = (ushort)(b & (UP | DOWN | LEFT | RIGHT));
@@ -432,7 +441,7 @@ public static class ConsolePad
             if (dir != held) { held = dir; repeat = DateTime.Now.AddMilliseconds(350); fire = dir != 0; }
             else if (dir != 0 && DateTime.Now >= repeat) { repeat = DateTime.Now.AddMilliseconds(90); fire = true; }
             if (fire) kb.Step((dir & UP) != 0 ? -1 : (dir & DOWN) != 0 ? 1 : 0, (dir & LEFT) != 0 ? -1 : (dir & RIGHT) != 0 ? 1 : 0);
-            Action send = null;
+            Action send = null; bool finish = false;
             if ((down & A) != 0)
             {
                 var k = kb.Current;
@@ -447,9 +456,11 @@ public static class ConsolePad
             if ((down & Y) != 0) send = () => Press(0x20);
             if ((down & LB) != 0) send = () => Press(0x25); if ((down & RB) != 0) send = () => Press(0x27);
             if ((down & LT) != 0) kb.ToggleShift(); if ((down & RT) != 0) kb.ToggleSymbols();
-            if (send != null) toApp(send);
-            if ((down & START) != 0) { close(); Thread.Sleep(40); Press(0x0D); }
-            else if ((down & (B | BACK)) != 0) close();
+            if ((down & START) != 0) { send = () => { close(); Thread.Sleep(40); Press(0x0D); }; finish = true; }
+            else if ((down & (B | BACK)) != 0) { send = close; finish = true; }
+            // done once the buttons are let go: the app (or JoyXoff for it) would take a button still held down as its own
+            if (send != null) { pending = send; pendingCloses = finish; }
+            if (pending != null && b == 0) { if (pendingCloses) pending(); else toApp(pending); pending = null; }
         }
     }
 }
