@@ -16,7 +16,7 @@ using System.Windows.Forms;
 // up). Elsewhere the keyboard holds focus, so JoyXoff switches to its empty profile (files\joyxoff\console-keyboard.txt)
 // and leaves the pad to it, and it hands focus back to the app for each key press.
 // Each key on the bottom row shows the button that also does it (X backspace, Y space, LB/RB cursor, LT shift, twice
-// for caps lock, RT symbols, B done, Start enter); A presses the key under the cursor.
+// for caps lock, RT symbols, R3 voice typing, B done, Start enter); A presses the key under the cursor.
 // With --spotify it also shows Spotify's button card, and Y or View in Spotify opens the keyboard in its search box.
 class Keyboard : Form
 {
@@ -24,9 +24,9 @@ class Keyboard : Form
     static readonly string[] Shifted = { "!@#$%^&*()", "QWERTYUIOP", "ASDFGHJKL\"", "ZXCVBNM<>_" };
     static readonly string[] Symbols = { "1234567890", "@#$%&*-+=/", "!?:;\"'()_\\", "~`^|<>[]{}" };
     // bottom row: each key shows the button that also does it, so there's no separate list of shortcuts
-    static readonly string[] Specials = { "shift", "&123", "\u2190", "\u2192", "space", "backspace", "tab", "paste", "done", "enter" };
-    static readonly string[] Buttons = { "LT", "RT", "LB", "RB", "Y", "X", null, null, "B", "Start" };
-    static readonly float[] Widths = { 1.5f, 1.5f, 1.1f, 1.1f, 2.2f, 2.0f, 1, 1.1f, 1.5f, 1.9f };
+    static readonly string[] Specials = { "shift", "&123", "\u2190", "\u2192", "space", "backspace", "tab", "paste", "voice", "done", "enter" };
+    static readonly string[] Buttons = { "LT", "RT", "LB", "RB", "Y", "X", null, null, "R3", "B", "Start" };
+    static readonly float[] Widths = { 1.5f, 1.5f, 1.1f, 1.1f, 2.2f, 2.0f, 1, 1.1f, 1.7f, 1.5f, 1.9f };
     public int Row, Col, Shift;   // Shift: 0 off, 1 next letter, 2 caps lock
     public bool Sym;
     DateTime shiftAt;
@@ -328,9 +328,9 @@ public static class ConsolePad
     [StructLayout(LayoutKind.Sequential)] struct KEYBDINPUT { public ushort vk, scan; public uint flags, time; public IntPtr extra; }
     [StructLayout(LayoutKind.Explicit)] struct INPUT { [FieldOffset(0)] public uint type; [FieldOffset(8)] public MOUSEINPUT mi; [FieldOffset(8)] public KEYBDINPUT ki; }
 
-    const ushort UP = 0x1, DOWN = 0x2, LEFT = 0x4, RIGHT = 0x8, START = 0x10, BACK = 0x20, L3 = 0x40, LB = 0x100, RB = 0x200, A = 0x1000, B = 0x2000, X = 0x4000, Y = 0x8000;
+    const ushort UP = 0x1, DOWN = 0x2, LEFT = 0x4, RIGHT = 0x8, START = 0x10, BACK = 0x20, L3 = 0x40, R3 = 0x80, LB = 0x100, RB = 0x200, A = 0x1000, B = 0x2000, X = 0x4000, Y = 0x8000;
     const ushort LT = 0x400, RT = 0x800;   // triggers, as spare bits (XInputGetState leaves these two unused)
-    const ushort VK_CTRL = 0x11;
+    const ushort VK_CTRL = 0x11, VK_WIN = 0x5B;
     static readonly int Size = Marshal.SizeOf(typeof(INPUT));
 
     static void Type(char ch)
@@ -460,7 +460,7 @@ public static class ConsolePad
                 if (k == "space") send = () => Press(0x20); else if (k == "backspace") send = () => Press(0x08);
                 else if (k == "\u2190") send = () => Press(0x25); else if (k == "\u2192") send = () => Press(0x27);
                 else if (k == "tab") send = () => Press(0x09); else if (k == "paste") send = () => Press(0x56, VK_CTRL);
-                else if (k == "enter") down |= START; else if (k == "done") down |= B;
+                else if (k == "enter") down |= START; else if (k == "voice") down |= R3; else if (k == "done") down |= B;
                 else if (k == "shift") kb.ToggleShift(); else if (k == "&123") kb.ToggleSymbols();
                 else { send = () => Type(k[0]); kb.Typed(); }
             }
@@ -469,6 +469,7 @@ public static class ConsolePad
             if ((down & LB) != 0) send = () => Press(0x25); if ((down & RB) != 0) send = () => Press(0x27);
             if ((down & LT) != 0) kb.ToggleShift(); if ((down & RT) != 0) kb.ToggleSymbols();
             if ((down & START) != 0) { send = () => { close(); Thread.Sleep(40); Press(0x0D); }; finish = true; }
+            else if ((down & R3) != 0) { send = () => { close(); Thread.Sleep(80); Press(0x48, VK_WIN); }; finish = true; }   // Windows voice typing (Win+H) in the app's box
             else if ((down & (B | BACK)) != 0) { send = close; finish = true; }
             // done once the buttons are let go: the app (or JoyXoff for it) would take a button still held down as its own
             // queued, so rolling from one button to the next while typing fast loses nothing
