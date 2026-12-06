@@ -9,11 +9,15 @@ using System.Runtime.InteropServices;
 using System.Drawing;
 using System.Threading;
 using System.Windows.Forms;
+using System.Windows.Automation;
+using System.Windows.Automation.Text;
 
 // On-screen keyboard for the controller, in any app: L3+Start opens it over the app in front (JoyXoff's own keyboard
 // stays on L3+X, for the sign-in screen and admin prompts this one can't reach). It takes focus while open, so JoyXoff
-// switches to its empty profile (files\joyxoff\console-keyboard.txt) and leaves the pad to it. It starts with the text
-// already in the app's box, to edit there; B puts the text back in the box, Start does and presses Enter, View cancels.
+// switches to its empty profile (files\joyxoff\console-keyboard.txt) and leaves the pad to it. Where Windows can reach
+// the app's box (UI Automation: browsers, WebView2 apps like NuvioDeck, WPF), typing shows up in that box as it happens;
+// elsewhere the keyboard shows the text itself and writes it into the box on B or Start. Either way it starts with what
+// is already in the box. B is done, Start presses Enter too, View cancels.
 // Each key on the bottom row shows the button that also does it (X delete, Y space, LB/RB cursor, LT shift, twice for
 // caps lock, RT symbols, B done, Start enter); A types the key under the cursor. Tab puts the text back and moves to
 // the app's next box; paste inserts the clipboard.
@@ -24,15 +28,45 @@ class Keyboard : Form
     static readonly string[] Shifted = { "!@#$%^&*()", "QWERTYUIOP", "ASDFGHJKL\"", "ZXCVBNM<>_" };
     static readonly string[] Symbols = { "1234567890", "@#$%&*-+=/", "!?:;\"'()_\\", "~`^|<>[]{}" };
     // bottom row: each key shows the button that also does it, so there's no separate list of shortcuts
-    static readonly string[] Specials = { "shift", "&123", "\u2190", "\u2192", "space", "delete", "tab", "paste", "done", "enter" };
-    static readonly string[] Buttons = { "LT", "RT", "LB", "RB", "Y", "X", null, null, "B", "Start" };
-    static readonly float[] Widths = { 1.5f, 1.5f, 1.1f, 1.1f, 3, 1.6f, 1, 1.1f, 1.5f, 1.9f };
+    static readonly string[] Specials = { "shift", "&123", "\u2190", "\u2192", "space", "delete", "tab", "paste", "cancel", "done", "enter" };
+    static readonly string[] Buttons = { "LT", "RT", "LB", "RB", "Y", "X", null, null, "View", "B", "Start" };
+    static readonly float[] Widths = { 1.5f, 1.5f, 1.1f, 1.1f, 2.3f, 1.6f, 1, 1.1f, 2.1f, 1.5f, 2.1f };
     public int Row, Col, Caret, Shift;   // Shift: 0 off, 1 next letter, 2 caps lock
     public bool Sym;
     DateTime shiftAt;
     public string Typed = "", Original;   // Original: the text that was in the app's box, if it could be read
+    public AutomationElement Box;   // the app's box, when typing can show up in it directly
+    string shown;   // what the app's box holds
     string[] Rows { get { return Sym ? Symbols : Shift > 0 ? Shifted : Letters; } }
-    public void Reset(string original) { Original = original; Typed = original ?? ""; Caret = Typed.Length; Row = 1; Col = 0; Shift = 0; Sym = false; Invalidate(); }
+    public void Reset(string original, AutomationElement box)
+    {
+        Original = shown = original; Box = box; Typed = original ?? ""; Caret = Typed.Length; Row = 1; Col = 0; Shift = 0; Sym = false;
+        Fit(); Invalidate();
+    }
+    // with typing going into the app's box there's no text row of its own
+    float pad, kh;
+    void Fit()
+    {
+        var sc = Screen.PrimaryScreen.Bounds; Height = (int)(pad * (Box == null ? 7 : 6) + kh * (Box == null ? 6 : 5));
+        Location = new Point(sc.X + (sc.Width - Width) / 2, sc.Bottom - Height - sc.Height / 20);
+    }
+    // Copies the text into the app's box and puts its cursor where the keyboard's is; on failure the keyboard shows the text itself
+    public void Sync()
+    {
+        if (Box == null) return;
+        try
+        {
+            if (Typed != shown) { ((ValuePattern)Box.GetCurrentPattern(ValuePattern.Pattern)).SetValue(Typed); shown = Typed; }
+            object tp;
+            if (Box.TryGetCurrentPattern(TextPattern.Pattern, out tp))
+            {
+                var r = ((TextPattern)tp).DocumentRange;
+                r.MoveEndpointByRange(TextPatternRangeEndpoint.End, r, TextPatternRangeEndpoint.Start); r.Move(TextUnit.Character, Caret); r.Select();
+            }
+        }
+        catch { Box = null; Original = shown ?? ""; Fit(); Invalidate(); }
+    }
+    public void Restore() { if (Box != null && shown != (Original ?? "")) { Typed = Original ?? ""; Sync(); } }
     public void ToggleShift()
     {
         if (Sym) Sym = false;
@@ -46,8 +80,7 @@ class Keyboard : Form
         FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true; DoubleBuffered = true;
         Text = "Console keyboard";   // the NuvioDeck keyboard fix looks for this window
         BackColor = Color.FromArgb(24, 24, 24); StartPosition = FormStartPosition.Manual;
-        var sc = Screen.PrimaryScreen.Bounds; Width = sc.Width * 55 / 100; Height = Width * 34 / 100;
-        Location = new Point(sc.X + (sc.Width - Width) / 2, sc.Bottom - Height - sc.Height / 20);
+        Width = Screen.PrimaryScreen.Bounds.Width * 55 / 100; pad = Width / 80f; kh = (Width * 0.34f - pad * 7) / 6; Fit();
     }
     protected override CreateParams CreateParams { get { var p = base.CreateParams; p.ExStyle |= 0x80 | 0x8; return p; } }   // tool window, topmost
     public bool OpenAsked;   // NuvioDeck's search box asked for a keyboard (files\nuviodeck\keyboard.cs)
@@ -78,18 +111,16 @@ class Keyboard : Form
     {
         var g = e.Graphics; g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
         g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-        float pad = Width / 80f, kh = (Height - pad * 7) / 6;
         using (var f = new Font("Segoe UI", kh * 0.38f, GraphicsUnit.Pixel)) using (var tiny = new Font("Segoe UI Semibold", kh * 0.27f, GraphicsUnit.Pixel))
         {
-            // what has been typed, with the cursor, and View to cancel at its end
-            float cancel = KeyLabel(g, "cancel", "View", f, tiny, kh, 0, pad, false), cw = cancel + kh * 0.6f;
-            using (var box = new SolidBrush(Color.FromArgb(40, 40, 40))) g.FillRectangle(box, pad, pad, Width - 3 * pad - cw, kh);
-            using (var key = new SolidBrush(Color.FromArgb(48, 48, 48))) g.FillRectangle(key, Width - pad - cw, pad, cw, kh);
-            KeyLabel(g, "cancel", "View", f, tiny, kh, Width - pad - cw + kh * 0.3f, pad, true);
-            var before = g.MeasureString(Typed.Substring(0, Caret) + ".", f).Width - g.MeasureString(".", f).Width;
-            g.DrawString(Typed, f, Brushes.White, pad * 2, pad + (kh - f.Height) / 2);
-            using (var caret = new Pen(Color.FromArgb(30, 215, 96), kh / 24)) g.DrawLine(caret, pad * 2 + before + 2, pad + kh * 0.2f, pad * 2 + before + 2, pad + kh * 0.8f);
-            g.TranslateTransform(0, kh + pad);
+            if (Box == null)   // what has been typed, with the cursor
+            {
+                using (var box = new SolidBrush(Color.FromArgb(40, 40, 40))) g.FillRectangle(box, pad, pad, Width - 2 * pad, kh);
+                var before = g.MeasureString(Typed.Substring(0, Caret) + ".", f).Width - g.MeasureString(".", f).Width;
+                g.DrawString(Typed, f, Brushes.White, pad * 2, pad + (kh - f.Height) / 2);
+                using (var caret = new Pen(Color.FromArgb(30, 215, 96), kh / 24)) g.DrawLine(caret, pad * 2 + before + 2, pad + kh * 0.2f, pad * 2 + before + 2, pad + kh * 0.8f);
+                g.TranslateTransform(0, kh + pad);
+            }
             for (int r = 0; r <= Rows.Length; r++)
                 for (int c = 0; c < Cols(r); c++)
                 {
@@ -365,6 +396,24 @@ public static class ConsolePad
     static void StillHere() { SendInput(1, new[] { Key(0x87, true) }, Size); }
     static bool Pushed(short stick) { return Math.Abs((int)stick) > 8000; }
     static void Mouse(uint flags) { SendInput(1, new[] { new INPUT { type = 0, mi = new MOUSEINPUT { flags = flags } } }, Size); }
+    // The app's focused box, when UI Automation can write to it (one line, not read-only)
+    static AutomationElement LiveBox(out string text)
+    {
+        text = null;
+        try
+        {
+            var e = AutomationElement.FocusedElement; object p;
+            var type = e == null ? null : e.Current.ControlType;
+            if ((type == ControlType.Edit || type == ControlType.ComboBox) && e.TryGetCurrentPattern(ValuePattern.Pattern, out p) && !((ValuePattern)p).Current.IsReadOnly)
+            {
+                text = ((ValuePattern)p).Current.Value ?? "";
+                if (text.Length <= 500 && text.IndexOf('\n') < 0) return e;
+            }
+        }
+        catch { }
+        return null;
+    }
+    static void Open(Keyboard kb) { string t; var box = LiveBox(out t); kb.Reset(box != null ? t : Grab(), box); }
     // The text already in the app's box (select all, copy; the clipboard is put back), or null when there's no
     // one-line box: then the selection is dropped so typing doesn't replace a whole page or note.
     static string Grab()
@@ -414,7 +463,8 @@ public static class ConsolePad
         var card = new Card(); card.CreateControl(); var badge = new BatteryBadge(); badge.CreateControl(); bool playnite = false; DateTime nextAsk = DateTime.MinValue, badgeUntil = DateTime.MinValue;
         altF4Hook = OnKey; SetWindowsHookEx(13, altF4Hook, GetModuleHandle(null), 0);   // WH_KEYBOARD_LL
         IntPtr target = IntPtr.Zero; ushort last = 0, held = 0; DateTime repeat = DateTime.MaxValue, nextPoke = DateTime.MinValue; int frame = 0;
-        Action close = () => { Press(0x12); SetForegroundWindow(target); kb.Hide(); };   // an Alt tap lets us hand focus back
+        DateTime closed = DateTime.MinValue;
+        Action close = () => { Press(0x12); SetForegroundWindow(target); kb.Hide(); closed = DateTime.Now; };   // an Alt tap lets us hand focus back
         while (true)
         {
             Thread.Sleep(16); Application.DoEvents();
@@ -446,13 +496,14 @@ public static class ConsolePad
             ushort down = (ushort)(b & ~last); last = b;
             if (!kb.Visible)
             {
-                bool open = (down & START) != 0 && (b & L3) != 0 || kb.OpenAsked; kb.OpenAsked = false;
+                // NuvioDeck asks again when its box gets focus back from the keyboard: not straight after closing
+                bool open = (down & START) != 0 && (b & L3) != 0 || kb.OpenAsked && (DateTime.Now - closed).TotalSeconds > 2; kb.OpenAsked = false;
                 if (spotify && (b & L3) == 0)
                 {
                     if ((down & START) != 0) wantCard = !wantCard;
                     if ((down & (Y | BACK)) != 0) { ClickSearch(GetForegroundWindow()); open = true; }
                 }
-                if (open) { target = GetForegroundWindow(); kb.Reset(Grab()); held = 0; kb.Show(); Front(kb.Handle); spotify = false; }
+                if (open) { target = GetForegroundWindow(); Open(kb); held = 0; kb.Show(); Front(kb.Handle); spotify = false; }
                 continue;
             }
             ushort dir = (ushort)(b & (UP | DOWN | LEFT | RIGHT));
@@ -461,12 +512,12 @@ public static class ConsolePad
             if (dir != held) { held = dir; repeat = DateTime.Now.AddMilliseconds(350); fire = dir != 0; }
             else if (dir != 0 && DateTime.Now >= repeat) { repeat = DateTime.Now.AddMilliseconds(90); fire = true; }
             if (fire) kb.Step((dir & UP) != 0 ? -1 : (dir & DOWN) != 0 ? 1 : 0, (dir & LEFT) != 0 ? -1 : (dir & RIGHT) != 0 ? 1 : 0);
-            bool enter = (down & START) != 0, done = (down & B) != 0, tab = false;
+            bool enter = (down & START) != 0, done = (down & B) != 0, cancel = (down & BACK) != 0, tab = false;
             if ((down & A) != 0)
             {
                 var k = kb.Current;
                 if (k == "space") kb.Insert(" "); else if (k == "delete") kb.Delete(); else if (k == "\u2190") kb.MoveCaret(-1);
-                else if (k == "\u2192") kb.MoveCaret(1); else if (k == "enter") enter = true; else if (k == "done") done = true; else if (k == "shift") kb.ToggleShift();
+                else if (k == "\u2192") kb.MoveCaret(1); else if (k == "enter") enter = true; else if (k == "done") done = true; else if (k == "cancel") cancel = true; else if (k == "shift") kb.ToggleShift();
                 else if (k == "&123") kb.ToggleSymbols(); else if (k == "tab") tab = true;
                 else if (k == "paste") { if (Clipboard.ContainsText()) kb.Insert(Clipboard.GetText().Replace("\r", "").Replace("\n", " ")); }
                 else kb.Insert(k);
@@ -475,13 +526,14 @@ public static class ConsolePad
             if ((down & Y) != 0) kb.Insert(" ");
             if ((down & LB) != 0) kb.MoveCaret(-1); if ((down & RB) != 0) kb.MoveCaret(1);
             if ((down & LT) != 0) kb.ToggleShift(); if ((down & RT) != 0) kb.ToggleSymbols();
-            if ((down & BACK) != 0) close();
-            else if (done || enter) { close(); Thread.Sleep(200); Put(kb); if (enter) Press(0x0D); }
+            kb.Sync();
+            if (cancel) { kb.Restore(); close(); }
+            else if (done || enter) { close(); Thread.Sleep(200); if (kb.Box == null) Put(kb); if (enter) Press(0x0D); }
             else if (tab)   // fill this box, move to the app's next one, and stay open for it
             {
                 Press(0x12); SetForegroundWindow(target); Thread.Sleep(200);
-                Put(kb); Press(0x09); Thread.Sleep(150);
-                kb.Reset(Grab()); Front(kb.Handle);
+                if (kb.Box == null) Put(kb); Press(0x09); Thread.Sleep(150);
+                Open(kb); Front(kb.Handle);
             }
         }
     }
