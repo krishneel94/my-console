@@ -3,7 +3,7 @@
 //   ConsoleIntro.exe <program-to-start> [args...]      intro.frames (packed JPEG frames) is read from this exe's folder
 //   ConsoleIntro.exe --test                            just play the intro
 //   ConsoleIntro.exe --playnite-horizontal <program>   also switch Playnite fullscreen to its horizontal layout first
-//   (it always keeps Playnite full screen under the apps it starts)
+//   (it always keeps Playnite full screen under the apps it starts, and runs before-playnite.ps1 from its folder first)
 //   ConsoleIntro.exe --start-explorer <program>        once Playnite is on screen, start Explorer behind it (taskbar,
 //                                                      Store apps, notifications) so the desktop is never seen
 // Any key, mouse click or controller button skips the intro.
@@ -38,9 +38,11 @@ public static class ConsoleIntro
             args = args.Skip(1).ToArray();
         }
         if (!test) PlayniteSettings(horizontal);
+        var before = test ? null : BeforePlaynite(dir);
         if (File.Exists(video)) { try { PlayIntro(video); } catch (Exception e) { Log("intro error: " + e); } } else Log("no intro.frames");
         if (test || args.Length == 0) return 0;
 
+        if (before != null) before.WaitForExit(10000);
         var psi = new ProcessStartInfo(args[0], string.Join(" ", args.Skip(1).Select(a => a.Contains(" ") ? "\"" + a + "\"" : a)))
         { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(args[0]) ?? dir };
         var p = Process.Start(psi);
@@ -92,6 +94,15 @@ public static class ConsoleIntro
             if (t != s) { File.WriteAllText(f, t); Log("Playnite settings reset"); }
         }
         catch (Exception e) { Log("Playnite settings: " + e.Message); }
+    }
+
+    // before-playnite.ps1 next to this exe (my-console's Selene settings), run while the intro plays
+    static Process BeforePlaynite(string dir)
+    {
+        string f = Path.Combine(dir, "before-playnite.ps1");
+        if (!File.Exists(f)) return null;
+        try { return Process.Start(new ProcessStartInfo("powershell.exe", "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"" + f + "\"") { UseShellExecute = false, CreateNoWindow = true }); }
+        catch (Exception e) { Log("before-playnite: " + e.Message); return null; }
     }
 
     static void Log(string m)

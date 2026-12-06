@@ -41,8 +41,11 @@ left as they are. To take the newest releases instead, set `"pinned": {}` in you
 
 ### Boot
 
-The PC signs in by itself, at boot and after sleep, and goes straight into Playnite fullscreen (Solaris theme,
-horizontal layout), after an intro if you give it one. Setup asks before making the account an administrator with no password. A blank password
+The PC signs in by itself, at boot and after sleep, and goes straight into Playnite fullscreen with the
+[Selene](https://github.com/mattxslv/Selene) theme, after an intro if you give it one. Selene's home has a tab for
+each row (Games, Media, Utilities), and View opens the whole library as a grid. Name its profile in setup
+(`console_name`), since Selene's own keyboard has no "&". Setup asks before making the account an administrator with
+no password. A blank password
 only works at the PC, never over the network.
 
 Explorer still starts behind Playnite, so Store apps, Settings and notifications work. The taskbar auto-hides, the
@@ -134,9 +137,11 @@ The Display tile turns HDR on or off, sets how bright normal (SDR) pictures look
 
 Buttons are named the Xbox way; on a PlayStation pad A is Cross, B is Circle, X is Square and Y is Triangle.
 
-The button layout is the author's own setup with a PS5 DualSense, and that's what you get when you pick `playstation`
-in setup. There are no tuned defaults for Xbox or Switch pads yet: an Xbox pad skips DS4Windows, so the PlayStation row
-below doesn't apply to it, and a Switch Pro pad gets the PlayStation profile untested.
+Setup is tuned for a PS5 DualSense, the author's pad: that's the button layout you get when you pick `playstation`.
+Xbox (XInput) pads should work too but are untested. Picking `xbox` skips DS4Windows and HidHide, and everything else
+(the keyboard, the Utilities tools, JoyXoff, NuvioDeck) reads the pad through XInput and names the buttons A/B/X/Y. What an
+Xbox pad doesn't get is what DS4Windows adds: the PlayStation row below (Mute closes the app, PS switches apps, touchpad
+volume), turning itself off after 15 minutes, and the battery badge. A Switch Pro pad gets the PlayStation profile, untested.
 
 | App | Controls |
 |---|---|
@@ -151,7 +156,7 @@ below doesn't apply to it, and a Switch Pro pad gets the PlayStation profile unt
 | Display | Up and down pick a setting, left and right change it, A turns HDR on or off or shows the test pattern, B closes. After a refresh rate or resolution change, A keeps it and B goes back. |
 | Bluetooth | Pair, connect and forget devices: X scans for ones in pairing mode, A pairs a new one or connects / disconnects headphones and speakers, Y twice forgets one, B closes. Pads, keyboards and mice connect by themselves once paired. |
 | Audio Lab | LB/RB switch tabs, the D-pad picks and changes, A runs or resets, B closes. On the Equalizer tab, left and right pick a band, up and down set it, X and Y change the tone preset. |
-| PlayStation pad (DS4Windows) | Mute closes the app in front (Alt+F4), PS switches apps (Alt+Tab), swiping the touchpad left or right changes the volume. The pad turns itself off after 15 minutes without input to save its battery; PS wakes it. Its light flashes red when the battery is down to 20%. Playnite shows each pad's battery in its top-right corner for a few seconds when you come back to it, and keeps it up while a pad is low. |
+| PlayStation pad (DS4Windows) | Mute closes the app in front (Alt+F4), PS switches apps (Alt+Tab), swiping the touchpad left or right changes the volume. The pad turns itself off after 15 minutes without input to save its battery; PS wakes it. Its light flashes red when the battery is down to 20%. Playnite shows each pad's battery in its top-left corner for a few seconds when you come back to it, and keeps it up while a pad is low. |
 | Photo screensaver | LB+RB together hides the photo on screen for good. |
 
 ## Your own settings
@@ -193,9 +198,8 @@ a NuvioDeck release changes them.
 
 my-console installs and builds on other people's work. Thanks to everyone behind these projects:
 
-- [Playnite](https://github.com/JosefNemec/Playnite) by Josef Nemec, with the [Solaris](https://github.com/And360red/Solaris)
-  theme by And360red, [Theme Options](https://codeberg.org/ashpynov/ThemeOptions) by ashpynov, and Extra Metadata
-  Loader and Tools from darklinkpower's [Playnite extensions](https://github.com/darklinkpower/PlayniteExtensionsCollection)
+- [Playnite](https://github.com/JosefNemec/Playnite) by Josef Nemec, with the [Selene](https://github.com/mattxslv/Selene)
+  theme and Selene Core by mattxslv, and Extra Metadata Loader and Tools from darklinkpower's [Playnite extensions](https://github.com/darklinkpower/PlayniteExtensionsCollection)
 - [NuvioDeck](https://github.com/kllakm/NuvioDeck) by kllakm, which the NuvioDeck patch modifies, and
   [mpv](https://mpv.io), its video player
 - [JoyXoff](https://joyxoff.com) by Diego Ferracini
