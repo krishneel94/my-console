@@ -2,7 +2,7 @@
 # Builds dist/my-console-<VERSION>.zip (the committed repo + the NuvioDeck keyboard-fix DLLs) and, with
 # GITHUB_TOKEN set, publishes it as release v<VERSION>. Bump VERSION, commit and push first.
 #   tools/release.sh            build only
-#   GITHUB_TOKEN=... tools/release.sh
+#   GITHUB_TOKEN=... tools/release.sh            published as a pre-release while my-console is in beta (PRERELEASE=false: a full release)
 # GATE_LOG=1 builds the DLLs with logging to C:\Users\Public\nuvio-gate.log.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -31,7 +31,7 @@ echo "built $zip"
 api() { curl -fsS -H "Authorization: Bearer $GITHUB_TOKEN" -H 'Accept: application/vnd.github+json' "$@"; }
 sha=$(git rev-parse HEAD)
 rel=$(api -X POST "https://api.github.com/repos/$repo/releases" \
-  -d "{\"tag_name\":\"v$ver\",\"target_commitish\":\"$sha\",\"name\":\"my-console $ver\",\"generate_release_notes\":true}")
+  -d "{\"tag_name\":\"v$ver\",\"target_commitish\":\"$sha\",\"name\":\"my-console $ver\",\"generate_release_notes\":true,\"prerelease\":${PRERELEASE:-true}}")
 id=$(printf '%s' "$rel" | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["id"])')
 api -X POST -H 'Content-Type: application/zip' --data-binary @"$zip" \
   "https://uploads.github.com/repos/$repo/releases/$id/assets?name=$(basename "$zip")" >/dev/null

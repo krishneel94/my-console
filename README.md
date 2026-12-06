@@ -7,6 +7,9 @@ It's meant for a PC that sits by the TV and does nothing else. By default the ac
 password (setup asks first), and the desktop, taskbar and startup apps are stripped back, so don't run it on a
 computer you also use at a desk.
 
+> **Beta:** my-console makes big changes to Windows and hasn't been tried on many PCs yet, so releases are
+> pre-releases until 1.0. If something breaks, please [open an issue](https://github.com/krishneel94/my-console/issues).
+
 ![Playnite fullscreen, games](docs/playnite-games.jpg)
 
 ## Install
@@ -38,9 +41,11 @@ left as they are. To take the newest releases instead, set `"pinned": {}` in you
 
 ### Boot
 
-The PC signs in by itself and goes straight into Playnite fullscreen with the [Selene](https://github.com/mattxslv/Selene)
-theme, after an intro if you give it one. Selene's home has a tab for each row (Games, Media, Utilities), and View
-opens the whole library as a grid. Name its profile in setup (`console_name`), since Selene's own keyboard has no "&". Setup asks before making the account an administrator with no password. A blank password
+The PC signs in by itself, at boot and after sleep, and goes straight into Playnite fullscreen with the
+[Selene](https://github.com/mattxslv/Selene) theme, after an intro if you give it one. Selene's home has a tab for
+each row (Games, Media, Utilities), and View opens the whole library as a grid. Name its profile in setup
+(`console_name`), since Selene's own keyboard has no "&". Setup asks before making the account an administrator with
+no password. A blank password
 only works at the PC, never over the network.
 
 Explorer still starts behind Playnite, so Store apps, Settings and notifications work. The taskbar auto-hides, the
@@ -119,8 +124,8 @@ can do, an administrator can put its commands in `C:\ProgramData\AudioLab\custom
 The PC sleeps after 30 minutes without use and wakes with Wake-on-LAN. Up and down in the Power tile change that
 (15 minutes to 2 hours, or never), as does Settings > Power; setup only puts back `sleep_minutes` when you change it
 in `settings.json`. Windows wouldn't sleep on its own here, since any open audio stream to the TV (the soundbar
-keep-alive, Playnite's music) counts as busy, so the keep-alive puts the PC to sleep itself, unless a program asks to
-stay awake: a film playing or a download.
+keep-alive, Playnite's music) counts as busy, so the keep-alive puts the PC to sleep itself. Like Windows, it waits
+while a program asks to stay awake (a film playing, a download) and counts the time from when that ends.
 
 ### Display
 
@@ -147,7 +152,7 @@ volume), turning itself off after 15 minutes, and the battery badge. A Switch Pr
 | Other apps | JoyXoff: left stick moves the pointer, A clicks, B goes back. |
 | Everywhere | L3+View opens the on-screen keyboard: A types, X deletes, Y adds a space, LB/RB move the cursor, LT is Shift (twice for Caps Lock), RT switches to symbols, Start types it into the app and presses Enter, B closes it. Its bottom row also has Tab (fills this box and moves to the next) and Paste. It replaces Windows' touch keyboard, which setup stops from popping up. L3+X opens JoyXoff's keyboard instead, which also works on the sign-in screen. |
 | Spotify | Left stick moves the pointer, A clicks, B goes back, X plays or pauses, LB/RB skip tracks, LT/RT change the volume, the right stick scrolls. Y or View opens the on-screen keyboard in Spotify's search box. A card listing these buttons shows when Spotify comes to the front; Start hides it or brings it back. |
-| Power | Left and right pick Sleep, Restart, Shut down or Controllers off (turns every Bluetooth pad off); A selects, and Restart and Shut down ask for a second press. Up and down change how long the PC waits before sleeping. B closes. |
+| Power | Left and right pick Sleep, Restart, Shut down, Controllers off (turns every Bluetooth pad off) or BIOS (restarts into the BIOS settings); A selects, and Restart, Shut down and BIOS ask for a second press. Up and down change how long the PC waits before sleeping. B closes. |
 | Display | Up and down pick a setting, left and right change it, A turns HDR on or off or shows the test pattern, B closes. After a refresh rate or resolution change, A keeps it and B goes back. |
 | Bluetooth | Pair, connect and forget devices: X scans for ones in pairing mode, A pairs a new one or connects / disconnects headphones and speakers, Y twice forgets one, B closes. Pads, keyboards and mice connect by themselves once paired. |
 | Audio Lab | LB/RB switch tabs, the D-pad picks and changes, A runs or resets, B closes. On the Equalizer tab, left and right pick a band, up and down set it, X and Y change the tone preset. |
