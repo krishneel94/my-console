@@ -1,5 +1,5 @@
 # Console-style sign-in and look for the user: automatic sign-in with no password, boot intro, Playnite fullscreen
-# as the shell (Explorer starts behind it), Selene's tabs and profile name, auto-hidden taskbar, black desktop,
+# as the shell (Explorer starts behind it), Selene's tabs, profile name and theme, auto-hidden taskbar, black desktop,
 # no desktop icons, quiet sign-in screen and only the startup apps a TV needs.
 $intro = 'C:\ProgramData\ConsoleIntro'
 $pnExe = "$Local\Playnite\Playnite.DesktopApp.exe"
@@ -41,19 +41,17 @@ Step 'Boot into Playnite (intro, Explorer behind it)' {
     Set-Reg 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon' Shell 'explorer.exe' String   # other accounts, Store apps
 }
 
-Step 'Selene tabs and profile name' {
-    $dir = "$Roaming\Playnite\ExtensionsData\cd424c29-97f4-4dd0-aa66-4d8e01cc8724"   # Selene Core's data
-    if (-not (Test-Path "$Roaming\Playnite\Extensions\SeleneCore_cd424c29-97f4-4dd0-aa66-4d8e01cc8724")) { Skip 'Selene is not installed'; return }
-    if (Get-Process Playnite.FullscreenApp, Playnite.DesktopApp -ErrorAction SilentlyContinue) { Skip 'Playnite is running (Selene saves over these files)'; return }
-    $utf8 = New-Object Text.UTF8Encoding $false; New-Item -ItemType Directory $dir -Force | Out-Null
-    # the console's rows (Games, Media, Utilities) as Selene's tabs, unless chosen otherwise in Selene
-    $c = if (Test-Path "$dir\config.json") { Get-Content "$dir\config.json" -Raw | ConvertFrom-Json } else { [pscustomobject]@{ Values = [pscustomobject]@{} } }
-    if (-not $c.Values.filtertabs) { $c.Values | Add-Member filtertabs 'playnite' -Force; [IO.File]::WriteAllText("$dir\config.json", ($c | ConvertTo-Json -Depth 10), $utf8); Changed }
-    # the profile name from settings: Selene's on-screen keyboard has no "&"
-    $p = if ($Cfg.console_name -and (Test-Path "$dir\profiles.json")) { Get-Content "$dir\profiles.json" -Raw | ConvertFrom-Json }
-    if ($p -and @($p.Profiles).Count -eq 1 -and $p.Profiles[0].Name -ne $Cfg.console_name) {
-        $p.Profiles[0].Name = $Cfg.console_name; [IO.File]::WriteAllText("$dir\profiles.json", ($p | ConvertTo-Json -Depth 10), $utf8); Changed
-    }
+# Selene: tabs, profile name and moving an old Solaris setup over (files\apps\before-playnite.ps1). Playnite saves over
+# these files while it runs, so ConsoleIntro applies them before it starts Playnite at sign-in.
+Step 'Selene settings' {
+    if (-not (Test-Path $pnExe)) { Skip 'no Playnite'; return }
+    Protect-Dir $intro
+    Copy-Changed "$Root\files\apps\before-playnite.ps1" "$intro\before-playnite.ps1"
+    $name = "$intro\console-name.txt"
+    if ($Cfg.console_name -and (Get-Content $name -Encoding UTF8 -ErrorAction SilentlyContinue) -ne $Cfg.console_name) { [IO.File]::WriteAllText($name, $Cfg.console_name); Changed }
+    elseif (-not $Cfg.console_name -and (Test-Path $name)) { Remove-Item $name; Changed }
+    if (Get-Process Playnite.FullscreenApp, Playnite.DesktopApp -ErrorAction SilentlyContinue) { return 'applies at the next sign-in' }
+    & "$intro\before-playnite.ps1" -Roaming $Roaming
 }
 
 Step 'Quiet sign-in screen' {
