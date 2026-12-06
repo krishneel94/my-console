@@ -209,6 +209,7 @@ my-console installs and builds on other people's work. Thanks to everyone behind
 - [Equalizer APO](https://sourceforge.net/projects/equalizerapo/) by Jonas Thedering
 - [HackBGRT](https://github.com/Metabolix/HackBGRT) by Metabolix, [ViVeTool](https://github.com/thebookisclosed/ViVe) by
   thebookisclosed, and Windows Update Blocker by [Sordum](https://www.sordum.org)
+- [Kenney](https://kenney.nl)'s Interface Sounds (CC0), for the menu sounds
 - [RustDesk](https://github.com/rustdesk/rustdesk), [Kodi](https://kodi.tv) and Spotify
 - For building: [Zig](https://ziglang.org) for the DLLs, and [Kotlin](https://github.com/JetBrains/kotlin) with a JDK from
   [Adoptium](https://adoptium.net) for NuvioDeck's hint-bar classes
