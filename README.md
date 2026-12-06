@@ -17,8 +17,7 @@ It's tuned for a PS5 DualSense controller. Xbox pads should work, but the button
 irm https://raw.githubusercontent.com/krishneel94/my-console/main/install.ps1 | iex
 ```
 
-my-console is in beta: it hasn't been tried on many PCs yet, so releases are pre-releases until 1.0. If something
-breaks, please [open an issue](https://github.com/krishneel94/my-console/issues).
+It's early and has only run on a few PCs. If something breaks, please [open an issue](https://github.com/krishneel94/my-console/issues).
 
 ## Contents
 
