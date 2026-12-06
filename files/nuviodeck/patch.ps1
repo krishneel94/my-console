@@ -73,7 +73,8 @@ try {
     if (& $classes 'hdrtitle') { Say '  HDR window title: patched' }
     else { Say '  HDR window title: skipped (NuvioDeck changed its player; rebuild with build-nuviodeck-ps.sh hdrtitle)' }
     # NuvioDeck leaves the controller to my-console's on-screen keyboard while it is up, and keeps focus and its cursor
-    if (& $classes 'keyboardpad') { Say '  controller while typing: patched' }
+    $keyboardPad = & $classes 'keyboardpad'
+    if ($keyboardPad) { Say '  controller while typing: patched' }
     else { Say '  controller while typing: skipped (rebuild with build-nuviodeck-ps.sh keyboardpad)' }
 
     # search boxes: NuvioDeck starts TabTip.exe by its full path; point that at keyboard.exe (a class-file string: tag 1, u2 length, bytes)
@@ -90,4 +91,7 @@ try {
     WriteEntry $marker ([Text.Encoding]::UTF8.GetBytes("$version $(Get-Date -Format s)"))
 } finally { $z.Dispose() }
 Move-Item $tmp $jar.FullName -Force
+# tells ConsolePad that this jar leaves the pad to its keyboard (it ignores the flag once the jar is newer)
+$flagFile = Join-Path $here 'keyboardpad.on'
+if ($keyboardPad) { Set-Content $flagFile $version } else { Remove-Item $flagFile -ErrorAction SilentlyContinue }
 Say "NuvioDeck $version patched (original kept in $backup)"
