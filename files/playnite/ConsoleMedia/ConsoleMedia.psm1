@@ -52,6 +52,17 @@ function OnApplicationStarted()
             } catch { $__logger.Warn("ConsoleMedia: no Games filter preset: $($_.Exception.Message)") }
         }
 
+        # a Games row for everything else (no category, or any other than the console's): Selene shows the rows as tabs
+        if (-not ($db.FilterPresets | Where-Object { $_.Name -eq 'Games' })) {
+            try {
+                $ids = [Collections.Generic.List[Guid]]@(@([Guid]::Empty) + @($db.Categories | Where-Object { $rowFor.Values.Id -notcontains $_.Id } | ForEach-Object { $_.Id }))
+                $p = New-Object 'Playnite.SDK.Models.FilterPreset'; $p.Name = 'Games'; $p.ShowInFullscreeQuickSelection = $true
+                $p.Settings = New-Object 'Playnite.SDK.Models.FilterPresetSettings'
+                $p.Settings.Category = [Playnite.SDK.Models.IdItemFilterItemProperties]::new($ids)
+                $db.FilterPresets.Add($p)
+            } catch { $__logger.Warn("ConsoleMedia: no Games filter preset: $($_.Exception.Message)") }
+        }
+
         $byName = [ordered]@{}
         foreach ($e in (Get-Content (Join-Path $here 'entries.json') -Raw | ConvertFrom-Json)) { $byName[$e.name] = $e }
         if (Test-Path 'C:\ProgramData\my-console\media.json') { foreach ($e in (Get-Content 'C:\ProgramData\my-console\media.json' -Raw | ConvertFrom-Json)) { $byName[$e.name] = $e } }

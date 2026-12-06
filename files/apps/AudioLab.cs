@@ -77,6 +77,27 @@ static class Audio
         }
         catch { return "?"; }
     }
+    // Whether the output's speaker setup has side speakers (7.1); a 5.1 setup drops anything sent to them. Windows keeps
+    // the setup in the registry (the property store leaves it out), next to the output's name.
+    public static bool HasSides()
+    {
+        try
+        {
+            string name = DefaultName();
+            using (var render = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Render"))
+                foreach (var id in render.GetSubKeyNames())
+                    using (var dev = render.OpenSubKey(id))
+                    using (var props = render.OpenSubKey(id + @"\Properties"))
+                    {
+                        var label = props == null ? null : props.GetValue("{a45c254e-df1c-4efd-8020-67d146a850e0},2") as string;   // "1 - SAMSUNG"
+                        if (label == null || !(dev.GetValue("DeviceState") is int) || (int)dev.GetValue("DeviceState") != 1 || !name.StartsWith(label + " (")) continue;
+                        var mask = props.GetValue("{1da5d803-d492-4edd-8c23-e0c0ffee7f0e},3");
+                        if (mask is int) return ((int)mask & 0x600) != 0;   // SIDE_LEFT | SIDE_RIGHT
+                    }
+        }
+        catch { }
+        return true;
+    }
     public class Stream { public string Name; public int Pid, Channels; public float[] Peaks; }
     // An app sending its own surround mix (a film's 5.1 decoded by NuvioDeck, say): sound on the centre, sub or
     // surrounds before the upmix. Audio Lab's own speaker test and the keep-alive don't count.
@@ -281,6 +302,8 @@ static class Setup
             Func<string, double> g = k => Math.Pow(10, u[k] / 20.0);
             Func<double, string> f = x => x.ToString("0.###", CultureInfo.InvariantCulture);
             double c = 0.42 * g("center"), s = 0.42 * g("surround"), sx = 0.30 * g("surround"), r = 0.30 * g("surround"), rx = 0.22 * g("surround"), b = 0.22 * g("sub");
+            bool sides = Audio.HasSides();
+            if (!sides) { r = Math.Sqrt(r * r + s * s); rx = Math.Sqrt(rx * rx + sx * sx); }   // 5.1: the surround pair takes the side share too (same power)
             // Windows hands every stream over already in the output's 7.1 layout, so the upmix can't single out stereo:
             // it adds to whatever the stream has. Movies sent as passthrough (Kodi, NuvioDeck) skip it entirely.
             // Equalizer APO needs negative factors written as "+-0.3*R"; "-0.3*R" is misread and clips.
@@ -293,7 +316,7 @@ static class Setup
                 lines.AddRange(new[] { u["center"] > 0 ? "Channel: L R" : "Channel: C", "Preamp: " + f(-Math.Abs(u["center"])) + " dB", "Channel: all" });
             if (u["on"] > 0 && !SurroundMode)
                 lines.AddRange(new[] {
-                "Copy: C=C+" + f(c) + "*L+" + f(c) + "*R SL=SL+" + f(s) + "*L+-" + f(sx) + "*R SR=SR+" + f(s) + "*R+-" + f(sx) + "*L RL=RL+" + f(r) + "*L+-" + f(rx) + "*R RR=RR+" + f(r) + "*R+-" + f(rx) + "*L SUB=SUB+" + f(b) + "*L+" + f(b) + "*R",
+                "Copy: C=C+" + f(c) + "*L+" + f(c) + "*R " + (sides ? "SL=SL+" + f(s) + "*L+-" + f(sx) + "*R SR=SR+" + f(s) + "*R+-" + f(sx) + "*L " : "") + "RL=RL+" + f(r) + "*L+-" + f(rx) + "*R RR=RR+" + f(r) + "*R+-" + f(rx) + "*L SUB=SUB+" + f(b) + "*L+" + f(b) + "*R",
                 "Channel: SL SR RL RR", "Delay: " + f(u["delay"]) + " ms", "Channel: SUB", "Filter: ON LP Fc " + f(u["crossover"]) + " Hz", "Channel: L R", "Preamp: -2 dB", "Channel: all" });
             double boost = Enumerable.Range(0, 10).Max(j => u["eq" + j]);
             if (ToneIndex(u) != 0)   // the preamp takes back the biggest boost so loud parts don't clip
@@ -688,14 +711,18 @@ class Lab : Form
         var cfg = new FileInfo(@"C:\Program Files\EqualizerAPO\config\config.txt"); DateTime lastSurround = DateTime.MinValue, written = DateTime.MinValue;
         while (true)
         {
-            if (Audio.SurroundPlaying()) lastSurround = DateTime.Now;
-            bool surround = (DateTime.Now - lastSurround).TotalSeconds < 30;
-            cfg.Refresh();
-            if (surround != Setup.SurroundMode || surround && cfg.LastWriteTimeUtc != written)
+            try   // the TV's HDMI output comes and goes (TV off at boot, sleep): keep watching through it
             {
-                Setup.SurroundMode = surround; Setup.SaveUpmix(Setup.LoadUpmix());
-                cfg.Refresh(); written = cfg.LastWriteTimeUtc;
+                if (Audio.SurroundPlaying()) lastSurround = DateTime.Now;
+                bool surround = (DateTime.Now - lastSurround).TotalSeconds < 30;
+                cfg.Refresh();
+                if (surround != Setup.SurroundMode || surround && cfg.LastWriteTimeUtc != written)
+                {
+                    Setup.SurroundMode = surround; Setup.SaveUpmix(Setup.LoadUpmix());
+                    cfg.Refresh(); written = cfg.LastWriteTimeUtc;
+                }
             }
+            catch { }
             Thread.Sleep(1000);
         }
     }
@@ -704,7 +731,7 @@ class Lab : Form
     static int Main(string[] args)
     {
         if (args.Length > 0 && args[0] == "--apply") { Setup.Apply(); return 0; }
-        if (args.Length > 0 && args[0] == "--watch") { Setup.Apply(); Watch(); return 0; }
+        if (args.Length > 0 && args[0] == "--watch") { try { Setup.Apply(); } catch { } Watch(); return 0; }
         if (args.Length > 0 && args[0] == "--write-config") { Setup.SaveUpmix(Setup.LoadUpmix()); return 0; }
         if (args.Length > 1 && args[0] == "--measure") { File.WriteAllText(args[1], string.Join(" ", Setup.Measure().Select(x => x.ToString("0.000", CultureInfo.InvariantCulture)))); return 0; }
         if (args.Length > 0 && args[0] == "--selftest")

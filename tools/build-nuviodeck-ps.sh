@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Rebuilds a class patch that files/nuviodeck/patch.ps1 swaps into NuvioDeck: files/nuviodeck/hintbar/ (PlayStation
 # glyphs in the hint bar, ControllerHintToolbar.kt) or files/nuviodeck/hdrtitle/ ("HDR" in the window title for Smart
-# HDR Manager, NativePlayerController.kt). Rerun when a NuvioDeck release changes that file; bump
+# HDR Manager, NativePlayerController.kt) or files/nuviodeck/keyboardpad/ (NuvioDeck leaves the controller to
+# my-console's on-screen keyboard while it is up, WindowsControllerService.kt). Rerun when a NuvioDeck release changes that file; bump
 # ND_TAG/ND_COMMIT/ND_JAR_SHA256/KOTLIN_* first.
 #
-#   tools/build-nuviodeck-ps.sh [hintbar|hdrtitle] # default hintbar; base jars from NUVIODECK_HOST
+#   tools/build-nuviodeck-ps.sh [hintbar|hdrtitle|keyboardpad] # default hintbar; base jars from NUVIODECK_HOST
 #   NUVIODECK_HOST=admin@192.168.1.80 ./build-nuviodeck-ps.sh
 #   NUVIODECK_APP_DIR=/path/to/NuvioDeck/app ./build-nuviodeck-ps.sh   # a local copy of the app\ folder
 #
@@ -31,7 +32,8 @@ NAME=${1:-hintbar}
 case $NAME in
   hintbar)  SRC_FILE=composeApp/src/commonMain/kotlin/com/nuvio/app/controller/ControllerHintToolbar.kt ;;
   hdrtitle) SRC_FILE=composeApp/src/desktopMain/kotlin/com/nuvio/app/features/player/desktop/NativePlayerController.kt ;;
-  *) echo "usage: $0 [hintbar|hdrtitle]" >&2; exit 1 ;;
+  keyboardpad) SRC_FILE=composeApp/src/desktopMain/kotlin/com/nuvio/app/controller/WindowsControllerService.kt ;;
+  *) echo "usage: $0 [hintbar|hdrtitle|keyboardpad]" >&2; exit 1 ;;
 esac
 PATCH=$repo/files/nuviodeck/$NAME.patch
 OUT_DIR=$repo/files/build

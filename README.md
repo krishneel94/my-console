@@ -71,7 +71,7 @@ You can run setup again any time. It skips what's already done. To change your a
 **Apps it installs**, each pinned to a tested version and checked against its SHA-256 before it runs (the list is
 under `pinned` and `playnite_addons` in [defaults.psd1](defaults.psd1)):
 
-- Playnite with the Selene theme, and Extra Metadata Loader
+- Playnite with the Selene theme (with soft menu sounds), and Extra Metadata Loader
 - DS4Windows, ViGEmBus and HidHide, for PlayStation and Switch pads
 - JoyXoff, which turns the pad into a mouse and keyboard in apps
 - NuvioDeck (films and shows), VacuumTube (YouTube's TV interface) and Spotify
@@ -167,7 +167,7 @@ Buttons are named the Xbox way. On a PlayStation pad, A is Cross, B is Circle, X
 |---|---|
 | Playnite | X starts a tile, A opens its details, Y searches, B goes back. |
 | Any app | JoyXoff: left stick moves the pointer, A clicks, B goes back. |
-| Any app | L3+View opens the on-screen keyboard. A types, X deletes, Y adds a space, LB/RB move the cursor, LT is Shift (twice for Caps Lock), RT switches to symbols, Start types the text and presses Enter, B closes it. L3+X opens JoyXoff's keyboard, which also works on the sign-in screen. |
+| Any app | L3+Start opens the on-screen keyboard (except in Kodi, which has its own). It types straight into the app's text box, so you can fix what's already there: A types, X is Backspace, Y adds a space, LB/RB move the cursor, LT is Shift (twice for Caps Lock), RT switches to symbols, Start presses Enter and closes it, B closes it. The bottom row also has Tab and Paste. L3+X opens JoyXoff's keyboard, which also works on the sign-in screen. |
 | NuvioDeck | Y searches. In the player, X opens audio tracks and Y opens subtitles. |
 | YouTube | VacuumTube reads the controller itself. Mute (Alt+F4) closes it. |
 | Kodi | A selects, B goes back. During a video, X opens the menu for audio and subtitles. |
@@ -252,6 +252,7 @@ my-console installs and builds on these projects:
 - [Equalizer APO](https://sourceforge.net/projects/equalizerapo/) by Jonas Thedering
 - [HackBGRT](https://github.com/Metabolix/HackBGRT) by Metabolix, [ViVeTool](https://github.com/thebookisclosed/ViVe)
   by thebookisclosed, and Windows Update Blocker by [Sordum](https://www.sordum.org)
+- [Kenney](https://kenney.nl)'s Interface Sounds (CC0), for the menu sounds
 - [RustDesk](https://github.com/rustdesk/rustdesk), [Kodi](https://kodi.tv) and Spotify
 
 Building and releasing are covered in [CONTRIBUTING.md](CONTRIBUTING.md).
