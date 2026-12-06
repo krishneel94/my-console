@@ -2,7 +2,7 @@ target process
 path %APPDATA%\Spotify\Spotify.exe
 name Spotify
 mod+Back = nothing (repeat)
-mod+Start = toggle bindings
+mod+Start = nothing (repeat)
 A = click
 B = key BrowserBack (tap)
 X = key MediaPlayPause (tap)

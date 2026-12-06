@@ -51,7 +51,7 @@ Step 'Spotify' {
     Changed
 }
 
-Step 'On-screen keyboard (L3+View) and Spotify button card' {
+Step 'On-screen keyboard (L3+Start) and Spotify button card' {
     if (-not $Cfg.keyboard) { Skip 'off'; return }
     Protect-Dir 'C:\ProgramData\ConsolePad'
     $stamp = 'C:\ProgramData\ConsolePad\ConsolePad.exe.sha256'; $was = Get-Content $stamp -ErrorAction SilentlyContinue
