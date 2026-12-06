@@ -23,9 +23,9 @@ class Keyboard : Form
     static readonly string[] Shifted = { "!@#$%^&*()", "QWERTYUIOP", "ASDFGHJKL\"", "ZXCVBNM<>_" };
     static readonly string[] Symbols = { "1234567890", "@#$%&*-+=/", "!?:;\"'()_\\", "~`^|<>[]{}" };
     // bottom row: each key shows the button that also does it, so there's no separate list of shortcuts
-    static readonly string[] Specials = { "shift", "&123", "\u2190", "\u2192", "space", "delete", "tab", "paste", "done", "enter" };
+    static readonly string[] Specials = { "shift", "&123", "\u2190", "\u2192", "space", "backspace", "tab", "paste", "done", "enter" };
     static readonly string[] Buttons = { "LT", "RT", "LB", "RB", "Y", "X", null, null, "B", "Start" };
-    static readonly float[] Widths = { 1.5f, 1.5f, 1.1f, 1.1f, 2.6f, 1.6f, 1, 1.1f, 1.5f, 1.9f };
+    static readonly float[] Widths = { 1.5f, 1.5f, 1.1f, 1.1f, 2.2f, 2.0f, 1, 1.1f, 1.5f, 1.9f };
     public int Row, Col, Shift;   // Shift: 0 off, 1 next letter, 2 caps lock
     public bool Sym;
     DateTime shiftAt;
@@ -436,7 +436,7 @@ public static class ConsolePad
             if ((down & A) != 0)
             {
                 var k = kb.Current;
-                if (k == "space") send = () => Press(0x20); else if (k == "delete") send = () => Press(0x08);
+                if (k == "space") send = () => Press(0x20); else if (k == "backspace") send = () => Press(0x08);
                 else if (k == "\u2190") send = () => Press(0x25); else if (k == "\u2192") send = () => Press(0x27);
                 else if (k == "tab") send = () => Press(0x09); else if (k == "paste") send = () => Press(0x56, VK_CTRL);
                 else if (k == "enter") down |= START; else if (k == "done") down |= B;
