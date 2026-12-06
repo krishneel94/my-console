@@ -1,7 +1,7 @@
 # Patches the installed NuvioDeck: PlayStation button glyphs (hint bar + video player) and a controller fix for the
 # player's menus (the audio list dropped D-pad focus on every playback update, and fake mouse input in the top-left corner
 # during controller use pulled focus away, so X picked the playing track), and search boxes open my-console's on-screen
-# keyboard (keyboard.exe) instead of Windows' touch keyboard. "HDR" shows in the window title while HDR video plays,
+# keyboard (keyboard.exe) instead of Windows' touch keyboard, which NuvioDeck leaves the controller to while it's up. "HDR" shows in the window title while HDR video plays,
 # so Smart HDR Manager turns Windows HDR on.
 # Runs as SYSTEM from the "NuvioDeck Patch" task (startup, daily, on demand); safe to run again, a patched jar is skipped.
 param([switch]$Force)   # -Force (or the 'force' flag file): close NuvioDeck if it is running
@@ -13,7 +13,7 @@ $flag = Join-Path $here 'requests\force'
 if (Test-Path $flag) { $Force = $true; Remove-Item $flag }
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 $xbox = Test-Path (Join-Path $here 'xbox')     # Xbox pads: keep NuvioDeck's own Xbox icons, only the menu fixes
-$marker = "controller-pc/patched-v5$(if ($xbox) { '-xbox' })"
+$marker = "controller-pc/patched-v6$(if ($xbox) { '-xbox' })"
 
 $jar = Get-ChildItem "$env:ProgramFiles\NuvioDeck\app\composeApp-desktop-*.jar" -ErrorAction SilentlyContinue | Select-Object -First 1
 if (-not $jar) { Say 'NuvioDeck is not installed'; exit 0 }
@@ -72,6 +72,9 @@ try {
     # "HDR" in the window title while HDR video plays, for Smart HDR Manager
     if (& $classes 'hdrtitle') { Say '  HDR window title: patched' }
     else { Say '  HDR window title: skipped (NuvioDeck changed its player; rebuild with build-nuviodeck-ps.sh hdrtitle)' }
+    # NuvioDeck leaves the controller to my-console's on-screen keyboard while it is up, and keeps focus and its cursor
+    if (& $classes 'keyboardpad') { Say '  controller while typing: patched' }
+    else { Say '  controller while typing: skipped (rebuild with build-nuviodeck-ps.sh keyboardpad)' }
 
     # search boxes: NuvioDeck starts TabTip.exe by its full path; point that at keyboard.exe (a class-file string: tag 1, u2 length, bytes)
     $cls = 'com/nuvio/app/controller/WindowsVirtualKeyboardManager.class'
