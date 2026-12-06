@@ -53,7 +53,6 @@ if (-not $Unattended -and ($Configure -or -not $saved)) {
     Ask user 'Account that signs in at the TV'
     do { Ask controller 'Controller: playstation (PS4/PS5/Switch) or xbox (any XInput pad)' } until ($Cfg.controller -in 'playstation', 'xbox')
     Ask console_name 'Name on the Playnite profile, e.g. Living Room'
-    Ask console_welcome 'Lock-screen greeting, e.g. Welcome back'
     Ask album_link 'Google Photos shared album link for the screensaver'
     Ask-Asset intro intro.frames 'Boot intro frames file (see files\apps\ConsoleIntro.cs)'
     Ask-Asset boot_logo bootlogo.png 'Boot logo PNG'
@@ -64,7 +63,7 @@ if (-not $Unattended -and ($Configure -or -not $saved)) {
     Ask ssh_key 'SSH from another computer: paste a public key or its file path (blank = no SSH)'
     if ($Cfg.ssh_key -and (Test-Path $Cfg.ssh_key)) { $Cfg.ssh_key = (Get-Content $Cfg.ssh_key -Raw).Trim() }
     Ask snapshot 'Snapshot (captured.tgz) with your own Playnite library and profiles'
-    $keep = 'user', 'controller', 'autologon', 'console_admin', 'console_name', 'console_welcome', 'album_link', 'intro', 'boot_logo', 'block_windows_updates', 'rustdesk', 'ssh_key', 'snapshot'
+    $keep = 'user', 'controller', 'autologon', 'console_admin', 'console_name', 'album_link', 'intro', 'boot_logo', 'block_windows_updates', 'rustdesk', 'ssh_key', 'snapshot'
     $out = [ordered]@{}; if ($saved) { foreach ($p in $saved.PSObject.Properties) { $out[$p.Name] = $p.Value } }
     foreach ($k in $keep) { $out[$k] = $Cfg[$k] }
     $out | ConvertTo-Json | Set-Content $settingsFile -Encoding UTF8
