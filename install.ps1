@@ -12,7 +12,7 @@ if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdenti
 }
 $dir = 'C:\ProgramData\my-console\cache'
 New-Item -ItemType Directory $dir -Force | Out-Null
-$r = try { Invoke-RestMethod "https://api.github.com/repos/$repo/releases/latest" -Headers @{ 'User-Agent' = 'my-console' } } catch { $null }
+$r = try { (Invoke-RestMethod "https://api.github.com/repos/$repo/releases?per_page=1" -Headers @{ 'User-Agent' = 'my-console' })[0] } catch { $null }   # newest, pre-releases included
 $a = if ($r) { $r.assets | Where-Object name -like 'my-console-*.zip' | Select-Object -First 1 }
 if ($a) { $zipUrl = $a.browser_download_url; Write-Host "my-console $($r.tag_name)" -ForegroundColor Cyan }
 else { $zipUrl = "https://github.com/$repo/archive/refs/heads/main.zip"; Write-Host 'my-console (main branch, no release yet)' -ForegroundColor Cyan }
