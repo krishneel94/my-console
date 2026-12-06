@@ -10,25 +10,29 @@ using System.Drawing;
 using System.Threading;
 using System.Windows.Forms;
 
-// On-screen keyboard for the controller, in any app: L3+View opens it over the app in front (JoyXoff's own keyboard
-// stays on L3+X, for the sign-in screen and admin prompts this one can't reach). It takes focus while open, so JoyXoff
-// switches to its empty profile (files\joyxoff\console-keyboard.txt) and leaves the pad to it. Start types the text
-// into the app and presses Enter; B or View closes it.
-//   D-pad/left stick move · A type · X delete · Y space · LB/RB move the cursor · LT shift (twice: caps lock)
-//   · RT symbols · Start enter · B close. Tab types what's there and moves to the app's next box; paste inserts the clipboard.
+// On-screen keyboard for the controller, in any app: L3+Start opens it over the app in front (JoyXoff's own keyboard
+// stays on L3+X, for the sign-in screen and admin prompts this one can't reach). It types into the app's own box like
+// a real keyboard. NuvioDeck keeps focus and its blinking cursor (patched to leave the pad alone while the keyboard is
+// up). Elsewhere the keyboard holds focus, so JoyXoff switches to its empty profile (files\joyxoff\console-keyboard.txt)
+// and leaves the pad to it, and it hands focus back to the app for each key press.
+// Each key on the bottom row shows the button that also does it (X backspace, Y space, LB/RB cursor, LT shift, twice
+// for caps lock, RT symbols, B done, Start enter); A presses the key under the cursor.
 // With --spotify it also shows Spotify's button card, and Y or View in Spotify opens the keyboard in its search box.
 class Keyboard : Form
 {
     static readonly string[] Letters = { "1234567890", "qwertyuiop", "asdfghjkl'", "zxcvbnm,.-" };
     static readonly string[] Shifted = { "!@#$%^&*()", "QWERTYUIOP", "ASDFGHJKL\"", "ZXCVBNM<>_" };
     static readonly string[] Symbols = { "1234567890", "@#$%&*-+=/", "!?:;\"'()_\\", "~`^|<>[]{}" };
-    public static readonly string[] Specials = { "shift", "&123", "\u2190", "\u2192", "space", "delete", "tab", "paste", "enter" };
-    public int Row, Col, Caret, Shift;   // Shift: 0 off, 1 next letter, 2 caps lock
+    // bottom row: each key shows the button that also does it, so there's no separate list of shortcuts
+    static readonly string[] Specials = { "shift", "&123", "\u2190", "\u2192", "space", "backspace", "tab", "paste", "done", "enter" };
+    static readonly string[] Buttons = { "LT", "RT", "LB", "RB", "Y", "X", null, null, "B", "Start" };
+    static readonly float[] Widths = { 1.5f, 1.5f, 1.1f, 1.1f, 2.2f, 2.0f, 1, 1.1f, 1.5f, 1.9f };
+    public int Row, Col, Shift;   // Shift: 0 off, 1 next letter, 2 caps lock
     public bool Sym;
     DateTime shiftAt;
-    public string Typed = "";
     string[] Rows { get { return Sym ? Symbols : Shift > 0 ? Shifted : Letters; } }
-    public void Reset() { Typed = ""; Caret = 0; Row = 1; Col = 0; Shift = 0; Sym = false; Invalidate(); }
+    public void Reset() { Row = 1; Col = 0; Shift = 0; Sym = false; Invalidate(); }
+    public void Typed() { if (Shift == 1) { Shift = 0; Invalidate(); } }
     public void ToggleShift()
     {
         if (Sym) Sym = false;
@@ -42,58 +46,60 @@ class Keyboard : Form
         FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true; DoubleBuffered = true;
         Text = "Console keyboard";   // the NuvioDeck keyboard fix looks for this window
         BackColor = Color.FromArgb(24, 24, 24); StartPosition = FormStartPosition.Manual;
-        var sc = Screen.PrimaryScreen.Bounds; Width = sc.Width * 55 / 100; Height = Width * 38 / 100;
+        var sc = Screen.PrimaryScreen.Bounds; Width = sc.Width * 55 / 100; Height = Width * 28 / 100;
         Location = new Point(sc.X + (sc.Width - Width) / 2, sc.Bottom - Height - sc.Height / 20);
     }
     protected override CreateParams CreateParams { get { var p = base.CreateParams; p.ExStyle |= 0x80 | 0x8; return p; } }   // tool window, topmost
+    public bool Direct;   // the app keeps focus (and its blinking cursor) because it leaves the pad to the keyboard while it is up
+    protected override bool ShowWithoutActivation { get { return Direct; } }
     public bool OpenAsked;   // NuvioDeck's search box asked for a keyboard (files\nuviodeck\keyboard.cs)
     protected override void WndProc(ref Message m) { if (m.Msg == 0x8001) OpenAsked = true; base.WndProc(ref m); }
-    public void Insert(string t) { Typed = Typed.Insert(Caret, t); Caret += t.Length; if (Shift == 1) Shift = 0; Invalidate(); }
-    public void Delete() { if (Caret > 0) { Typed = Typed.Remove(--Caret, 1); Invalidate(); } }
-    public void MoveCaret(int d) { Caret = Math.Max(0, Math.Min(Typed.Length, Caret + d)); Invalidate(); }
     public int Cols(int row) { return row < Rows.Length ? Rows[row].Length : Specials.Length; }
     public void Step(int dr, int dc)
     {
-        int n = Rows.Length + 1, frac = (Col * 1000 + 500) / Cols(Row);
-        if (dr != 0) { Row = (Row + dr + n) % n; Col = Math.Min(Cols(Row) - 1, frac * Cols(Row) / 1000); }
+        int n = Rows.Length + 1;
+        if (dr != 0)   // the key in the next row under the middle of this one
+        {
+            float mid = (Span(Row, Col)[0] + Span(Row, Col)[1]) / 2; Row = (Row + dr + n) % n;
+            for (Col = 0; Col < Cols(Row) - 1 && Span(Row, Col)[1] < mid; Col++) { }
+        }
         Col = (Col + dc + Cols(Row)) % Cols(Row); Invalidate();
+    }
+    float W(int row, int col) { return row < Rows.Length ? 1 : Widths[col]; }
+    float[] Span(int row, int col)   // a key's left and right edge, as parts of the row's width
+    {
+        float total = 0, left = 0;
+        for (int c = 0; c < Cols(row); c++) { if (c < col) left += W(row, c); total += W(row, c); }
+        return new[] { left / total, (left + W(row, col)) / total };
     }
     public string Current { get { return Row < Rows.Length ? Rows[Row][Col].ToString() : Specials[Col]; } }
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics; g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-        float pad = Width / 80f, kh = (Height - pad * 8) / 6.6f;
-        using (var f = new Font("Segoe UI", kh * 0.38f, GraphicsUnit.Pixel))
+        g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+        float pad = Width / 80f, kh = (Height - pad * 6) / 5;
+        using (var f = new Font("Segoe UI", kh * 0.38f, GraphicsUnit.Pixel)) using (var tiny = new Font("Segoe UI Semibold", kh * 0.27f, GraphicsUnit.Pixel))
         {
-            // what has been typed, with the cursor
-            using (var box = new SolidBrush(Color.FromArgb(40, 40, 40))) g.FillRectangle(box, pad, pad, Width - 2 * pad, kh);
-            var before = g.MeasureString(Typed.Substring(0, Caret) + ".", f).Width - g.MeasureString(".", f).Width;
-            g.DrawString(Typed, f, Brushes.White, pad * 2, pad + (kh - f.Height) / 2);
-            using (var caret = new Pen(Color.FromArgb(30, 215, 96), kh / 24)) g.DrawLine(caret, pad * 2 + before + 2, pad + kh * 0.2f, pad * 2 + before + 2, pad + kh * 0.8f);
-            g.TranslateTransform(0, kh + pad);
             for (int r = 0; r <= Rows.Length; r++)
                 for (int c = 0; c < Cols(r); c++)
                 {
-                    float kw = (Width - pad * (Cols(r) + 1)) / Cols(r), x = pad + c * (kw + pad), y = pad + r * (kh + pad);
-                    bool on = r == Row && c == Col;
-                    using (var b = new SolidBrush(on ? Color.FromArgb(30, 215, 96) : Color.FromArgb(48, 48, 48))) g.FillRectangle(b, x, y, kw, kh);
-                    var t = r < Rows.Length ? Rows[r][c].ToString() : Specials[c] == "&123" && Sym ? "abc" : Specials[c] == "shift" && Shift == 2 ? "CAPS" : Specials[c];
-                    bool lit = r == Rows.Length && (c == 0 && Shift > 0 || c == 1 && Sym);   // shift / symbols in use
-                    if (lit && !on) using (var b = new SolidBrush(Color.FromArgb(70, 110, 85))) g.FillRectangle(b, x, y, kw, kh);
-                    var sz = g.MeasureString(t, f);
-                    g.DrawString(t, f, on ? Brushes.Black : Brushes.White, x + (kw - sz.Width) / 2, y + (kh - sz.Height) / 2);
-                }
-            // shortcut bar, with the same button icons as the hints card
-            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-            float bh = kh * 0.55f, cy = pad + 5 * (kh + pad) + bh * 0.6f, bx = pad;
-            using (var label = new Font("Segoe UI", bh * 0.62f, GraphicsUnit.Pixel)) using (var tiny = new Font("Segoe UI Semibold", bh * 0.5f, GraphicsUnit.Pixel))
-                foreach (var h in new[] { new[] { "A", "Type" }, new[] { "X", "Delete" }, new[] { "Y", "Space" }, new[] { "LB RB", "Move cursor" }, new[] { "LT", "Shift" }, new[] { "RT", "Symbols" }, new[] { "Start", "Enter" }, new[] { "B", "Close" } })
-                {
-                    string text = h[1]; bx = Pad.Badge(g, h[0], bx, cy, bh, tiny) + bh * 0.25f;
-                    g.DrawString(text, label, Brushes.Gray, bx, cy - g.MeasureString(text, label).Height / 2);
-                    bx += g.MeasureString(text, label).Width + bh * 0.9f;
+                    float room = Width - pad * (Cols(r) + 1), x = pad + c * pad + Span(r, c)[0] * room, kw = (Span(r, c)[1] - Span(r, c)[0]) * room, y = pad + r * (kh + pad);
+                    bool on = r == Row && c == Col, lit = r == Rows.Length && (c == 0 && Shift > 0 || c == 1 && Sym);   // shift / symbols in use
+                    using (var b = new SolidBrush(on ? Color.FromArgb(30, 215, 96) : lit ? Color.FromArgb(70, 110, 85) : Color.FromArgb(48, 48, 48))) g.FillRectangle(b, x, y, kw, kh);
+                    if (r < Rows.Length) { var t = Rows[r][c].ToString(); var sz = g.MeasureString(t, f); g.DrawString(t, f, on ? Brushes.Black : Brushes.White, x + (kw - sz.Width) / 2, y + (kh - sz.Height) / 2); continue; }
+                    var label = Specials[c] == "&123" && Sym ? "abc" : Specials[c] == "shift" && Shift == 2 ? "CAPS" : Specials[c];
+                    float w = KeyLabel(g, label, Buttons[c], f, tiny, kh, 0, 0, false);
+                    KeyLabel(g, label, Buttons[c], f, tiny, kh, x + (kw - w) / 2, y, true, on);
                 }
         }
+    }
+    // A key's word with its button beside it; returns the width, and draws only when asked
+    static float KeyLabel(Graphics g, string text, string button, Font f, Font tiny, float kh, float x, float y, bool draw, bool on = false)
+    {
+        float bh = kh * 0.5f, gap = button == null ? 0 : bh * 0.3f, tw = g.MeasureString(text, f).Width, end = x + tw + gap;
+        if (button != null) end = Pad.Badge(g, button, end, y + kh / 2, bh, tiny, !draw);
+        if (draw) g.DrawString(text, f, on ? Brushes.Black : Brushes.White, x, y + (kh - f.Height) / 2);
+        return end - x;
     }
 }
 
@@ -252,12 +258,13 @@ static class Pad
         p.AddArc(r.X, r.Y, d, d, 180, 90); p.AddArc(r.Right - d, r.Y, d, d, 270, 90);
         p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90); p.AddArc(r.X, r.Bottom - d, d, d, 90, 90); p.CloseFigure(); return p;
     }
-    public static float Badge(Graphics g, string k, float x, float cy, float h, Font f)
+    public static float Badge(Graphics g, string k, float x, float cy, float h, Font f, bool measure = false)
     {
         if (k.Length == 1)   // face button
         {
+            if (measure) return x + h;
             var c = Face(k); var r = new RectangleF(x, cy - h / 2, h, h);
-            using (var b = new SolidBrush(Color.FromArgb(200, 40, 40, 40))) g.FillEllipse(b, r);
+            using (var b = new SolidBrush(Color.FromArgb(210, 22, 22, 22))) g.FillEllipse(b, r);
             using (var pen = new Pen(c, h / 12))
             {
                 float m = h * 0.26f, l = r.X + m, t = r.Y + m, w = h - 2 * m;
@@ -272,8 +279,8 @@ static class Pad
         foreach (var part in k.Split(' '))   // shoulder buttons, sticks, View: grey pills
         {
             var t = Label(part); var sz = g.MeasureString(t, f); float w = Math.Max(h, sz.Width + h * 0.5f);
-            using (var path = Round(new RectangleF(x, cy - h / 2, w, h), h / 2)) using (var b = new SolidBrush(Color.FromArgb(200, 52, 52, 52))) g.FillPath(b, path);
-            g.DrawString(t, f, Brushes.WhiteSmoke, x + (w - sz.Width) / 2, cy - sz.Height / 2);
+            if (!measure) using (var path = Round(new RectangleF(x, cy - h / 2, w, h), h / 2)) using (var b = new SolidBrush(Color.FromArgb(210, 22, 22, 22))) g.FillPath(b, path);
+            if (!measure) g.DrawString(t, f, Brushes.WhiteSmoke, x + (w - sz.Width) / 2, cy - sz.Height / 2);
             x += w + h * 0.2f;
         }
         return x - h * 0.2f;
@@ -376,14 +383,17 @@ public static class ConsolePad
         var kb = new Keyboard(); kb.Handle.ToInt64();   // create its window now: keyboard.cs finds it by title while it is hidden
         var card = new Card(); card.CreateControl(); var badge = new BatteryBadge(); badge.CreateControl(); bool playnite = false; DateTime nextAsk = DateTime.MinValue, badgeUntil = DateTime.MinValue;
         altF4Hook = OnKey; SetWindowsHookEx(13, altF4Hook, GetModuleHandle(null), 0);   // WH_KEYBOARD_LL
-        IntPtr target = IntPtr.Zero; ushort last = 0, held = 0; DateTime repeat = DateTime.MaxValue, nextPoke = DateTime.MinValue; int frame = 0;
-        Action close = () => { Press(0x12); SetForegroundWindow(target); kb.Hide(); };   // an Alt tap lets us hand focus back
+        IntPtr target = IntPtr.Zero; Action pending = null; bool pendingCloses = false; ushort last = 0, held = 0; DateTime repeat = DateTime.MaxValue, nextPoke = DateTime.MinValue; int frame = 0;
+        DateTime closed = DateTime.MinValue;
+        Action close = () => { if (!kb.Direct) SetForegroundWindow(target); kb.Hide(); closed = DateTime.Now; };
+        // a key press goes to the app: focus to it (allowed, the keyboard is in front), the key, focus back
+        Action<Action> toApp = send => { if (kb.Direct) { send(); return; } SetForegroundWindow(target); Thread.Sleep(40); send(); Thread.Sleep(60); Front(kb.Handle); };
         while (true)
         {
             Thread.Sleep(16); Application.DoEvents();
             if (frame++ % 30 == 0)
             {
-                if (kb.Visible && GetForegroundWindow() != kb.Handle) kb.Hide();   // another app came to the front
+                if (kb.Visible && GetForegroundWindow() != (kb.Direct ? target : kb.Handle)) kb.Hide();   // another app came to the front
                 bool was = spotify; spotify = spotifyCard && InFront("Spotify");
                 if (spotify && !was) wantCard = true;
                 bool wasPlaynite = playnite; playnite = InFront("Playnite.FullscreenApp");
@@ -409,13 +419,20 @@ public static class ConsolePad
             ushort down = (ushort)(b & ~last); last = b;
             if (!kb.Visible)
             {
-                bool open = (down & BACK) != 0 && (b & L3) != 0 || kb.OpenAsked; kb.OpenAsked = false;
+                // NuvioDeck asks again when its box gets focus back from the keyboard: not straight after closing
+                bool open = (down & START) != 0 && (b & L3) != 0 || kb.OpenAsked && (DateTime.Now - closed).TotalSeconds > 2; kb.OpenAsked = false;
                 if (spotify && (b & L3) == 0)
                 {
                     if ((down & START) != 0) wantCard = !wantCard;
                     if ((down & (Y | BACK)) != 0) { ClickSearch(GetForegroundWindow()); open = true; }
                 }
-                if (open) { target = GetForegroundWindow(); kb.Reset(); held = 0; kb.Show(); Front(kb.Handle); spotify = false; }
+                if (open)
+                {
+                    // NuvioDeck (files\nuviodeck\keyboardpad) ignores the pad while the keyboard is up; in other apps JoyXoff
+                    // would act on it, so there the keyboard takes focus and hands it back for each key
+                    target = GetForegroundWindow(); kb.Direct = InFront("NuvioDeck"); kb.Reset(); held = 0; pending = null;
+                    kb.Show(); if (!kb.Direct) Front(kb.Handle); spotify = false;
+                }
                 continue;
             }
             ushort dir = (ushort)(b & (UP | DOWN | LEFT | RIGHT));
@@ -424,28 +441,26 @@ public static class ConsolePad
             if (dir != held) { held = dir; repeat = DateTime.Now.AddMilliseconds(350); fire = dir != 0; }
             else if (dir != 0 && DateTime.Now >= repeat) { repeat = DateTime.Now.AddMilliseconds(90); fire = true; }
             if (fire) kb.Step((dir & UP) != 0 ? -1 : (dir & DOWN) != 0 ? 1 : 0, (dir & LEFT) != 0 ? -1 : (dir & RIGHT) != 0 ? 1 : 0);
-            bool enter = (down & START) != 0, tab = false;
+            Action send = null; bool finish = false;
             if ((down & A) != 0)
             {
                 var k = kb.Current;
-                if (k == "space") kb.Insert(" "); else if (k == "delete") kb.Delete(); else if (k == "\u2190") kb.MoveCaret(-1);
-                else if (k == "\u2192") kb.MoveCaret(1); else if (k == "enter") enter = true; else if (k == "shift") kb.ToggleShift();
-                else if (k == "&123") kb.ToggleSymbols(); else if (k == "tab") tab = true;
-                else if (k == "paste") { if (Clipboard.ContainsText()) kb.Insert(Clipboard.GetText().Replace("\r", "").Replace("\n", " ")); }
-                else kb.Insert(k);
+                if (k == "space") send = () => Press(0x20); else if (k == "backspace") send = () => Press(0x08);
+                else if (k == "\u2190") send = () => Press(0x25); else if (k == "\u2192") send = () => Press(0x27);
+                else if (k == "tab") send = () => Press(0x09); else if (k == "paste") send = () => Press(0x56, VK_CTRL);
+                else if (k == "enter") down |= START; else if (k == "done") down |= B;
+                else if (k == "shift") kb.ToggleShift(); else if (k == "&123") kb.ToggleSymbols();
+                else { send = () => Type(k[0]); kb.Typed(); }
             }
-            if ((down & X) != 0) kb.Delete();
-            if ((down & Y) != 0) kb.Insert(" ");
-            if ((down & LB) != 0) kb.MoveCaret(-1); if ((down & RB) != 0) kb.MoveCaret(1);
+            if ((down & X) != 0) send = () => Press(0x08);
+            if ((down & Y) != 0) send = () => Press(0x20);
+            if ((down & LB) != 0) send = () => Press(0x25); if ((down & RB) != 0) send = () => Press(0x27);
             if ((down & LT) != 0) kb.ToggleShift(); if ((down & RT) != 0) kb.ToggleSymbols();
-            if ((down & (B | BACK)) != 0) close();
-            else if (enter) { var text = kb.Typed; close(); Thread.Sleep(200); foreach (var ch in text) Type(ch); Press(0x0D); }
-            else if (tab)   // fill this box, move to the app's next one, and stay open for it
-            {
-                var text = kb.Typed; Press(0x12); SetForegroundWindow(target); Thread.Sleep(200);
-                foreach (var ch in text) Type(ch); Press(0x09); Thread.Sleep(150);
-                kb.Reset(); Front(kb.Handle);
-            }
+            if ((down & START) != 0) { send = () => { close(); Thread.Sleep(40); Press(0x0D); }; finish = true; }
+            else if ((down & (B | BACK)) != 0) { send = close; finish = true; }
+            // done once the buttons are let go: the app (or JoyXoff for it) would take a button still held down as its own
+            if (send != null) { pending = send; pendingCloses = finish; }
+            if (pending != null && b == 0) { if (pendingCloses) pending(); else toApp(pending); pending = null; }
         }
     }
 }
