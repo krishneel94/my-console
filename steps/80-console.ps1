@@ -1,5 +1,5 @@
 # Console-style sign-in and look for the user: automatic sign-in with no password, boot intro, Playnite fullscreen
-# as the shell (Explorer starts behind it), Selene's tabs and profile name, auto-hidden taskbar, black desktop,
+# as the shell (Explorer starts behind it), Selene's tabs, profile name and sounds, auto-hidden taskbar, black desktop,
 # no desktop icons, quiet sign-in screen and only the startup apps a TV needs.
 $intro = 'C:\ProgramData\ConsoleIntro'
 $pnExe = "$Local\Playnite\Playnite.DesktopApp.exe"
@@ -54,6 +54,12 @@ Step 'Selene tabs and profile name' {
     if ($p -and @($p.Profiles).Count -eq 1 -and $p.Profiles[0].Name -ne $Cfg.console_name) {
         $p.Profiles[0].Name = $Cfg.console_name; [IO.File]::WriteAllText("$dir\profiles.json", ($p | ConvertTo-Json -Depth 10), $utf8); Changed
     }
+}
+
+Step 'Selene sounds' {
+    $audio = "$Roaming\Playnite\Themes\Fullscreen\Selene_a98e0027-fa6a-4f5e-a087-bad8d69f2443\Audio"
+    if (-not (Test-Path $audio)) { Skip 'Selene is not installed'; return }
+    Copy-Changed "$Root\files\playnite\sounds" $audio   # soft ticks for moving, selecting and going back (Kenney, CC0)
 }
 
 Step 'Quiet sign-in screen' {
