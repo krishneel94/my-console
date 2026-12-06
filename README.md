@@ -38,8 +38,8 @@ left as they are. To take the newest releases instead, set `"pinned": {}` in you
 
 ### Boot
 
-The PC signs in by itself and goes straight into Playnite fullscreen (Solaris theme, horizontal layout), after an
-intro if you give it one. Setup asks before making the account an administrator with no password. A blank password
+The PC signs in by itself, at boot and after sleep, and goes straight into Playnite fullscreen (Solaris theme,
+horizontal layout), after an intro if you give it one. Setup asks before making the account an administrator with no password. A blank password
 only works at the PC, never over the network.
 
 Explorer still starts behind Playnite, so Store apps, Settings and notifications work. The taskbar auto-hides, the
