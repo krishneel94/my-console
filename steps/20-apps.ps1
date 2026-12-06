@@ -90,6 +90,19 @@ Step 'YouTube (VacuumTube, the TV interface)' {
     }
 }
 
+Step 'Voice typing (Handy)' {
+    # The keyboard's voice key starts and stops it; it types what you say into the app's box, all on this PC
+    if (-not ($Cfg.voice_typing -and $Cfg.keyboard)) { Skip 'off'; return }
+    $exe = "$Local\Handy\handy.exe"
+    if (-not (Test-Path $exe)) {
+        $a = Get-GitHubAsset $Cfg.handy_repo '^Handy_[\d.]+_x64-setup\.exe$'
+        Invoke-AsUser (Get-Download $a.Url $a.Name $a.Sha256) '/S' 300 | Out-Null   # per-user install
+        if (-not (Test-Path $exe)) { throw 'Handy did not install' }
+        Changed
+    }
+    Set-LogonTask 'Handy' $exe '--start-hidden' 15
+}
+
 Step 'Remove Edge Game Assist' {
     # It keeps Edge running in the background, so the YouTube tile's full-screen Edge opens as a normal window behind Playnite
     if (-not $Cfg.remove_edge_game_assist) { Skip 'off'; return }
