@@ -27,16 +27,30 @@ function OnApplicationStarted()
             $rowFor[$r[0]] = $c
         }
 
-        # Playnite's own Favorites row goes after the console's rows. Moved, never hidden: Playnite keeps the last row's filter.
+        # Playnite's own Favorites row is hidden: the console keeps to its own rows. Playnite keeps the active row's filter even
+        # once that row is hidden (an empty screen), so another row is applied first when Favorites or a favourites-only filter is on.
         try {
-            $fav = $db.FilterPresets | Where-Object { $_.Name -eq 'Favorites' } | Select-Object -First 1
-            $set = $db.FilterPresets.GetSettings(); $ids = @($db.FilterPresets | ForEach-Object { $_.Id })
-            $order = @(@($set.SortingOrder) + $ids | Where-Object { $ids -contains $_ } | Select-Object -Unique)
-            if ($fav -and $order[-1] -ne $fav.Id) {
-                $set.SortingOrder = [Collections.Generic.List[Guid]]@(@($order | Where-Object { $_ -ne $fav.Id }) + $fav.Id)
-                $db.FilterPresets.SetSettings($set)
+            $fav = $db.FilterPresets | Where-Object { $_.Name -eq 'Favorites' -and $_.ShowInFullscreeQuickSelection } | Select-Object -First 1
+            if ($fav) {
+                $mv = $PlayniteApi.MainView
+                $other = $mv.GetSortedFilterFullscreenPresets() | Where-Object { $_.Id -ne $fav.Id } | Select-Object -First 1
+                if ($other) {
+                    if ($mv.GetActiveFilterPreset() -eq $fav.Id -or $mv.GetCurrentFilterSettings().Favorite) { $mv.ApplyFilterPreset($other.Id) }
+                    $fav.ShowInFullscreeQuickSelection = $false; $db.FilterPresets.Update($fav)
+                }
             }
-        } catch { $__logger.Warn("ConsoleMedia: row order unchanged: $($_.Exception.Message)") }
+        } catch { $__logger.Warn("ConsoleMedia: Favorites row kept: $($_.Exception.Message)") }
+
+        # a Games row for everything else (no category, or any other than the console's): Selene shows the rows as tabs
+        if (-not ($db.FilterPresets | Where-Object { $_.Name -eq 'Games' })) {
+            try {
+                $ids = [Collections.Generic.List[Guid]]@(@([Guid]::Empty) + @($db.Categories | Where-Object { $rowFor.Values.Id -notcontains $_.Id } | ForEach-Object { $_.Id }))
+                $p = New-Object 'Playnite.SDK.Models.FilterPreset'; $p.Name = 'Games'; $p.ShowInFullscreeQuickSelection = $true
+                $p.Settings = New-Object 'Playnite.SDK.Models.FilterPresetSettings'
+                $p.Settings.Category = [Playnite.SDK.Models.IdItemFilterItemProperties]::new($ids)
+                $db.FilterPresets.Add($p)
+            } catch { $__logger.Warn("ConsoleMedia: no Games filter preset: $($_.Exception.Message)") }
+        }
 
         # a Games row for everything else (no category, or any other than the console's): Selene shows the rows as tabs
         if (-not ($db.FilterPresets | Where-Object { $_.Name -eq 'Games' })) {
