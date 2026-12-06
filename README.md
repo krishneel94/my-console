@@ -167,6 +167,11 @@ for example `"sleep_minutes": 60` or `"spotify": false`.
 To keep them in git, make a private repo with `settings.json` and an `assets` folder (`intro.frames`, `bootlogo.png`,
 and art in `media\<tile name>\`) and clone it as `private` next to `setup.ps1`. Setup picks it up from there.
 
+Playnite's menu sounds are my-console's own, made by `tools\make-sounds.py`. To use a sound pack instead, such as
+one that sounds like another console, put its files in `assets\sounds` or set `"menu_sounds"` to a folder or an
+https link to a .zip. Setup looks for files named `navigation` (moving), `activation` (selecting) and
+`CloseAdditionalView` (going back), as .wav, .ogg, .mp3 or .flac, so rename a pack's files to match.
+
 More Media tiles go in `C:\ProgramData\my-console\media.json` (or `private\media.json`), in the same format as
 `files\playnite\ConsoleMedia\entries.json`. Playnite keeps each tile starting the way the file says, and a tile there
 with the same name as a built-in one replaces it. The row is in name order; give a tile `"sort": "03"` to move it to
@@ -209,7 +214,6 @@ my-console installs and builds on other people's work. Thanks to everyone behind
 - [Equalizer APO](https://sourceforge.net/projects/equalizerapo/) by Jonas Thedering
 - [HackBGRT](https://github.com/Metabolix/HackBGRT) by Metabolix, [ViVeTool](https://github.com/thebookisclosed/ViVe) by
   thebookisclosed, and Windows Update Blocker by [Sordum](https://www.sordum.org)
-- [Kenney](https://kenney.nl)'s Interface Sounds (CC0), for the menu sounds
 - [RustDesk](https://github.com/rustdesk/rustdesk), [Kodi](https://kodi.tv) and Spotify
 - For building: [Zig](https://ziglang.org) for the DLLs, and [Kotlin](https://github.com/JetBrains/kotlin) with a JDK from
   [Adoptium](https://adoptium.net) for NuvioDeck's hint-bar classes
