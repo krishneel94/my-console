@@ -8,7 +8,8 @@ try {
     $repo = (Import-PowerShellDataFile "$data\app\defaults.psd1").repo
     $saved = Get-Content "$data\settings.json" -Raw -ErrorAction SilentlyContinue | ConvertFrom-Json
     if ($saved -and $saved.repo) { $repo = $saved.repo }
-    $r = Invoke-RestMethod "https://api.github.com/repos/$repo/releases/latest" -Headers @{ 'User-Agent' = 'my-console' }
+    # the newest release, pre-releases included (GitHub's "latest" skips them)
+    $r = (Invoke-RestMethod "https://api.github.com/repos/$repo/releases?per_page=1" -Headers @{ 'User-Agent' = 'my-console' })[0]
     $have = (Get-Content "$data\installed-version.txt" -ErrorAction SilentlyContinue) -join ''
     $new = $r.tag_name.TrimStart('v')
     if ($have -and [version]$new -le [version]$have) { Add-Content $log "Up to date ($have)."; exit 0 }
