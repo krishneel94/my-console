@@ -1,5 +1,5 @@
 [
-  { "name": "NuvioDeck", "sort": "02", "path": "C:\\Program Files\\NuvioDeck\\NuvioDeck.exe", "description": "Movies and shows (github.com/kllakm/NuvioDeck)." },
+  { "name": "NuvioDeck", "sort": "02", "path": "C:\\Program Files\\NuvioDeck\\NuvioDeck.exe", "pad": true, "description": "Movies and shows (github.com/kllakm/NuvioDeck)." },
   { "name": "Youtube", "sort": "01", "path": "%LOCALAPPDATA%\\Programs\\VacuumTube\\VacuumTube.exe", "args": "--fullscreen", "pad": true, "description": "YouTube's TV interface (github.com/shy1132/VacuumTube)." },
   { "name": "Spotify", "path": "%APPDATA%\\Spotify\\Spotify.exe", "description": "Spotify music." },
   { "name": "Kodi", "path": "C:\\Program Files\\Kodi\\kodi.exe", "args": "--start-fullscreen" },
