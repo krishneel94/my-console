@@ -104,9 +104,9 @@ the upmix stays out of anything that already has its own surround mix. `"passthr
 Dolby or DTS track to the soundbar untouched (Kodi and NuvioDeck), which keeps Atmos height effects but leaves dialogue
 and volume to the soundbar and the TV remote.
 
-Many soundbars go to standby after a few minutes without sound, even with the TV on. A small helper plays a sound
-too quiet to hear so the soundbar stays on, and stops a minute before the PC is due to sleep. Turn it off with
-`"keep_soundbar_awake": false`.
+Many soundbars go to standby after a few minutes without sound, even with the TV on. Turn that off in the soundbar's
+menu (often called Eco or Auto Power). If yours can't, `"keep_soundbar_awake": true` plays a sound too quiet to hear
+so it stays on, until a minute before the PC is due to sleep.
 
 Without an Atmos device (or with a TV that only has plain ARC, which can't carry MAT), setup only makes the TV or
 receiver the default output and the sound stays normal PCM.
