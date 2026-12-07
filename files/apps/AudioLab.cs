@@ -12,8 +12,12 @@
 //   * Compare upmix: a stereo test sound that switches the upmix off and on every few seconds.
 //   * Check upmix: plays stereo with the upmix on, then off, and checks which speakers got sound.
 //   * Lip-sync clip (synctest.mp4 next to the exe) and a "fix sound" button.
+//   * Room check: with any mic at the seat, plays a sweep and measures what reaches it (deep bass to treble), then tries a
+//     few centre delays and keeps the evenest (a soundbar's centre can run ahead of left/right and cancel the upmix
+//     around 250 Hz). Results go to C:\ProgramData\AudioLab\room-<time>.csv.
 //   AudioLab.exe --write-config     rewrite the Equalizer APO config from upmix.ini (setup runs this after an update)
 //   AudioLab.exe --selftest [file]  runs the checks without the panel and writes them to selftest.txt (exit code 1 = a check failed).
+//   AudioLab.exe --room [mic]       runs the room check without the panel (mic: part of its name; default: Windows' default mic)
 // The TV output's name comes from C:\ProgramData\AudioLab\output.txt (written by the playbook), e.g. "SAMSUNG".
 using System;
 using System.Collections.Generic;
@@ -32,9 +36,11 @@ public struct WFX { public ushort wFormatTag, nChannels; public uint nSamplesPer
 [StructLayout(LayoutKind.Sequential)] public struct PKEY { public Guid f; public int p; }
 [StructLayout(LayoutKind.Explicit)] public struct PV { [FieldOffset(0)] public ushort vt; [FieldOffset(8)] public IntPtr p; }
 [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-interface IMMDeviceEnumerator { int EnumAudioEndpoints(int f, int m, out IntPtr c); int GetDefaultAudioEndpoint(int flow, int role, out IMMDevice d); }
+interface IMMDeviceEnumerator { int EnumAudioEndpoints(int f, int m, out IMMDeviceCollection c); int GetDefaultAudioEndpoint(int flow, int role, out IMMDevice d); }
 [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
 interface IMMDevice { int Activate(ref Guid iid, int ctx, IntPtr p, [MarshalAs(UnmanagedType.IUnknown)] out object o); int OpenPropertyStore(int a, out IPropertyStore ps); }
+[ComImport, Guid("0BD7A1BE-7A1A-44DB-8397-CC5392387B5E"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IMMDeviceCollection { int GetCount(out int n); int Item(int i, out IMMDevice d); }
 [ComImport, Guid("886d8eeb-8cf2-4446-8d02-cdba1dbdcf99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
 interface IPropertyStore { int GetCount(out int n); int GetAt(int i, out PKEY k); int GetValue(ref PKEY k, out PV v); }
 [ComImport, Guid("1CB9AD4C-DBFA-4c32-B178-C2F568A703B2"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -153,8 +159,64 @@ static class Audio
         }
         public void Stop() { ac.Stop(); }
     }
+    static string Name(IMMDevice d)
+    {
+        IPropertyStore ps; d.OpenPropertyStore(0, out ps);
+        var key = new PKEY { f = new Guid("a45c254e-df1c-4efd-8020-67d146a850e0"), p = 14 }; PV v; ps.GetValue(ref key, out v);
+        return Marshal.PtrToStringUni(v.p);
+    }
+    // Recording devices that are plugged in, Windows' default first
+    public static List<string> Mics()
+    {
+        var list = new List<string>();
+        try
+        {
+            IMMDevice def; if (En().GetDefaultAudioEndpoint(1, 0, out def) == 0) list.Add(Name(def));
+            IMMDeviceCollection c; En().EnumAudioEndpoints(1, 1, out c); int n; c.GetCount(out n);
+            for (int i = 0; i < n; i++) { IMMDevice d; c.Item(i, out d); var name = Name(d); if (!list.Contains(name)) list.Add(name); }
+        }
+        catch { }
+        return list;
+    }
+    // Records the first channel of a mic (shared mode, its own rate) until Stop.
+    public class Recorder
+    {
+        IAudioClient ac; IAudioCaptureClient cc; int ch; public int Rate; public List<float> Samples = new List<float>();
+        public Recorder(string mic)
+        {
+            IMMDeviceCollection c; En().EnumAudioEndpoints(1, 1, out c); int n; c.GetCount(out n); IMMDevice dev = null;
+            for (int i = 0; i < n && dev == null; i++) { IMMDevice d; c.Item(i, out d); if (Name(d) == mic) dev = d; }
+            if (dev == null) throw new Exception("mic not found: " + mic);
+            Guid iid = typeof(IAudioClient).GUID; object o; dev.Activate(ref iid, 23, IntPtr.Zero, out o); ac = (IAudioClient)o;
+            IntPtr mixp; ac.GetMixFormat(out mixp); var mix = (WFX)Marshal.PtrToStructure(mixp, typeof(WFX)); ch = mix.nChannels; Rate = (int)mix.nSamplesPerSec;
+            if (mix.wBitsPerSample != 32) throw new Exception("the mic's format is not 32-bit float");
+            int hr = ac.Initialize(0, 0, 20000000, 0, mixp, IntPtr.Zero); if (hr != 0) throw new Exception("mic init failed 0x" + hr.ToString("X"));
+            Guid cid = typeof(IAudioCaptureClient).GUID; object co; ac.GetService(ref cid, out co); cc = (IAudioCaptureClient)co; ac.Start();
+        }
+        public void Read()
+        {
+            uint n; var buf = new float[0];
+            while (cc.GetNextPacketSize(out n) == 0 && n > 0)
+            {
+                IntPtr p; uint frames, flags; ulong a, b; cc.GetBuffer(out p, out frames, out flags, out a, out b);
+                if (buf.Length < frames * ch) buf = new float[frames * ch];
+                if ((flags & 2) == 0) Marshal.Copy(p, buf, 0, (int)frames * ch); else Array.Clear(buf, 0, (int)frames * ch);
+                for (int i = 0; i < frames; i++) Samples.Add(buf[i * ch]);
+                cc.ReleaseBuffer(frames);
+            }
+        }
+        public void Stop() { Read(); ac.Stop(); }
+    }
+    // The room check's test sound: half a second of quiet, then an 8 s sweep from 20 Hz to 20 kHz at -12 dB.
+    public const double SweepStart = 0.5, SweepLength = 8;
+    public static double Sweep(double t)
+    {
+        t -= SweepStart; if (t < 0 || t > SweepLength) return 0;
+        double k = SweepLength / Math.Log(1000), fade = Math.Min(1, Math.Min(t, SweepLength - t) / 0.05);
+        return Math.Sin(2 * Math.PI * 20 * k * (Math.Exp(t / k) - 1)) * 0.25 * fade;
+    }
     // Plays a 2-channel test sound (so Equalizer APO treats it like YouTube or Spotify): 0 = voices (same on L and R),
-    // 1 = wide ambience (different on L and R), 2 = bass (40 Hz). tick(seconds) is called while it plays.
+    // 1 = wide ambience (different on L and R), 2 = bass (40 Hz), 3 = the room check's sweep. tick(seconds) is called while it plays.
     public static string PlayStereo(int signal, double seconds, Action<double> tick)
     {
         try
@@ -176,7 +238,8 @@ static class Audio
                 for (int i = 0; i < take; i++)
                 {
                     double t = (double)(pos + i) / rate, l, r;
-                    if (signal == 2) l = r = Math.Sin(2 * Math.PI * 40 * t) * 0.4;
+                    if (signal == 3) l = r = Sweep(t);
+                    else if (signal == 2) l = r = Math.Sin(2 * Math.PI * 40 * t) * 0.4;
                     else if (signal == 1) { l = noise(0); r = noise(1); }
                     else l = r = noise(0);
                     buf[i * 2] = (float)l; buf[i * 2 + 1] = (float)r;
@@ -285,7 +348,7 @@ static class Setup
     public static Dictionary<string, double> LoadUpmix()
     {
         // Out of the box it favours dialogue (Clear voices, Dialogue tone, films' dialogue +3 dB); Balanced + Flat is "normal"
-        var d = new Dictionary<string, double> { { "on", 1 }, { "center", 3 }, { "surround", -3 }, { "sub", -2 }, { "delay", 12 }, { "crossover", 100 } };
+        var d = new Dictionary<string, double> { { "on", 1 }, { "center", 3 }, { "surround", -3 }, { "sub", -2 }, { "delay", 12 }, { "crossover", 100 }, { "cdelay", 0 } };
         for (int j = 0; j < 10; j++) d["eq" + j] = Tones[1][j];
         try { foreach (var l in File.ReadAllLines(Path.Combine(Dir, "upmix.ini"))) { var kv = l.Split('='); if (kv.Length == 2) d[kv[0].Trim()] = double.Parse(kv[1], CultureInfo.InvariantCulture); } } catch { }
         return d;
@@ -318,6 +381,7 @@ static class Setup
                 lines.AddRange(new[] {
                 "Copy: C=C+" + f(c) + "*L+" + f(c) + "*R " + (sides ? "SL=SL+" + f(s) + "*L+-" + f(sx) + "*R SR=SR+" + f(s) + "*R+-" + f(sx) + "*L " : "") + "RL=RL+" + f(r) + "*L+-" + f(rx) + "*R RR=RR+" + f(r) + "*R+-" + f(rx) + "*L SUB=SUB+" + f(b) + "*L+" + f(b) + "*R",
                 "Channel: SL SR RL RR", "Delay: " + f(u["delay"]) + " ms", "Channel: SUB", "Filter: ON LP Fc " + f(u["crossover"]) + " Hz", "Channel: L R", "Preamp: -2 dB", "Channel: all" });
+            if (u["on"] > 0 && !SurroundMode && u["cdelay"] > 0) lines.AddRange(new[] { "Channel: C", "Delay: " + f(u["cdelay"]) + " ms", "Channel: all" });
             double boost = Enumerable.Range(0, 10).Max(j => u["eq" + j]);
             if (ToneIndex(u) != 0)   // the preamp takes back the biggest boost so loud parts don't clip
                 lines.AddRange(new[] { "GraphicEQ: " + string.Join("; ", Enumerable.Range(0, 10).Select(j => Bands[j] + " " + f(u["eq" + j]))), "Preamp: -" + f(Math.Max(0, boost)) + " dB" });
@@ -364,6 +428,97 @@ static class Setup
     }
 }
 
+// Room check: plays the sweep, records it at the seat, and works out what the room and speakers do to it.
+static class Room
+{
+    static void Fft(double[] re, double[] im)
+    {
+        int n = re.Length;
+        for (int i = 1, j = 0; i < n; i++) { int bit = n >> 1; for (; (j & bit) != 0; bit >>= 1) j ^= bit; j ^= bit; if (i < j) { double t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
+        for (int len = 2; len <= n; len <<= 1)
+        {
+            double a = -2 * Math.PI / len, wr = Math.Cos(a), wi = Math.Sin(a);
+            for (int i = 0; i < n; i += len)
+            {
+                double cr = 1, ci = 0;
+                for (int k = 0; k < len / 2; k++)
+                {
+                    int p = i + k, q = p + len / 2; double tr = re[q] * cr - im[q] * ci, ti = re[q] * ci + im[q] * cr;
+                    re[q] = re[p] - tr; im[q] = im[p] - ti; re[p] += tr; im[p] += ti; double nr = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = nr;
+                }
+            }
+        }
+    }
+    public static readonly double[] Centers = Enumerable.Range(0, 59).Select(k => 20 * Math.Pow(2, k / 6.0)).ToArray();   // 1/6 octave, 20 Hz-16 kHz
+    // One measurement: dB per band against the 500 Hz-2 kHz average, so mics and volume settings compare.
+    public static double[] Measure(string mic)
+    {
+        var rec = new Audio.Recorder(mic); Thread.Sleep(300);
+        var err = Audio.PlayStereo(3, Audio.SweepStart + Audio.SweepLength + 1, t => rec.Read()); Thread.Sleep(500); rec.Stop();
+        if (err != null) throw new Exception(err);
+        int fs = rec.Rate, n = 1; float[] x = rec.Samples.ToArray(); int m = (int)((Audio.SweepStart + Audio.SweepLength + 0.1) * fs);
+        if (x.Max(v => Math.Abs(v)) < 0.001f) throw new Exception("the mic heard nothing: is it the right one, and not muted?");
+        while (n < x.Length + m) n <<= 1;
+        double[] xr = new double[n], xi = new double[n], sr = new double[n], si = new double[n];
+        for (int i = 0; i < x.Length; i++) xr[i] = x[i];
+        for (int i = 0; i < m; i++) sr[i] = Audio.Sweep((double)i / fs);
+        Fft(xr, xi); Fft(sr, si);
+        double max = 0; for (int i = 0; i < n; i++) max = Math.Max(max, sr[i] * sr[i] + si[i] * si[i]);
+        for (int i = 0; i < n; i++)   // recording / sweep, kept stable where the sweep has no energy; conjugated so a forward FFT inverts it
+        {
+            double d = sr[i] * sr[i] + si[i] * si[i] + max * 1e-4, r = (xr[i] * sr[i] + xi[i] * si[i]) / d, im = (xi[i] * sr[i] - xr[i] * si[i]) / d;
+            xr[i] = r; xi[i] = -im;
+        }
+        Fft(xr, xi);   // xr is now the impulse response (scaled by n, which the relative levels don't mind)
+        int peak = 0; for (int i = 1; i < n; i++) if (Math.Abs(xr[i]) > Math.Abs(xr[peak])) peak = i;
+        int w = 1; while (w < fs / 2) w <<= 1;   // 0.5 s+ after the direct sound: the room's bass is in it
+        double[] hr = new double[w], hi = new double[w]; int start = peak - fs / 200;
+        for (int i = 0; i < w; i++) { int j = (start + i + n) % n; double fade = i > w * 3 / 4 ? 0.5 + 0.5 * Math.Cos(Math.PI * (i - w * 3 / 4) / (w / 4.0)) : 1; hr[i] = xr[j] * fade; }
+        Fft(hr, hi);
+        Func<double, double, double> band = (lo, hi2) =>
+        {
+            int a = Math.Max(1, (int)(lo * w / fs)), b = Math.Max(a + 1, (int)(hi2 * w / fs)); double sum = 0;
+            for (int i = a; i < b; i++) sum += hr[i] * hr[i] + hi[i] * hi[i];
+            return 10 * Math.Log10(sum / (b - a) + 1e-30);
+        };
+        double refDb = band(500, 2000);
+        return Centers.Select(c => band(c * Math.Pow(2, -1 / 12.0), c * Math.Pow(2, 1 / 12.0)) - refDb).ToArray();
+    }
+    // How uneven 100-500 Hz is (dB): where the centre and the front pair cancel
+    static double Rough(double[] db)
+    {
+        var v = Centers.Select((c, i) => new { c, d = db[i] }).Where(p => p.c >= 100 && p.c <= 500).Select(p => p.d).ToArray();
+        double avg = v.Average(); return Math.Sqrt(v.Select(d => (d - avg) * (d - avg)).Average());
+    }
+    // Measures as things are, then with the centre 0-3 ms later, keeps the evenest, and writes a csv of every run.
+    public static string Check(string mic, Dictionary<string, double> u, Action<string> say)
+    {
+        var runs = new List<Tuple<string, double[]>>(); double was = u["cdelay"], best = was;
+        say("Measuring the sound at the mic: keep the room quiet"); var now = Measure(mic); runs.Add(Tuple.Create("as set", now));
+        if (u["on"] > 0)   // the centre only gets the front pair's sound with the upmix on
+        {
+            double bestRough = Rough(now);
+            foreach (var d in new double[] { 0, 1, 2, 3 })
+            {
+                if (d == was) continue;
+                say("Trying the centre " + d + " ms later"); u["cdelay"] = d; Setup.SaveUpmix(u); Thread.Sleep(400);
+                var r = Measure(mic); runs.Add(Tuple.Create("centre +" + d + " ms", r));
+                if (Rough(r) < bestRough - 0.5) { bestRough = Rough(r); best = d; }   // only switch for a clear gain
+            }
+            u["cdelay"] = best; Setup.SaveUpmix(u);
+        }
+        var file = Path.Combine(Setup.Dir, "room-" + DateTime.Now.ToString("yyyyMMdd-HHmm") + ".csv");
+        File.WriteAllLines(file, new[] { "Hz," + string.Join(",", runs.Select(r => r.Item1)) }.Concat(Centers.Select((c, i) =>
+            c.ToString("0", CultureInfo.InvariantCulture) + "," + string.Join(",", runs.Select(r => r.Item2[i].ToString("0.0", CultureInfo.InvariantCulture))))));
+        var final = runs.First(r => r.Item1 == (best == was ? "as set" : "centre +" + best + " ms")).Item2;
+        Func<double, double, double> avg = (lo, hi) => Centers.Select((c, i) => new { c, d = final[i] }).Where(p => p.c >= lo && p.c <= hi).Average(p => p.d);
+        var dips = Centers.Select((c, i) => new { c, d = final[i] }).Where(p => p.c >= 60 && p.c <= 5000 && p.d < -8).Select(p => p.c.ToString("0") + " Hz").ToList();
+        return string.Format("Bass (40-100 Hz) {0:+0;-0} dB, lower mids (100-500 Hz) {1:+0;-0} dB, treble (5-10 kHz) {2:+0;-0} dB against the mids. ", avg(40, 100), avg(100, 500), avg(5000, 10000)) +
+            (dips.Count > 0 ? "Dips: " + string.Join(", ", dips.Take(5)) + ". " : "No deep dips. ") +
+            (best != was ? "Centre delay set to " + best + " ms (it evened out 100-500 Hz). " : "Centre delay left at " + was + " ms. ") + "Saved " + file;
+    }
+}
+
 class Lab : Form
 {
     [StructLayout(LayoutKind.Sequential)] struct XGAMEPAD { public ushort Buttons; public byte LT, RT; public short LX, LY, RX, RY; }
@@ -380,7 +535,7 @@ class Lab : Form
     static readonly string KA = Xbox ? "A" : "✕", KB = Xbox ? "B" : "○", KX = Xbox ? "X" : "□", KY = Xbox ? "Y" : "△", KL = Xbox ? "LB" : "L1", KR = Xbox ? "RB" : "R1";
     readonly List<Row>[] tabRows = { new List<Row>(), null, new List<Row>() };
     int tab, sel, band; string status = ""; List<Audio.Stream> streams = new List<Audio.Stream>();
-    int speaker, signal; Dictionary<string, double> upmix = Setup.LoadUpmix();
+    int speaker, signal, mic; List<string> mics = Audio.Mics(); Dictionary<string, double> upmix = Setup.LoadUpmix();
     static readonly string[] SignalNames = { "Voices", "Wide ambience", "Bass" };
     ushort lastButtons; DateTime repeatAt = DateTime.MaxValue; int heldDir;
     static readonly string[] SpeakerNames = { "Front left", "Centre", "Front right", "Surround left", "Surround right", "Sub", "All in turn" };
@@ -413,11 +568,15 @@ class Lab : Form
         sound.Add(Level("Surrounds", "ambience", "surround", -20, 6, 1, 0, " dB", "How much goes to the side and rear speakers. A resets", surrounds));
         sound.Add(Level("Sub", "bass", "sub", -20, 6, 1, 0, " dB", "How much bass goes to the sub. A resets", subw));
         sound.Add(Level("Surround delay", "keeps voices up front", "delay", 0, 30, 1, 12, " ms", "Delaying the surrounds keeps voices anchored to the front. A resets to 12 ms", surrounds));
+        sound.Add(Level("Centre delay", "lines the centre up with left/right", "cdelay", 0, 5, 1, 0, " ms", "A soundbar's centre can run ahead of left/right; the room check finds the best value. A resets", centre));
         sound.Add(Level("Sub crossover", "where the sub takes over", "crossover", 40, 200, 10, 100, " Hz", "Highest pitch the upmix sends to the sub. A resets to 100 Hz", subw));
         var tests = tabRows[2];
         tests.Add(new Row { Label = "Speaker test", Caption = "a burst of noise on one speaker", Speakers = () => speaker < 6 ? SpeakerMap[speaker] : new[] { 0, 1, 2, 3, 4, 5, 6, 7 }, Value = () => SpeakerNames[speaker], Change = d => speaker = (speaker + d + SpeakerNames.Length) % SpeakerNames.Length, Activate = TestSpeaker, Hint = "Left/Right picks a speaker, A plays it" });
         tests.Add(new Row { Label = "Compare upmix", Caption = "upmix off and on every 4 s", Value = () => SignalNames[signal], Change = d => signal = (signal + d + SignalNames.Length) % SignalNames.Length, Activate = Compare, Hint = "Plays a stereo test sound, switching the upmix off and on every 4 s" });
         tests.Add(new Row { Label = "Check upmix", Caption = "measures which speakers get sound", Value = () => "6 s, automatic", Activate = () => Busy("Checking the upmix...", () => { var r = new List<string>(); Setup.CheckUpmix(upmix, r); return string.Join("\n", r); }), Hint = "Plays stereo with and without the upmix and checks which speakers got sound" });
+        tests.Add(new Row { Label = "Room check", Caption = "a mic at your seat measures the sound", Value = () => mics.Count == 0 ? "no mic found" : mics[mic % mics.Count],
+            Change = d => { mics = Audio.Mics(); if (mics.Count > 0) mic = (mic + d + mics.Count) % mics.Count; }, Activate = RoomCheck,
+            Hint = "Put a mic where your head is, Left/Right picks it, A runs: about a minute of sweeps, then the best centre delay is kept" });
         tests.Add(new Row { Label = "Lip-sync clip", Caption = "the beep should land on the flash", Value = () => "flash + beep", Activate = PlayClip, Hint = "Plays full screen; the beep should land on the flash" });
         tests.Add(new Row { Label = "Fix sound", Caption = "if a player goes silent", Value = () => "TV as output", Activate = () => Busy("Fixing...", Setup.Apply), Hint = "Puts the TV back as the sound output (use if a player goes silent)" });
         var t = new System.Windows.Forms.Timer { Interval = 33 }; t.Tick += (s, e) => Poll(); t.Start();
@@ -469,6 +628,12 @@ class Lab : Form
             }
             finally { upmix["on"] = was; Setup.SaveUpmix(upmix); }
         });
+    }
+    void RoomCheck()
+    {
+        mics = Audio.Mics(); if (mics.Count == 0) { status = "No mic found. Plug one in and try again."; Invalidate(); return; }
+        string name = mics[mic % mics.Count];
+        Busy("Room check with " + name, () => Room.Check(name, upmix, m => { status = m; BeginInvoke((Action)Invalidate); }));
     }
     void PlayClip()
     {
@@ -734,6 +899,12 @@ class Lab : Form
         if (args.Length > 0 && args[0] == "--watch") { try { Setup.Apply(); } catch { } Watch(); return 0; }
         if (args.Length > 0 && args[0] == "--write-config") { Setup.SaveUpmix(Setup.LoadUpmix()); return 0; }
         if (args.Length > 1 && args[0] == "--measure") { File.WriteAllText(args[1], string.Join(" ", Setup.Measure().Select(x => x.ToString("0.000", CultureInfo.InvariantCulture)))); return 0; }
+        if (args.Length > 0 && args[0] == "--room")
+        {
+            var mics = Audio.Mics(); var name = args.Length > 1 ? mics.FirstOrDefault(m => m.IndexOf(args[1], StringComparison.OrdinalIgnoreCase) >= 0) : mics.FirstOrDefault();
+            string r; try { r = name == null ? "no mic found" : Room.Check(name, Setup.LoadUpmix(), m => Console.WriteLine(m)); } catch (Exception e) { r = "failed: " + e.Message; }
+            File.WriteAllText(Path.Combine(Setup.Dir, "room.txt"), r); Console.WriteLine(r); return 0;
+        }
         if (args.Length > 0 && args[0] == "--selftest")
         {
             var r = new List<string> { DateTime.Now.ToString("s") }; bool ok = Setup.CheckUpmix(Setup.LoadUpmix(), r);
