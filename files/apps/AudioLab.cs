@@ -207,13 +207,13 @@ static class Audio
         }
         public void Stop() { Read(); ac.Stop(); }
     }
-    // The room check's test sound: half a second of quiet, then an 8 s sweep from 20 Hz to 20 kHz at -12 dB.
+    // The room check's test sound: half a second of quiet, then an 8 s sweep from 20 Hz to 20 kHz, quiet (-22 dB)
     public const double SweepStart = 0.5, SweepLength = 8;
     public static double Sweep(double t)
     {
         t -= SweepStart; if (t < 0 || t > SweepLength) return 0;
         double k = SweepLength / Math.Log(1000), fade = Math.Min(1, Math.Min(t, SweepLength - t) / 0.05);
-        return Math.Sin(2 * Math.PI * 20 * k * (Math.Exp(t / k) - 1)) * 0.25 * fade;
+        return Math.Sin(2 * Math.PI * 20 * k * (Math.Exp(t / k) - 1)) * 0.08 * fade;
     }
     // Plays a 2-channel test sound (so Equalizer APO treats it like YouTube or Spotify): 0 = voices (same on L and R),
     // 1 = wide ambience (different on L and R), 2 = bass (40 Hz), 3 = the room check's sweep. tick(seconds) is called while it plays.
@@ -457,7 +457,8 @@ static class Room
         var err = Audio.PlayStereo(3, Audio.SweepStart + Audio.SweepLength + 1, t => rec.Read()); Thread.Sleep(500); rec.Stop();
         if (err != null) throw new Exception(err);
         int fs = rec.Rate, n = 1; float[] x = rec.Samples.ToArray(); int m = (int)((Audio.SweepStart + Audio.SweepLength + 0.1) * fs);
-        if (x.Max(v => Math.Abs(v)) < 0.001f) throw new Exception("the mic heard nothing: is it the right one, and not muted?");
+        float noise = x.Take(fs / 4).Select(v => Math.Abs(v)).DefaultIfEmpty(0).Max();   // the room before the sweep starts
+        if (x.Max(v => Math.Abs(v)) < Math.Max(noise * 4, 1e-5f)) throw new Exception("the mic didn't hear the sweep: are the TV and speakers on, and is it the right mic?");
         while (n < x.Length + m) n <<= 1;
         double[] xr = new double[n], xi = new double[n], sr = new double[n], si = new double[n];
         for (int i = 0; i < x.Length; i++) xr[i] = x[i];
