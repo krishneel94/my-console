@@ -175,6 +175,8 @@ Buttons are named the Xbox way. On a PlayStation pad, A is Cross, B is Circle, X
 | Power, Display, Bluetooth, Audio Lab | D-pad picks and changes, A selects, B closes. Restart, shut down and BIOS ask for a second press. |
 | PlayStation pad | Mute closes the app in front, PS switches apps, swiping the touchpad changes volume. The pad turns off after 15 minutes idle; PS wakes it. Its light flashes red at 20% battery. |
 
+When a pad connects, drops or runs low on battery, a small card says so at the top right, without Windows' chime.
+
 With an Xbox pad (`"controller": "xbox"`), setup skips DS4Windows and HidHide. Everything else works through XInput,
 except the PlayStation row above and the battery badge.
 
