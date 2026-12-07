@@ -4,11 +4,16 @@
 # (an entry's "sort" is its sorting name, so "01" puts it first), and applies art from media\<name>\
 # (or C:\ProgramData\my-console\assets\media\<name>\) to any game with that name. Bump art.txt to replace art.
 # Tiles track only the process they start: a browser can leave other processes behind that keep a tile "running".
-function OnApplicationStarted()
+# Games added with the Add game tile (C:\ProgramData\my-console\added\games.json, art in added\art, "row": "Games") go in the Games row; they're added
+# again as soon as that tile closes, so they show without restarting Playnite.
+function OnApplicationStarted() { Sync-Console }
+function OnGameStopped() { param($evnArgs) if ($evnArgs.Game.Name -eq 'Add game') { Sync-Console } }
+
+function Sync-Console()
 {
     $db = $PlayniteApi.Database
     $here = Join-Path $env:APPDATA 'Playnite\Extensions\ConsoleMedia'
-    $artDirs = @((Join-Path $here 'media'), 'C:\ProgramData\my-console\assets\media')
+    $artDirs = @((Join-Path $here 'media'), 'C:\ProgramData\my-console\assets\media', 'C:\ProgramData\my-console\added\art')
     $safe = { param($n) $n -replace '[^A-Za-z0-9._-]', '_' }
     try {
         # each row is a category with its own filter preset (what the theme shows as a row); tiles pick one with "row"
@@ -52,22 +57,13 @@ function OnApplicationStarted()
             } catch { $__logger.Warn("ConsoleMedia: no Games filter preset: $($_.Exception.Message)") }
         }
 
-        # a Games row for everything else (no category, or any other than the console's): Selene shows the rows as tabs
-        if (-not ($db.FilterPresets | Where-Object { $_.Name -eq 'Games' })) {
-            try {
-                $ids = [Collections.Generic.List[Guid]]@(@([Guid]::Empty) + @($db.Categories | Where-Object { $rowFor.Values.Id -notcontains $_.Id } | ForEach-Object { $_.Id }))
-                $p = New-Object 'Playnite.SDK.Models.FilterPreset'; $p.Name = 'Games'; $p.ShowInFullscreeQuickSelection = $true
-                $p.Settings = New-Object 'Playnite.SDK.Models.FilterPresetSettings'
-                $p.Settings.Category = [Playnite.SDK.Models.IdItemFilterItemProperties]::new($ids)
-                $db.FilterPresets.Add($p)
-            } catch { $__logger.Warn("ConsoleMedia: no Games filter preset: $($_.Exception.Message)") }
-        }
-
         $byName = [ordered]@{}
         foreach ($e in (Get-Content (Join-Path $here 'entries.json') -Raw | ConvertFrom-Json)) { $byName[$e.name] = $e }
-        if (Test-Path 'C:\ProgramData\my-console\media.json') { foreach ($e in (Get-Content 'C:\ProgramData\my-console\media.json' -Raw | ConvertFrom-Json)) { $byName[$e.name] = $e } }
+        foreach ($f in 'C:\ProgramData\my-console\media.json', 'C:\ProgramData\my-console\added\games.json') {
+            if (Test-Path $f) { foreach ($e in (Get-Content $f -Raw | ConvertFrom-Json)) { $byName[$e.name] = $e } }
+        }
         foreach ($e in $byName.Values) {
-            $cat = $rowFor[$(if ($e.row) { $e.row } else { 'Media' })]; $other = @($rowFor.Values | Where-Object { $_.Id -ne $cat.Id })
+            $cat = $rowFor[$(if ($e.row) { $e.row } else { 'Media' })]; $other = @($rowFor.Values | Where-Object { -not $cat -or $_.Id -ne $cat.Id })   # Games: no category
             $exe = [Environment]::ExpandEnvironmentVariables($e.path)
             $args_ = if ($e.args) { [Environment]::ExpandEnvironmentVariables($e.args) } else { '' }
             $need = if ($e.requires) { [Environment]::ExpandEnvironmentVariables($e.requires) } else { $exe }
@@ -83,7 +79,7 @@ function OnApplicationStarted()
                 $a.TrackingMode = [Playnite.SDK.Models.TrackingMode]::OriginalProcess
                 $game.GameActions = New-Object 'System.Collections.ObjectModel.ObservableCollection[Playnite.SDK.Models.GameAction]'
                 $game.GameActions.Add($a)
-                $game.CategoryIds = New-Object 'System.Collections.Generic.List[Guid]'; $game.CategoryIds.Add($cat.Id)
+                $game.CategoryIds = New-Object 'System.Collections.Generic.List[Guid]'; if ($cat) { $game.CategoryIds.Add($cat.Id) }
                 $db.Games.Add($game); $__logger.Info("ConsoleMedia: added '$($e.name)'")
             } else {
                 $changed = $false
@@ -96,11 +92,11 @@ function OnApplicationStarted()
                     $a.TrackingMode = [Playnite.SDK.Models.TrackingMode]::OriginalProcess; $changed = $true
                 }
                 if ($e.sort -and $game.SortingName -ne $e.sort) { $game.SortingName = $e.sort; $changed = $true }
-                if (-not $game.CategoryIds -or -not $game.CategoryIds.Contains($cat.Id)) {
+                if ($cat -and (-not $game.CategoryIds -or -not $game.CategoryIds.Contains($cat.Id))) {
                     if (-not $game.CategoryIds) { $game.CategoryIds = New-Object 'System.Collections.Generic.List[Guid]' }
                     $game.CategoryIds.Add($cat.Id); $changed = $true
                 }
-                foreach ($o in $other) { if ($game.CategoryIds.Remove($o.Id)) { $changed = $true } }   # moved to another row
+                foreach ($o in $other) { if ($game.CategoryIds -and $game.CategoryIds.Remove($o.Id)) { $changed = $true } }   # moved to another row
                 if ($changed) { $db.Games.Update($game) }
             }
         }
@@ -123,6 +119,13 @@ function OnApplicationStarted()
                 Copy-Item (Join-Path $dir 'Logo.png') $logo -Force
             }
             $game.Notes = "art:$ver"; $db.Games.Update($game); $__logger.Info("ConsoleMedia: art for '$($game.Name)' (art:$ver)")
+        }
+        # what Playnite already has, so the Add game tile leaves those out: names and the programs they start
+        if (Test-Path 'C:\ProgramData\my-console\added') {
+            @(foreach ($g in $db.Games) {
+                $g.Name
+                foreach ($a in @($g.GameActions | Where-Object { $_.Path })) { $a.Path -replace '\{InstallDir\}', "$($g.InstallDirectory)" }
+            }) | Set-Content 'C:\ProgramData\my-console\added\library.txt'
         }
     } catch {
         $__logger.Error("ConsoleMedia: $($_.Exception.Message)")
