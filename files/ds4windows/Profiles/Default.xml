@@ -273,11 +273,9 @@
       <SwipeRight>175</SwipeRight>
     </Key>
     <Macro>
-      <PS>18/9</PS>
       <Mute>18/115</Mute>
     </Macro>
     <KeyType>
-      <PS>Macro</PS>
       <Mute>Macro</Mute>
     </KeyType>
   </Control>
@@ -285,11 +283,5 @@
     <Key>
       <Capture Trigger="8">174</Capture>
     </Key>
-    <Macro>
-      <Mute Trigger="11">18/9/9/18/1300</Mute>
-    </Macro>
-    <KeyType>
-      <Mute>Macro</Mute>
-    </KeyType>
   </ShiftControl>
 </DS4Windows>

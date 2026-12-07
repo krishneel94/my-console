@@ -51,7 +51,7 @@ Step 'DS4Windows' {
         Stop-App DS4Windows, viiper
         "installed $($a.Version)"
     }
-    # starter settings and the Default profile (Mute = Alt+F4, PS = Alt+Tab, touchpad swipes = volume), copied
+    # starter settings and the Default profile (Mute = Alt+F4, PS = the Xbox Guide button for ConsolePad's app switcher, touchpad swipes = volume), copied
     # once so the first start doesn't ask where to keep them; DS4Windows owns them after that
     foreach ($f in 'Profiles.xml', 'Actions.xml', 'Profiles\Default.xml') {
         if (Test-Path "$Roaming\DS4Windows\$f") { continue }
