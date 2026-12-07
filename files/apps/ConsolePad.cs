@@ -236,6 +236,28 @@ class BatteryBadge : Overlay
     }
 }
 
+// Top-right notice when a pad connects or drops or its battery runs low, like a console's; it never takes focus.
+class Toast : Overlay
+{
+    string title, detail;
+    public Toast() { var sc = Screen.PrimaryScreen.Bounds; Width = sc.Width * 21 / 100; Height = sc.Height * 8 / 100; Location = new Point(sc.Right - Width - sc.Width / 40, sc.Top + sc.Height / 30); }
+    public void Say(string t, string d) { title = t; detail = d; if (Visible) Redraw(); else Show(); }
+    public void Detail(string d) { if (Visible && d != detail) { detail = d; Redraw(); } }
+    protected override void Draw(Graphics g)
+    {
+        float h = Height, x = h * 0.95f;
+        using (var path = Pad.Round(new RectangleF(0, 0, Width - 1, h - 1), h * 0.22f)) using (var bg = new SolidBrush(Color.FromArgb(215, 18, 18, 18))) g.FillPath(bg, path);
+        using (var icon = new Font("Segoe MDL2 Assets", h * 0.4f, GraphicsUnit.Pixel)) using (var white = new SolidBrush(Color.FromArgb(240, 240, 240)))
+        {
+            var sz = g.MeasureString("\uE7FC", icon); g.DrawString("\uE7FC", icon, white, (x - sz.Width) / 2 + h * 0.06f, (h - sz.Height) / 2);   // a game controller
+            using (var f = new Font("Segoe UI Semibold", h * 0.25f, GraphicsUnit.Pixel)) g.DrawString(title, f, white, x, detail == null ? h * 0.3f : h * 0.14f);
+        }
+        if (detail != null) using (var f = new Font("Segoe UI", h * 0.21f, GraphicsUnit.Pixel)) using (var grey = new SolidBrush(Color.FromArgb(170, 170, 170))) g.DrawString(detail, f, grey, x, h * 0.52f);
+    }
+    // DSU battery code in words
+    public static string Charge(byte v) { return v == 0xEE ? "Charging" : v == 0xEF ? "Charged" : "Battery " + new[] { "empty", "almost empty", "low", "medium", "high", "full" }[Math.Min((int)v, 5)]; }
+}
+
 static class Pad
 {
     public static bool PlayStation;
@@ -397,6 +419,8 @@ public static class ConsolePad
         altF4Hook = OnKey; SetWindowsHookEx(13, altF4Hook, GetModuleHandle(null), 0);   // WH_KEYBOARD_LL
         IntPtr target = IntPtr.Zero; var pending = new List<KeyValuePair<Action, bool>>(); ushort last = 0, held = 0; DateTime repeat = DateTime.MaxValue, nextPoke = DateTime.MinValue; int frame = 0;
         DateTime closed = DateTime.MinValue;
+        var toast = new Toast(); toast.CreateControl(); int pads = -1, toastSlot = -1; DateTime toastUntil = DateTime.MinValue; var lowSaid = new HashSet<int>();
+        Action<string, int> say = (text, slot) => { toast.Say(text, null); toastSlot = slot; toastUntil = DateTime.Now.AddSeconds(4); };
         Action close = () => { if (!kb.Direct) SetForegroundWindow(target); kb.Hide(); closed = DateTime.Now; };
         // a key press goes to the app: focus to it (allowed, the keyboard is in front), the key, focus back
         Action<Action> toApp = send => { if (kb.Direct) { send(); return; } SetForegroundWindow(target); Thread.Sleep(40); send(); Thread.Sleep(60); Front(kb.Handle); };
@@ -416,17 +440,29 @@ public static class ConsolePad
             // (coming back to Playnite, a level changing) and stays only while a pad is low.
             bool newLevels = Batteries.Read();
             if (newLevels) badgeUntil = DateTime.Now.AddSeconds(6);
+            byte lv;
+            if (newLevels && toastSlot >= 0 && Batteries.Levels.TryGetValue(toastSlot, out lv)) toast.Detail(Toast.Charge(lv));
+            foreach (var kv in Batteries.Levels) if (kv.Value <= 2 && lowSaid.Add(kv.Key)) say("Controller " + (kv.Key + 1) + " battery low", kv.Key);
+            lowSaid.RemoveWhere(k => !Batteries.Levels.TryGetValue(k, out lv) || lv > 2);   // say it again next time it runs low
+            if (toast.Visible && DateTime.Now > toastUntil) toast.Hide();
             bool low = Batteries.Levels.Values.Any(v => v <= 2), showBadge = playnite && !kb.Visible && Batteries.Levels.Count > 0 && (low || DateTime.Now < badgeUntil);
             if (showBadge != badge.Visible) { if (showBadge) badge.Show(); else badge.Hide(); } else if (newLevels && showBadge) badge.Redraw();
             bool show = spotify && wantCard && !kb.Visible;
             if (show != card.Visible) { if (show) card.Show(); else card.Hide(); }
-            XSTATE s; ushort b = 0; short lx = 0, ly = 0; bool used = false;
+            XSTATE s; ushort b = 0; short lx = 0, ly = 0; bool used = false; int now = 0;
             for (int i = 0; i < 4; i++) if (XInputGetState(i, out s) == 0)   // any connected pad
             {
+                now |= 1 << i;
                 b |= s.Pad.Buttons; if (s.Pad.LT > 100) b |= LT; if (s.Pad.RT > 100) b |= RT;
                 if (Math.Abs((int)s.Pad.LX) > Math.Abs((int)lx)) lx = s.Pad.LX; if (Math.Abs((int)s.Pad.LY) > Math.Abs((int)ly)) ly = s.Pad.LY;
                 used |= s.Pad.Buttons != 0 || s.Pad.LT > 30 || s.Pad.RT > 30 || Pushed(s.Pad.LX) || Pushed(s.Pad.LY) || Pushed(s.Pad.RX) || Pushed(s.Pad.RY);
             }
+            for (int i = 0; i < 4 && pads >= 0; i++) if (((now ^ pads) >> i & 1) != 0)
+            {
+                bool on = (now >> i & 1) != 0; say("Controller " + (i + 1) + (on ? " connected" : " disconnected"), on ? i : -1);
+                if (on) Batteries.Ask();
+            }
+            pads = now;
             if (used && DateTime.Now >= nextPoke) { StillHere(); nextPoke = DateTime.Now.AddSeconds(30); }
             ushort down = (ushort)(b & ~last); last = b;
             if (!kb.Visible)
