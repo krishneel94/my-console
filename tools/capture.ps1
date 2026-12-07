@@ -62,7 +62,7 @@ $un = 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*',
       'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*',
       "Registry::HKEY_USERS\$($userProfile.SID)\Software\Microsoft\Windows\CurrentVersion\Uninstall\*"
 $m.software = @(Get-ItemProperty $un -ErrorAction SilentlyContinue |
-    Where-Object { $_.DisplayName -match 'HidHide|ViGEm|DS4|Joyx|Xbox|xone|Controller|Desktop Runtime' } |
+    Where-Object { $_.DisplayName -match 'HidHide|ViGEm|usbip|DS4|Joyx|Xbox|xone|Controller|Desktop Runtime' } |
     Select-Object DisplayName, DisplayVersion, Publisher, InstallLocation)
 
 # ---------- DS4Windows ----------
@@ -122,11 +122,11 @@ if (Test-Path $hhCli) {
 }
 
 # ---------- third-party controller drivers (xbox etc.) ----------
-# HidHide/ViGEm are skipped: their own installers handle those drivers on the target.
+# HidHide, ViGEm and usbip (VIIPER) are skipped: their own installers handle those drivers on the target.
 $m.drivers = @()
 $drivers = Get-WindowsDriver -Online | Where-Object {
     ($_.OriginalFileName + ' ' + $_.ProviderName + ' ' + $_.ClassName) -match 'xbox|xone|xusb|xinput|gip|dc1|gamepad|controller|joyx|ds4|dualsense|8bitdo' -and
-    ($_.OriginalFileName + ' ' + $_.ProviderName) -notmatch 'hidhide|vigem|nefarius'
+    ($_.OriginalFileName + ' ' + $_.ProviderName) -notmatch 'hidhide|vigem|nefarius|usbip'
 }
 foreach ($d in $drivers) {
     $name = [IO.Path]::GetFileNameWithoutExtension($d.OriginalFileName) + '_' + $d.Version

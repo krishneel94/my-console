@@ -28,7 +28,7 @@
     stereo_upmix    = $true
     passthrough     = $false      # films go through the PC (Audio Lab lifts the dialogue); $true sends Kodi's and NuvioDeck's
                                   # own Dolby / DTS track to the soundbar instead, keeping Atmos height effects
-    keep_soundbar_awake = $true   # an inaudible sound keeps the soundbar out of standby while nothing plays
+    keep_soundbar_awake = $false  # an inaudible sound keeps the soundbar out of standby, for bars whose auto power-off can't be turned off
     rustdesk        = $false      # remote access (asked on the first run)
     ssh_key         = ''          # SSH public key: turns on SSH for its own key-only admin account (asked on the first run)
     ssh_user        = 'sshadmin'
@@ -59,8 +59,7 @@
     #      Not pinned: the .NET runtime and Spotify (signed by Microsoft / Spotify) and Dolby Access (Microsoft Store).
     repo             = 'krishneel94/my-console'
     playnite_repo    = 'JosefNemec/Playnite'
-    ds4windows_repo  = 'schmaldeo/DS4Windows'
-    vigembus_repo    = 'nefarius/ViGEmBus'
+    ds4windows_repo  = 'hbashton/DS4Windows'   # DS4Windows 5 with VIIPER (release candidates: keep it pinned)
     hidhide_repo     = 'nefarius/HidHide'
     nuviodeck_repo   = 'kllakm/NuvioDeck'
     vacuumtube_repo  = 'shy1132/VacuumTube'
@@ -68,8 +67,7 @@
     # GitHub release tag and sha256 of the file setup installs. A repo not listed (e.g. your own fork) gets its latest release.
     pinned = @{
         'JosefNemec/Playnite'  = '10.65', '99959aabf2feae11c71b8a4dbd4286f01071ed2a865b02f3c069974acf8244f1'
-        'schmaldeo/DS4Windows' = 'v3.9.9', '70c4fe79ef63c039e603e298f73dc41a971a9884348288c8a7eb9dc739c4cb9f'
-        'nefarius/ViGEmBus'    = 'v1.22.0', '89220a7865076b342892f98865f3499fb7c4cfd673159e89d352c360fd014c6a'
+        'hbashton/DS4Windows'  = 'VIIPERRC4.6.7', 'b0b451c6497a34f1300792ae493f83d2b06229da6e4e53dd2bf163ccbf8c896c'
         'nefarius/HidHide'     = 'v1.5.230.0', 'f4bbbcb82e6258641b887c74bc81c4c5f66e4aa811808dfc304347687b7605f6'
         'kllakm/NuvioDeck'     = 'v0.1.36', 'cf9004b99bb0eab3d955e5bfdf9f4595c911c082aa6c9658cf098b49f6a5663a'
         'shy1132/VacuumTube'   = 'v2.1.1', 'bb9299b7712a2d1d32c02e1165e3a6776cfa2e80dfa05e098049892decac7b1d'
