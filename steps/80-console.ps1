@@ -92,6 +92,9 @@ Step 'Console desktop and startup apps' {
         Set-Reg "$U\Control Panel\Colors" Background '0 0 0' String
         Set-Reg "$U\Control Panel\Desktop" Wallpaper '' String
         Set-Reg "$U\Software\Microsoft\Windows\CurrentVersion\Explorer\Wallpapers" BackgroundType 1
+        foreach ($e in 'DeviceConnect', 'DeviceDisconnect', 'DeviceFail') {   # no Windows chime each time a controller connects or drops
+            Set-Reg "$U\AppEvents\Schemes\Apps\.Default\$e\.Current" '(default)' '' String
+        }
     }
     foreach ($n in $Cfg.startup_disable_common) { & $disable 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder' $n }
     foreach ($pat in $Cfg.startup_disable_tasks) {
