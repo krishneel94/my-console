@@ -69,6 +69,10 @@ function Sync-Console()
             $need = if ($e.requires) { [Environment]::ExpandEnvironmentVariables($e.requires) } else { $exe }
             if (-not (Test-Path $need)) { continue }
             $game = $db.Games | Where-Object { $_.Name -eq $e.name } | Select-Object -First 1
+            if (-not $game -and $e.row -eq 'Games') {   # renamed in games.json: the game that starts the same program takes the new name
+                $game = $db.Games | Where-Object { @($_.GameActions | Where-Object { $_.IsPlayAction -and $_.Path -eq $exe }).Count } | Select-Object -First 1
+                if ($game) { $__logger.Info("ConsoleMedia: '$($game.Name)' is now '$($e.name)'"); $game.Name = $e.name; $game.SortingName = $null; $db.Games.Update($game) }
+            }
             if (-not $game) {
                 $game = New-Object 'Playnite.SDK.Models.Game' $e.name
                 $game.IsInstalled = $true; $game.InstallDirectory = Split-Path $exe; $game.Description = $e.description
@@ -92,6 +96,7 @@ function Sync-Console()
                     $a.TrackingMode = [Playnite.SDK.Models.TrackingMode]::OriginalProcess; $changed = $true
                 }
                 if ($e.sort -and $game.SortingName -ne $e.sort) { $game.SortingName = $e.sort; $changed = $true }
+                if ($e.description -and -not $game.Description) { $game.Description = $e.description; $changed = $true }
                 if ($cat -and (-not $game.CategoryIds -or -not $game.CategoryIds.Contains($cat.Id))) {
                     if (-not $game.CategoryIds) { $game.CategoryIds = New-Object 'System.Collections.Generic.List[Guid]' }
                     $game.CategoryIds.Add($cat.Id); $changed = $true
