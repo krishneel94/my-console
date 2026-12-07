@@ -438,6 +438,7 @@ public static class ConsolePad
                     if ((down & START) != 0) wantCard = !wantCard;
                     if ((down & (Y | BACK)) != 0) { ClickSearch(GetForegroundWindow()); open = true; }
                 }
+                if (open && InFront("kodi")) open = false;   // Kodi has its own keyboard and reads the pad itself
                 if (open)
                 {
                     // NuvioDeck (files\nuviodeck\keyboardpad) ignores the pad while the keyboard is up; in other apps JoyXoff
