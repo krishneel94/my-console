@@ -18,7 +18,7 @@ using System.Windows.Forms;
 // Each key on the bottom row shows the button that also does it (X backspace, Y space, LB/RB cursor, LT shift, twice
 // for caps lock, RT symbols, B done, Start enter); A presses the key under the cursor.
 // With --spotify it also shows Spotify's button card, and Y or View in Spotify opens the keyboard in its search box.
-// The Guide button (PS, passed through by DS4Windows) switches apps like a console: a tap goes back to the previous
+// PS (DS4Windows sends it as F24, a key nothing else uses, so Windows' own Guide handling stays out of it) switches apps like a console: a tap goes back to the previous
 // app; held, it shows the open apps, Left/Right (D-pad or stick) pick one, and letting go, or A, switches; B cancels.
 class Keyboard : Form
 {
@@ -254,11 +254,11 @@ class Switcher : Overlay
     [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool QueryFullProcessImageName(IntPtr p, int flags, StringBuilder s, ref int n);
     protected override CreateParams CreateParams { get { var p = base.CreateParams; p.ExStyle &= ~0x08000000; return p; } }   // unlike the other overlays, it can take focus
-    public class App { public IntPtr Window; public string Title; public Bitmap Icon; }
+    public class App { public IntPtr Window; public string Title; public Bitmap Icon; public bool Top; }
     public List<App> Apps = new List<App>(); public int Sel;
     public Switcher() { var sc = Screen.PrimaryScreen.Bounds; Width = sc.Width * 84 / 100; Height = sc.Height * 30 / 100; Location = new Point(sc.Left + (sc.Width - Width) / 2, sc.Top + (sc.Height - Height) / 2); }
     // Top-level windows a person would switch to, in Windows' front-to-back order
-    public void List()
+    public void List(IntPtr front)
     {
         foreach (var a in Apps) if (a.Icon != null) a.Icon.Dispose();
         Apps.Clear(); uint me = (uint)Process.GetCurrentProcess().Id;
@@ -271,9 +271,12 @@ class Switcher : Overlay
             if (t.Length == 0 || pid == me || t.ToString() == "Program Manager") return true;
             Bitmap icon = null; var path = new StringBuilder(1024); int n = path.Capacity; IntPtr p = OpenProcess(0x1000, false, pid);
             if (p != IntPtr.Zero) { if (QueryFullProcessImageName(p, 0, path, ref n)) try { using (var i = System.Drawing.Icon.ExtractAssociatedIcon(path.ToString())) icon = i.ToBitmap(); } catch { } CloseHandle(p); }
-            Apps.Add(new App { Window = h, Title = t.ToString(), Icon = icon });
+            Apps.Add(new App { Window = h, Title = t.ToString(), Icon = icon, Top = (ex & 0x8) != 0 });
             return true;
         }, IntPtr.Zero);
+        // the app in front first, always-on-top windows (a remote-desktop panel, say) last, so a tap goes back to a real app
+        var rest = Apps.Where(a => a.Window != front);
+        Apps = Apps.Where(a => a.Window == front).Concat(rest.Where(a => !a.Top)).Concat(rest.Where(a => a.Top)).ToList();
         Sel = Apps.Count > 1 ? 1 : 0;   // the app before the one in front
     }
     public void Step(int d) { if (Apps.Count > 0) { Sel = (Sel + d + Apps.Count) % Apps.Count; if (Visible) Redraw(); } }
@@ -350,7 +353,7 @@ public static class ConsolePad
 {
     [StructLayout(LayoutKind.Sequential)] struct XGAMEPAD { public ushort Buttons; public byte LT, RT; public short LX, LY, RX, RY; }
     [StructLayout(LayoutKind.Sequential)] struct XSTATE { public uint Packet; public XGAMEPAD Pad; }
-    [DllImport("xinput1_4.dll", EntryPoint = "#100")] static extern int XInputGetState(int i, out XSTATE s);   // XInputGetStateEx: also reports Guide (0x400)
+    [DllImport("xinput1_4.dll", EntryPoint = "XInputGetState")] static extern int XInputGetState(int i, out XSTATE s);
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
@@ -374,8 +377,11 @@ public static class ConsolePad
     // the controller's close button (Alt+F4) still closes them.
     static readonly string[] IgnoreAltF4 = { "VacuumTube" };
     static HookProc altF4Hook;   // kept referenced so it isn't garbage collected
+    static volatile bool psHeld;   // F24 down, i.e. PS held
+    static readonly IntPtr Ours = (IntPtr)0x5043;   // marks our own F24 (StillHere) so it isn't taken for PS
     static IntPtr OnKey(int code, IntPtr w, IntPtr l)
     {
+        if (code >= 0 && Marshal.ReadInt32(l) == 0x87 && Marshal.ReadIntPtr(l, 16) != Ours) psHeld = (int)w == 0x100 || (int)w == 0x104;
         if (code >= 0 && (int)w == 0x104 && Marshal.ReadInt32(l) == 0x73)   // WM_SYSKEYDOWN F4, i.e. Alt+F4
         {
             IntPtr front = GetForegroundWindow(); uint pid; GetWindowThreadProcessId(front, out pid);
@@ -389,7 +395,7 @@ public static class ConsolePad
     [StructLayout(LayoutKind.Explicit)] struct INPUT { [FieldOffset(0)] public uint type; [FieldOffset(8)] public MOUSEINPUT mi; [FieldOffset(8)] public KEYBDINPUT ki; }
 
     const ushort UP = 0x1, DOWN = 0x2, LEFT = 0x4, RIGHT = 0x8, START = 0x10, BACK = 0x20, L3 = 0x40, LB = 0x100, RB = 0x200, A = 0x1000, B = 0x2000, X = 0x4000, Y = 0x8000;
-    const ushort LT = 0x400, RT = 0x800, GUIDE = 0x400;   // triggers, as spare bits (Guide's bit is read off first)
+    const ushort LT = 0x400, RT = 0x800;   // triggers, as spare bits (XInputGetState leaves these two unused)
     const ushort VK_CTRL = 0x11;
     static readonly int Size = Marshal.SizeOf(typeof(INPUT));
 
@@ -412,7 +418,7 @@ public static class ConsolePad
     }
     // Windows doesn't count the pad as activity, so apps that read it themselves (games, Playnite) would get the
     // screensaver and sleep mid-use. A lone F24 key-up counts as input and nothing reacts to it.
-    static void StillHere() { SendInput(1, new[] { Key(0x87, true) }, Size); }
+    static void StillHere() { var k = Key(0x87, true); k.ki.extra = Ours; SendInput(1, new[] { k }, Size); }
     static bool Pushed(short stick) { return Math.Abs((int)stick) > 8000; }
     static void Mouse(uint flags) { SendInput(1, new[] { new INPUT { type = 0, mi = new MOUSEINPUT { flags = flags } } }, Size); }
     // Spotify's search box sits at the top centre of its window; its keyboard shortcut changes between versions
@@ -444,7 +450,8 @@ public static class ConsolePad
     static void Front(IntPtr h)
     {
         uint pid, them = GetWindowThreadProcessId(GetForegroundWindow(), out pid), me = GetCurrentThreadId();
-        AttachThreadInput(me, them, true); SetForegroundWindow(h); AttachThreadInput(me, them, false);
+        uint to = GetWindowThreadProcessId(h, out pid);   // and the target's, or switching between two other apps can land on one of ours
+        AttachThreadInput(me, them, true); AttachThreadInput(me, to, true); SetForegroundWindow(h); AttachThreadInput(me, to, false); AttachThreadInput(me, them, false);
     }
 
     [STAThread]
@@ -458,7 +465,7 @@ public static class ConsolePad
         IntPtr target = IntPtr.Zero; var pending = new List<KeyValuePair<Action, bool>>(); ushort last = 0, held = 0; DateTime repeat = DateTime.MaxValue, nextPoke = DateTime.MinValue; int frame = 0;
         DateTime closed = DateTime.MinValue;
         var sw = new Switcher(); sw.CreateControl(); bool guideWas = false, moved = false; DateTime guideAt = DateTime.MinValue; IntPtr swFrom = IntPtr.Zero; ushort swHeld = 0; DateTime swRepeat = DateTime.MaxValue;
-        Action<IntPtr> switchTo = h => { sw.Hide(); if (h == IntPtr.Zero) return; if (IsIconic(h)) ShowWindow(h, 9); Front(h); };
+        Action<IntPtr> switchTo = h => { if (h != IntPtr.Zero) { if (IsIconic(h)) ShowWindow(h, 9); Front(h); } sw.Hide(); };   // while the switcher still has focus, so Windows lets it hand focus on
         Action close = () => { if (!kb.Direct) SetForegroundWindow(target); kb.Hide(); closed = DateTime.Now; };
         // a key press goes to the app: focus to it (allowed, the keyboard is in front), the key, focus back
         Action<Action> toApp = send => { if (kb.Direct) { send(); return; } SetForegroundWindow(target); Thread.Sleep(40); send(); Thread.Sleep(60); Front(kb.Handle); };
@@ -482,17 +489,17 @@ public static class ConsolePad
             if (showBadge != badge.Visible) { if (showBadge) badge.Show(); else badge.Hide(); } else if (newLevels && showBadge) badge.Redraw();
             bool show = spotify && wantCard && !kb.Visible;
             if (show != card.Visible) { if (show) card.Show(); else card.Hide(); }
-            XSTATE s; ushort b = 0; short lx = 0, ly = 0; bool used = false, guide = false;
+            XSTATE s; ushort b = 0; short lx = 0, ly = 0; bool used = false, guide = psHeld;
             for (int i = 0; i < 4; i++) if (XInputGetState(i, out s) == 0)   // any connected pad
             {
-                guide |= (s.Pad.Buttons & GUIDE) != 0; b |= (ushort)(s.Pad.Buttons & ~GUIDE); if (s.Pad.LT > 100) b |= LT; if (s.Pad.RT > 100) b |= RT;
+                b |= s.Pad.Buttons; if (s.Pad.LT > 100) b |= LT; if (s.Pad.RT > 100) b |= RT;
                 if (Math.Abs((int)s.Pad.LX) > Math.Abs((int)lx)) lx = s.Pad.LX; if (Math.Abs((int)s.Pad.LY) > Math.Abs((int)ly)) ly = s.Pad.LY;
                 used |= s.Pad.Buttons != 0 || s.Pad.LT > 30 || s.Pad.RT > 30 || Pushed(s.Pad.LX) || Pushed(s.Pad.LY) || Pushed(s.Pad.RX) || Pushed(s.Pad.RY);
             }
             if (used && DateTime.Now >= nextPoke) { StillHere(); nextPoke = DateTime.Now.AddSeconds(30); }
             ushort down = (ushort)(b & ~last); last = b;
-            // the app switcher: shown once Guide is held a moment, so a tap just goes back to the previous app
-            if (guide && !guideWas && !kb.Visible) { swFrom = GetForegroundWindow(); sw.List(); guideAt = DateTime.Now; moved = false; swHeld = 0; }
+            // the app switcher: shown once PS is held a moment, so a tap just goes back to the previous app
+            if (guide && !guideWas && !kb.Visible) { swFrom = GetForegroundWindow(); sw.List(swFrom); guideAt = DateTime.Now; moved = false; swHeld = 0; }
             if (guideAt != DateTime.MinValue)
             {
                 ushort sdir = (ushort)(b & (LEFT | RIGHT)); if (lx < -16000) sdir |= LEFT; if (lx > 16000) sdir |= RIGHT;
@@ -503,7 +510,7 @@ public static class ConsolePad
                 bool tap = !guide && guideWas && !moved && (DateTime.Now - guideAt).TotalMilliseconds < 250;
                 if (!sw.Visible && !tap && (moved || (DateTime.Now - guideAt).TotalMilliseconds >= 250) && sw.Apps.Count > 0) { sw.Show(); sw.Redraw(); Front(sw.Handle); }
                 IntPtr pick = sw.Apps.Count > 0 ? sw.Apps[sw.Sel].Window : IntPtr.Zero;
-                if (tap || (down & A) != 0 || !guide && guideWas && moved) { switchTo(pick); guideAt = DateTime.MinValue; }
+                if (!guide && guideWas || (down & A) != 0) { switchTo(pick); guideAt = DateTime.MinValue; }
                 else if ((down & B) != 0) { switchTo(swFrom); guideAt = DateTime.MinValue; }
                 guideWas = guide; continue;   // the pad belongs to the switcher while it's up
             }
