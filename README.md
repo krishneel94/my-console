@@ -71,7 +71,7 @@ You can run setup again any time. It skips what's already done. To change your a
 under `pinned` and `playnite_addons` in [defaults.psd1](defaults.psd1)):
 
 - Playnite with the Selene theme (with soft menu sounds), and Extra Metadata Loader
-- DS4Windows, ViGEmBus and HidHide, for PlayStation and Switch pads
+- DS4Windows 5 (with its VIIPER virtual-controller driver) and HidHide, for PlayStation pads
 - JoyXoff, which turns the pad into a mouse and keyboard in apps
 - NuvioDeck (films and shows), VacuumTube (YouTube's TV interface) and Spotify
 - Equalizer APO and Dolby Access, for the sound
@@ -246,8 +246,8 @@ my-console installs and builds on these projects:
   by mattxslv and darklinkpower's [Playnite extensions](https://github.com/darklinkpower/PlayniteExtensionsCollection)
 - [NuvioDeck](https://github.com/kllakm/NuvioDeck) by kllakm, and [mpv](https://mpv.io), its video player
 - [JoyXoff](https://joyxoff.com) by Diego Ferracini
-- [DS4Windows](https://github.com/schmaldeo/DS4Windows) (schmaldeo's fork), and
-  [ViGEmBus](https://github.com/nefarius/ViGEmBus) and [HidHide](https://github.com/nefarius/HidHide) by Nefarius
+- [DS4Windows](https://github.com/hbashton/DS4Windows) (hbashton's version 5, with VIIPER), and
+  [HidHide](https://github.com/nefarius/HidHide) by Nefarius
 - [VacuumTube](https://github.com/shy1132/VacuumTube) by shy1132
 - [Equalizer APO](https://sourceforge.net/projects/equalizerapo/) by Jonas Thedering
 - [HackBGRT](https://github.com/Metabolix/HackBGRT) by Metabolix, [ViVeTool](https://github.com/thebookisclosed/ViVe)
