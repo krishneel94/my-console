@@ -3,7 +3,8 @@
 // Windows won't sleep by itself here: any open audio stream to the TV (this one, Playnite's music) counts as busy.
 // So after 5 idle minutes this asks the SYSTEM task "Idle Sleep" every 5 minutes, which sleeps the PC once both the last
 // input and the last film or download are Windows' own sleep time ago (Settings or the Power tile; Never: stays on).
-// The sound stops a minute before the sleep time. --no-sound does only the sleeping.
+// The sound stops a minute before the sleep time, counted from the last input or film (idle-sleep.ps1's last-busy.txt),
+// so the soundbar stays on after a long film watched without touching the pad. --no-sound does only the sleeping.
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -26,6 +27,11 @@ public static class SoundKeepAlive
         return r == 0 ? v / 60.0 : 0;
     }
     static double IdleMinutes() { var i = new LASTINPUTINFO { cbSize = 8 }; GetLastInputInfo(ref i); return (uint)(Environment.TickCount - i.dwTime) / 60000.0; }
+    static double SincePlayback()
+    {
+        try { return (DateTime.Now - DateTime.Parse(File.ReadAllText(@"C:\ProgramData\SoundKeepAlive\last-busy.txt").Trim(), null, System.Globalization.DateTimeStyles.RoundtripKind)).TotalMinutes; }
+        catch { return double.MaxValue; }
+    }
 
     static byte[] Wav(int seconds)
     {
@@ -51,7 +57,7 @@ public static class SoundKeepAlive
             if ((DateTime.Now - tick).TotalMinutes > 1) awake = DateTime.Now;
             tick = DateTime.Now;
             double idle = Math.Min(IdleMinutes(), (DateTime.Now - awake).TotalMinutes), sleep = SleepMinutes();
-            bool want = sound && (sleep == 0 || idle < sleep - 1);
+            bool want = sound && (sleep == 0 || Math.Min(idle, SincePlayback()) < sleep - 1);
             // restarted now and then: an app taking the output for itself (passthrough) stops it
             if (want && (!playing || DateTime.Now >= restart)) { try { player.PlayLooping(); } catch { } restart = DateTime.Now.AddMinutes(5); }
             if (!want && playing) player.Stop();
