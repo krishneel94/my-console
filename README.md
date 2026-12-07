@@ -173,7 +173,7 @@ Buttons are named the Xbox way. On a PlayStation pad, A is Cross, B is Circle, X
 | Kodi | A selects, B goes back. During a video, X opens the menu for audio and subtitles. |
 | Spotify | Left stick moves the pointer, A clicks, X plays or pauses, LB/RB skip, LT/RT change volume, Y searches. A card lists these; Start hides it. |
 | Power, Display, Bluetooth, Audio Lab | D-pad picks and changes, A selects, B closes. Restart, shut down and BIOS ask for a second press. |
-| PlayStation pad | Mute closes the app in front, PS switches apps, swiping the touchpad changes volume. The pad turns off after 15 minutes idle; PS wakes it. Its light flashes red at 20% battery. |
+| PlayStation pad | Mute closes the app in front. PS switches apps: a tap goes back to the previous one; hold it to see them all, pick with Left/Right and let go (Cross also picks, Circle cancels). swiping the touchpad changes volume. The pad turns off after 15 minutes idle; PS wakes it. Its light flashes red at 20% battery. |
 
 With an Xbox pad (`"controller": "xbox"`), setup skips DS4Windows and HidHide. Everything else works through XInput,
 except the PlayStation row above and the battery badge.

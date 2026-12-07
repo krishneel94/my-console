@@ -108,6 +108,7 @@ Step 'Console desktop and startup apps' {
         Set-Reg "$U\Control Panel\Colors" Background '0 0 0' String
         Set-Reg "$U\Control Panel\Desktop" Wallpaper '' String
         Set-Reg "$U\Software\Microsoft\Windows\CurrentVersion\Explorer\Wallpapers" BackgroundType 1
+        Set-Reg "$U\Software\Microsoft\GameBar" UseNexusForGameBarEnabled 0   # the Guide (PS) button is ConsolePad's app switcher, not Game Bar
     }
     foreach ($n in $Cfg.startup_disable_common) { & $disable 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder' $n }
     foreach ($pat in $Cfg.startup_disable_tasks) {
