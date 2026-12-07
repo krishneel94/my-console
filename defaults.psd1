@@ -27,7 +27,7 @@
     stereo_upmix    = $true
     passthrough     = $false      # films go through the PC (Audio Lab lifts the dialogue); $true sends Kodi's and NuvioDeck's
                                   # own Dolby / DTS track to the soundbar instead, keeping Atmos height effects
-    keep_soundbar_awake = $true   # an inaudible sound keeps the soundbar out of standby while nothing plays
+    keep_soundbar_awake = $false  # an inaudible sound keeps the soundbar out of standby, for bars whose auto power-off can't be turned off
     rustdesk        = $false      # remote access (asked on the first run)
     ssh_key         = ''          # SSH public key: turns on SSH for its own key-only admin account (asked on the first run)
     ssh_user        = 'sshadmin'
