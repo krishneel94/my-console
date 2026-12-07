@@ -1,5 +1,5 @@
-# Controllers. PlayStation / Switch pads: ViGEmBus + HidHide (latest), DS4Windows (snapshot copy or latest release)
-# turning them into an Xbox pad, HidHide hiding the real one from games. Xbox (XInput) pads need none of that.
+# Controllers. PlayStation pads: DS4Windows turns them into an Xbox pad through its VIIPER virtual-USB driver, and HidHide
+# hides the real one from games. Xbox (XInput) pads need none of that.
 # JoyXoff (free) maps the pad to mouse and keyboard in apps; its profiles are in files\joyxoff.
 $hidhideCli = 'C:\Program Files\Nefarius Software Solutions\HidHide\x64\HidHideCLI.exe'
 $ds4Dir = 'C:\Program Files\DS4Windows'
@@ -7,18 +7,12 @@ $ds4Exe = "$ds4Dir\DS4Windows.exe"
 $xinput = $Cfg.controller -eq 'xbox'
 $jxExe = "${env:ProgramFiles(x86)}\Joyxoff\Joyxoff.exe"
 
-Step '.NET Desktop Runtime (DS4Windows)' {
-    if ($xinput) { Skip 'Xbox controller: not needed'; return }
+Step '.NET Desktop Runtime (DS4Windows from a snapshot)' {
+    # the installed DS4Windows brings its own; a copy taken from another PC may not
+    if ($xinput -or -not ($M -and $M.ds4)) { Skip 'not needed'; return }
     $major = if ($M -and $M.ds4 -and $M.ds4.dotnetDesktop) { $M.ds4.dotnetDesktop.Split('.')[0] } else { '8' }
     if (Get-ChildItem 'C:\Program Files\dotnet\shared\Microsoft.WindowsDesktop.App' -Directory -Filter "$major.*" -ErrorAction SilentlyContinue) { return }
     Install-Exe (Get-Download "https://aka.ms/dotnet/$major.0/windowsdesktop-runtime-win-x64.exe" "windowsdesktop-runtime-$major-x64.exe" -Signer 'Microsoft Corporation') '/install /quiet /norestart'
-}
-
-Step 'ViGEmBus (virtual controller driver)' {
-    if ($xinput) { Skip 'Xbox controller: not needed'; return }
-    if (Test-Path "$env:WINDIR\System32\drivers\ViGEmBus.sys") { return }
-    $a = Get-GitHubAsset $Cfg.vigembus_repo '(?i)x64.*\.exe$'
-    Install-Exe (Get-Download $a.Url $a.Name $a.Sha256 -Signer 'Nefarius') '/quiet /norestart'
 }
 
 Step 'HidHide (hides the real controller from games)' {
@@ -47,12 +41,14 @@ Step 'DS4Windows' {
         if ($Restore -and $M.ds4.hasAppData) { Copy-Changed "$Snap\DS4Windows\appdata" "$Roaming\DS4Windows" }
         return
     }
-    if (-not (Test-Path $ds4Exe)) {
-        $a = Get-GitHubAsset $Cfg.ds4windows_repo '(?i)_x64\.zip$'
-        $zip = Get-Download $a.Url $a.Name $a.Sha256
-        $tmp = "$Cache\ds4windows"; Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
-        Expand-Archive $zip $tmp -Force
-        Copy-Changed (Split-Path (Get-ChildItem $tmp -Recurse -Filter DS4Windows.exe | Select-Object -First 1).FullName) $ds4Dir
+    if (-not (Test-Path "$ds4Dir\VIIPER\viiper.exe")) {   # not installed, or an older DS4Windows without VIIPER
+        $a = Get-GitHubAsset $Cfg.ds4windows_repo '^DS4Windows_[\d.]+_Setup_x64\.exe$'
+        Stop-App DS4Windows
+        Install-Exe (Get-Download $a.Url $a.Name $a.Sha256) '/quiet /norestart'   # also installs VIIPER's USB driver (usbip-win2)
+        # it adds its own startup tasks, but the DS4Windows task (80-console) starts it minimized and it starts VIIPER;
+        # a VIIPER left running by the installer rejects DS4Windows' handshake
+        foreach ($t in 'RunDS4Windows', 'RunVIIPER') { Disable-ScheduledTask $t -ErrorAction SilentlyContinue | Out-Null }
+        Stop-App DS4Windows, viiper
         "installed $($a.Version)"
     }
     # starter settings and the Default profile (Mute = Alt+F4, PS = Alt+Tab, touchpad swipes = volume), copied
