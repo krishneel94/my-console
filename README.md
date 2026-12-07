@@ -111,7 +111,7 @@ library as a grid.
   <tr><td><img src="docs/playnite-profiles.jpg" alt="Selene's profile picker"></td><td><img src="docs/playnite-collection.jpg" alt="The library grid"></td></tr>
 </table>
 
-**Media** has YouTube, NuvioDeck, Spotify, Kodi if you have it, and any tiles you add.
+**Media** has YouTube, NuvioDeck, a Browser (Edge), Spotify, Kodi if you have it, and any tiles you add.
 
 **Utilities** has the tools:
 
@@ -138,7 +138,8 @@ It stays out of anything that already has its own surround mix.
 Out of the box the sound favours dialogue. For neutral sound, pick Balanced and Flat in Audio Lab. To send films'
 own Dolby or DTS tracks to the soundbar untouched (Kodi and NuvioDeck), set `"passthrough": true`.
 
-A sound too quiet to hear keeps the soundbar out of standby. Turn it off with `"keep_soundbar_awake": false`.
+If the soundbar goes to standby while the TV is on, turn off its auto power-off (often Eco or Auto Power in its menu).
+If it has no such setting, `"keep_soundbar_awake": true` plays a sound too quiet to hear to keep it on.
 
 Without an Atmos device, or with plain ARC, setup only makes the TV the default output.
 
