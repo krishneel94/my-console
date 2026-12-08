@@ -8,14 +8,17 @@ $steps = Get-Content "$root\steps\*.ps1" -Raw
 $pad = 'files\apps\ConsolePad.cs'
 
 $ds4 = ([xml](Get-Content "$root\files\ds4windows\Profiles\Default.xml" -Raw)).DS4Windows
-Want ([int]$ds4.Control.Key.PS -eq [Convert]::ToInt32((Grab $pad 'ReadInt32\(l\) == 0x([0-9A-Fa-f]+) && .*psHeld'), 16)) "DS4Windows PS key is the one ConsolePad's app switcher hooks"
-Want ($ds4.Control.Macro.Mute -eq "18/$([Convert]::ToInt32((Grab $pad '== 0x([0-9A-Fa-f]+)\)\s*// WM_SYSKEYDOWN F4'), 16))") 'DS4Windows Mute is the Alt+F4 ConsolePad watches for'
+$ps = [Convert]::ToInt32((Grab $pad 'ReadInt32\(l\) == 0x([0-9A-Fa-f]+) && .*psHeld'), 16)
+$f4 = [Convert]::ToInt32((Grab $pad '== 0x([0-9A-Fa-f]+)\)\s*// WM_SYSKEYDOWN F4'), 16)
+Want ([int]$ds4.Control.Key.PS -eq $ps) "DS4Windows PS key is the one ConsolePad's app switcher hooks ($ps)"
+Want ($ds4.Control.Macro.Mute -eq "18/$f4") 'DS4Windows Mute is the Alt+F4 ConsolePad watches for'
 Want ($ds4.DualSenseControllerSettings.AudioSettings.EnableMicrophonePassthrough -eq 'true') 'DS4Windows passes the DualSense mic through (voice typing)'
 
 $title = Grab $pad 'Text = "([^"]+)";'
 $jx = Get-Content "$root\files\joyxoff\console-keyboard.txt"
 Want ($jx -contains "name $title") "JoyXoff keyboard profile is named after ConsolePad's window ($title)"
-Want ($steps -match [regex]::Escape("Build-CSharp `"`$Root\files\apps\ConsolePad.cs`" '$(($jx -match '^path ') -replace '^path ')'")) "JoyXoff keyboard profile's path is where setup builds ConsolePad"
+$exe = ($jx -match '^path ') -replace '^path '
+Want ($steps -match [regex]::Escape("Build-CSharp `"`$Root\files\apps\ConsolePad.cs`" '$exe'")) "JoyXoff keyboard profile's path is where setup builds ConsolePad"
 Want ((Grab 'files\apps\nuviodeck-gate\gate_common.h' 'lstrcmpW\(t, L"([^"]+)"\)') -eq $title) "NuvioDeck gate looks for ConsolePad's window ($title)"
 
 $handy = Grab $pad 'LocalApplicationData\) \+ @"([^"]+)"'
