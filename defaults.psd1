@@ -9,6 +9,7 @@
     intro           = $false      # boot intro (assets\intro.frames, see files/apps/ConsoleIntro.cs)
     boot_logo       = $false      # boot logo (assets\bootlogo.png, HackBGRT; Secure Boot and BitLocker must be off)
     controller      = 'playstation'   # playstation (PS4/PS5/Switch pads, through DS4Windows) or xbox (any XInput pad)
+    menu_sounds     = ''          # your own menu sounds: a folder or https .zip link (see README); blank = my-console's
     snapshot        = ''          # optional captured.tgz from tools/capture.ps1: your Playnite library, profiles, sign-ins
 
     # ---- what to set up
@@ -40,7 +41,7 @@
     console_admin   = $true       # the console account is an administrator, so admin prompts work from the couch (asked)
     console_shell   = $true       # boot straight into Playnite fullscreen (Explorer starts behind it)
     horizontal_layout = $true     # Playnite fullscreen always starts in the horizontal layout
-    console_desktop = $true       # auto-hide taskbar, black desktop, no icons, trimmed startup apps
+    console_desktop = $true       # auto-hide taskbar, black desktop, no icons, trimmed startup apps, no device plug-in sounds
     longshot_button_prompts = 4   # Longshot icons: 0 Auto, 2 Xbox, 3 PS4, 4 PS5
     audio_output_match = ''       # pick the TV / soundbar output by name if several qualify
     boot_logo_width = 640

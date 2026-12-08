@@ -58,10 +58,26 @@ Step 'Selene settings' {
     & "$intro\before-playnite.ps1" -Roaming $Roaming
 }
 
+# Menu sounds for moving, selecting and going back: my-console's own (tools\make-sounds.py), or your pack from
+# assets\sounds or menu_sounds (a folder, or an https link to a .zip) with files named like Playnite's
 Step 'Selene sounds' {
     $audio = "$Roaming\Playnite\Themes\Fullscreen\Selene_a98e0027-fa6a-4f5e-a087-bad8d69f2443\Audio"
     if (-not (Test-Path $audio)) { Skip 'Selene is not installed'; return }
-    Copy-Changed "$Root\files\playnite\sounds" $audio   # soft ticks for moving, selecting and going back (Kenney, CC0)
+    $src = "$Root\files\playnite\sounds"
+    if (Test-Path "$Data\assets\sounds") { $src = "$Data\assets\sounds" }
+    elseif ($Cfg.menu_sounds -match '^https://') {
+        $zip = Get-Download $Cfg.menu_sounds 'menu-sounds.zip'
+        $src = "$Cache\menu-sounds"; Remove-Item $src -Recurse -Force -ErrorAction SilentlyContinue
+        Expand-Archive $zip $src -Force
+    }
+    elseif ($Cfg.menu_sounds) { $src = $Cfg.menu_sounds }
+    $names = 'navigation', 'activation', 'CloseAdditionalView'
+    $found = @(Get-ChildItem $src -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.BaseName -in $names -and $_.Extension -in '.wav', '.ogg', '.mp3', '.flac' })
+    if (-not $found) { throw "no navigation, activation or CloseAdditionalView sound in $src" }
+    foreach ($f in $found) {
+        Get-ChildItem $audio -File | Where-Object { $_.BaseName -eq $f.BaseName -and $_.Extension -ne $f.Extension } | Remove-Item
+        Copy-Changed $f.FullName "$audio\$($f.Name)"
+    }
 }
 
 Step 'Quiet sign-in screen' {
@@ -92,6 +108,9 @@ Step 'Console desktop and startup apps' {
         Set-Reg "$U\Control Panel\Colors" Background '0 0 0' String
         Set-Reg "$U\Control Panel\Desktop" Wallpaper '' String
         Set-Reg "$U\Software\Microsoft\Windows\CurrentVersion\Explorer\Wallpapers" BackgroundType 1
+        foreach ($e in 'DeviceConnect', 'DeviceDisconnect', 'DeviceFail') {   # no Windows chime each time a controller connects or drops
+            Set-Reg "$U\AppEvents\Schemes\Apps\.Default\$e\.Current" '(default)' '' String
+        }
     }
     foreach ($n in $Cfg.startup_disable_common) { & $disable 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder' $n }
     foreach ($pat in $Cfg.startup_disable_tasks) {
