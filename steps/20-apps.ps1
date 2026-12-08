@@ -41,14 +41,22 @@ Step 'Photo screensaver (Google Photos album)' {
 Step 'Spotify' {
     if (-not $Cfg.spotify) { Skip 'off'; return }
     $exe = "$Roaming\Spotify\Spotify.exe"
-    if (Test-Path $exe) { return }
-    $setup = Get-Download 'https://download.scdn.co/SpotifySetup.exe' 'SpotifySetup.exe' -Signer 'Spotify'
-    Invoke-AsUser $setup '/silent' 300 | Out-Null     # per-user install; it refuses to run elevated
-    $t = 0; while (-not (Test-Path $exe) -and $t -lt 120) { Start-Sleep 5; $t += 5 }
-    if (-not (Test-Path $exe)) { throw 'Spotify did not install' }
-    Stop-App Spotify      # launched from Playnite, not at sign-in
-    Use-UserHive { param($U) if ((Get-ItemProperty "$U\Software\Microsoft\Windows\CurrentVersion\Run" -ErrorAction SilentlyContinue).Spotify) { Remove-ItemProperty "$U\Software\Microsoft\Windows\CurrentVersion\Run" -Name Spotify } }
-    Changed
+    if (-not (Test-Path $exe)) {
+        $setup = Get-Download 'https://download.scdn.co/SpotifySetup.exe' 'SpotifySetup.exe' -Signer 'Spotify'
+        Invoke-AsUser $setup '/silent' 300 | Out-Null     # per-user install; it refuses to run elevated
+        $t = 0; while (-not (Test-Path $exe) -and $t -lt 120) { Start-Sleep 5; $t += 5 }
+        if (-not (Test-Path $exe)) { throw 'Spotify did not install' }
+        Stop-App Spotify      # launched from Playnite, not at sign-in
+        Changed
+    }
+    # Spotify adds itself back to sign-in each time it opens, then pops up over Playnite. Switch it off where
+    # Task Manager's Startup tab does, which Spotify leaves alone.
+    Use-UserHive { param($U)
+        $k = "$U\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"
+        if (-not (Test-Path $k)) { New-Item $k -Force | Out-Null }
+        $cur = (Get-ItemProperty $k -Name Spotify -ErrorAction SilentlyContinue).Spotify
+        if (-not $cur -or $cur[0] -ne 3) { Set-ItemProperty $k -Name Spotify -Value ([byte[]](3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)) -Type Binary; Changed }
+    }
 }
 
 Step 'On-screen keyboard (L3+Start) and Spotify button card' {
