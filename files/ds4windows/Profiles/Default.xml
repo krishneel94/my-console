@@ -213,6 +213,10 @@
       <EnableGenericRumbleRescale>False</EnableGenericRumbleRescale>
       <HapticPowerLevel>0</HapticPowerLevel>
     </RumbleSettings>
+    <AudioSettings>
+      <EnableSpeakerOutput>false</EnableSpeakerOutput>
+      <EnableMicrophonePassthrough>true</EnableMicrophonePassthrough>
+    </AudioSettings>
   </DualSenseControllerSettings>
   <L2OutputCurveMode>linear</L2OutputCurveMode>
   <L2OutputCurveCustom />

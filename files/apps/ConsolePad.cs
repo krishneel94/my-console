@@ -16,7 +16,8 @@ using System.Windows.Forms;
 // up). Elsewhere the keyboard holds focus, so JoyXoff switches to its empty profile (files\joyxoff\console-keyboard.txt)
 // and leaves the pad to it, and it hands focus back to the app for each key press.
 // Each key on the bottom row shows the button that also does it (X backspace, Y space, LB/RB cursor, LT shift, twice
-// for caps lock, RT symbols, B done, Start enter); A presses the key under the cursor.
+// for caps lock, RT symbols, R3 voice typing, B done, Start enter); A presses the key under the cursor.
+// Voice typing uses Handy (offline speech to text) when it's installed, else Windows' own (Win+H); R3 again stops it.
 // With --spotify it also shows Spotify's button card, and Y or View in Spotify opens the keyboard in its search box.
 // PS (DS4Windows sends it as F24, a key nothing else uses, so Windows' own Guide handling stays out of it) shows the open apps: Left/Right (D-pad or
 // stick) pick one, PS again or A switches, B cancels. Holding PS, picking and letting go also switches.
@@ -26,9 +27,9 @@ class Keyboard : Form
     static readonly string[] Shifted = { "!@#$%^&*()", "QWERTYUIOP", "ASDFGHJKL\"", "ZXCVBNM<>_" };
     static readonly string[] Symbols = { "1234567890", "@#$%&*-+=/", "!?:;\"'()_\\", "~`^|<>[]{}" };
     // bottom row: each key shows the button that also does it, so there's no separate list of shortcuts
-    static readonly string[] Specials = { "shift", "&123", "\u2190", "\u2192", "space", "backspace", "tab", "paste", "done", "enter" };
-    static readonly string[] Buttons = { "LT", "RT", "LB", "RB", "Y", "X", null, null, "B", "Start" };
-    static readonly float[] Widths = { 1.5f, 1.5f, 1.1f, 1.1f, 2.2f, 2.0f, 1, 1.1f, 1.5f, 1.9f };
+    static readonly string[] Specials = { "shift", "&123", "\u2190", "\u2192", "space", "backspace", "tab", "paste", "voice", "done", "enter" };
+    static readonly string[] Buttons = { "LT", "RT", "LB", "RB", "Y", "X", null, null, "R3", "B", "Start" };
+    static readonly float[] Widths = { 1.5f, 1.5f, 1.1f, 1.1f, 2.2f, 2.0f, 1, 1.1f, 1.7f, 1.5f, 1.9f };
     public int Row, Col, Shift;   // Shift: 0 off, 1 next letter, 2 caps lock
     public bool Sym;
     DateTime shiftAt;
@@ -298,6 +299,28 @@ class Switcher : Overlay
     }
 }
 
+// Top-right notice when a pad connects or drops or its battery runs low, like a console's; it never takes focus.
+class Toast : Overlay
+{
+    string title, detail;
+    public Toast() { var sc = Screen.PrimaryScreen.Bounds; Width = sc.Width * 21 / 100; Height = sc.Height * 8 / 100; Location = new Point(sc.Right - Width - sc.Width / 40, sc.Top + sc.Height / 30); }
+    public void Say(string t, string d) { title = t; detail = d; if (Visible) Redraw(); else Show(); }
+    public void Detail(string d) { if (Visible && d != detail) { detail = d; Redraw(); } }
+    protected override void Draw(Graphics g)
+    {
+        float h = Height, x = h * 0.95f;
+        using (var path = Pad.Round(new RectangleF(0, 0, Width - 1, h - 1), h * 0.22f)) using (var bg = new SolidBrush(Color.FromArgb(215, 18, 18, 18))) g.FillPath(bg, path);
+        using (var icon = new Font("Segoe MDL2 Assets", h * 0.4f, GraphicsUnit.Pixel)) using (var white = new SolidBrush(Color.FromArgb(240, 240, 240)))
+        {
+            var sz = g.MeasureString("\uE7FC", icon); g.DrawString("\uE7FC", icon, white, (x - sz.Width) / 2 + h * 0.06f, (h - sz.Height) / 2);   // a game controller
+            using (var f = new Font("Segoe UI Semibold", h * 0.25f, GraphicsUnit.Pixel)) g.DrawString(title, f, white, x, detail == null ? h * 0.3f : h * 0.14f);
+        }
+        if (detail != null) using (var f = new Font("Segoe UI", h * 0.21f, GraphicsUnit.Pixel)) using (var grey = new SolidBrush(Color.FromArgb(170, 170, 170))) g.DrawString(detail, f, grey, x, h * 0.52f);
+    }
+    // DSU battery code in words
+    public static string Charge(byte v) { return v == 0xEE ? "Charging" : v == 0xEF ? "Charged" : "Battery " + new[] { "empty", "almost empty", "low", "medium", "high", "full" }[Math.Min((int)v, 5)]; }
+}
+
 static class Pad
 {
     public static bool PlayStation;
@@ -394,9 +417,9 @@ public static class ConsolePad
     [StructLayout(LayoutKind.Sequential)] struct KEYBDINPUT { public ushort vk, scan; public uint flags, time; public IntPtr extra; }
     [StructLayout(LayoutKind.Explicit)] struct INPUT { [FieldOffset(0)] public uint type; [FieldOffset(8)] public MOUSEINPUT mi; [FieldOffset(8)] public KEYBDINPUT ki; }
 
-    const ushort UP = 0x1, DOWN = 0x2, LEFT = 0x4, RIGHT = 0x8, START = 0x10, BACK = 0x20, L3 = 0x40, LB = 0x100, RB = 0x200, A = 0x1000, B = 0x2000, X = 0x4000, Y = 0x8000;
+    const ushort UP = 0x1, DOWN = 0x2, LEFT = 0x4, RIGHT = 0x8, START = 0x10, BACK = 0x20, L3 = 0x40, R3 = 0x80, LB = 0x100, RB = 0x200, A = 0x1000, B = 0x2000, X = 0x4000, Y = 0x8000;
     const ushort LT = 0x400, RT = 0x800;   // triggers, as spare bits (XInputGetState leaves these two unused)
-    const ushort VK_CTRL = 0x11;
+    const ushort VK_CTRL = 0x11, VK_WIN = 0x5B;
     static readonly int Size = Marshal.SizeOf(typeof(INPUT));
 
     static void Type(char ch)
@@ -446,6 +469,12 @@ public static class ConsolePad
         }
         catch { return false; }
     }
+    static readonly string Handy = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData) + @"\Handy\handy.exe";
+    static bool Voice()   // starts or stops dictation into the app in front; true if it's Handy's (which needs stopping)
+    {
+        if (!System.IO.File.Exists(Handy)) { Press(0x48, VK_WIN); return false; }
+        Process.Start(Handy, "--toggle-transcription"); return true;
+    }
     // Windows only lets the app in front hand over focus; joining its input queue for a moment makes this process count.
     static void Front(IntPtr h)
     {
@@ -463,7 +492,9 @@ public static class ConsolePad
         var card = new Card(); card.CreateControl(); var badge = new BatteryBadge(); badge.CreateControl(); bool playnite = false; DateTime nextAsk = DateTime.MinValue, badgeUntil = DateTime.MinValue;
         altF4Hook = OnKey; SetWindowsHookEx(13, altF4Hook, GetModuleHandle(null), 0);   // WH_KEYBOARD_LL
         IntPtr target = IntPtr.Zero; var pending = new List<KeyValuePair<Action, bool>>(); ushort last = 0, held = 0; DateTime repeat = DateTime.MaxValue, nextPoke = DateTime.MinValue; int frame = 0;
-        DateTime closed = DateTime.MinValue;
+        DateTime closed = DateTime.MinValue, listenUntil = DateTime.MinValue;   // Handy listening (it doesn't stop by itself)
+        var toast = new Toast(); toast.CreateControl(); int pads = -1, toastSlot = -1; DateTime toastUntil = DateTime.MinValue; var lowSaid = new HashSet<int>();
+        Action<string, int> say = (text, slot) => { toast.Say(text, null); toastSlot = slot; toastUntil = DateTime.Now.AddSeconds(4); };
         var sw = new Switcher(); sw.CreateControl(); bool guideWas = false, moved = false; DateTime guideAt = DateTime.MinValue; IntPtr swFrom = IntPtr.Zero; ushort swHeld = 0; DateTime swRepeat = DateTime.MaxValue;
         Action<IntPtr> switchTo = h => { if (h != IntPtr.Zero) { if (IsIconic(h)) ShowWindow(h, 9); Front(h); } sw.Hide(); };   // while the switcher still has focus, so Windows lets it hand focus on
         Action close = () => { if (!kb.Direct) SetForegroundWindow(target); kb.Hide(); closed = DateTime.Now; };
@@ -485,17 +516,29 @@ public static class ConsolePad
             // (coming back to Playnite, a level changing) and stays only while a pad is low.
             bool newLevels = Batteries.Read();
             if (newLevels) badgeUntil = DateTime.Now.AddSeconds(6);
+            byte lv;
+            if (newLevels && toastSlot >= 0 && Batteries.Levels.TryGetValue(toastSlot, out lv)) toast.Detail(Toast.Charge(lv));
+            foreach (var kv in Batteries.Levels) if (kv.Value <= 2 && lowSaid.Add(kv.Key)) say("Controller " + (kv.Key + 1) + " battery low", kv.Key);
+            lowSaid.RemoveWhere(k => !Batteries.Levels.TryGetValue(k, out lv) || lv > 2);   // say it again next time it runs low
+            if (toast.Visible && DateTime.Now > toastUntil) toast.Hide();
             bool low = Batteries.Levels.Values.Any(v => v <= 2), showBadge = playnite && !kb.Visible && Batteries.Levels.Count > 0 && (low || DateTime.Now < badgeUntil);
             if (showBadge != badge.Visible) { if (showBadge) badge.Show(); else badge.Hide(); } else if (newLevels && showBadge) badge.Redraw();
             bool show = spotify && wantCard && !kb.Visible;
             if (show != card.Visible) { if (show) card.Show(); else card.Hide(); }
-            XSTATE s; ushort b = 0; short lx = 0, ly = 0; bool used = false, guide = psHeld;
+            XSTATE s; ushort b = 0; short lx = 0, ly = 0; bool used = false, guide = psHeld; int now = 0;
             for (int i = 0; i < 4; i++) if (XInputGetState(i, out s) == 0)   // any connected pad
             {
+                now |= 1 << i;
                 b |= s.Pad.Buttons; if (s.Pad.LT > 100) b |= LT; if (s.Pad.RT > 100) b |= RT;
                 if (Math.Abs((int)s.Pad.LX) > Math.Abs((int)lx)) lx = s.Pad.LX; if (Math.Abs((int)s.Pad.LY) > Math.Abs((int)ly)) ly = s.Pad.LY;
                 used |= s.Pad.Buttons != 0 || s.Pad.LT > 30 || s.Pad.RT > 30 || Pushed(s.Pad.LX) || Pushed(s.Pad.LY) || Pushed(s.Pad.RX) || Pushed(s.Pad.RY);
             }
+            for (int i = 0; i < 4 && pads >= 0; i++) if (((now ^ pads) >> i & 1) != 0)
+            {
+                bool on = (now >> i & 1) != 0; say("Controller " + (i + 1) + (on ? " connected" : " disconnected"), on ? i : -1);
+                if (on) Batteries.Ask();
+            }
+            pads = now;
             if (used && DateTime.Now >= nextPoke) { StillHere(); nextPoke = DateTime.Now.AddSeconds(30); }
             ushort down = (ushort)(b & ~last); last = b;
             // the app switcher: PS opens it, Left/Right picks, PS again or Cross switches, Circle cancels.
@@ -520,6 +563,9 @@ public static class ConsolePad
             {
                 // NuvioDeck asks again when its box gets focus back from the keyboard: not straight after closing
                 bool open = (down & START) != 0 && (b & L3) != 0 || kb.OpenAsked && (DateTime.Now - closed).TotalSeconds > 2; kb.OpenAsked = false;
+                bool r3 = (down & R3) != 0 && (b & L3) == 0;
+                if (listenUntil > DateTime.MinValue && (r3 || DateTime.Now > listenUntil)) { Voice(); listenUntil = DateTime.MinValue; }
+                else if (r3 && InFront("NuvioDeck") && Voice()) listenUntil = DateTime.Now.AddSeconds(60);   // its own keyboard has no voice key
                 if (spotify && (b & L3) == 0)
                 {
                     if ((down & START) != 0) wantCard = !wantCard;
@@ -548,7 +594,7 @@ public static class ConsolePad
                 if (k == "space") send = () => Press(0x20); else if (k == "backspace") send = () => Press(0x08);
                 else if (k == "\u2190") send = () => Press(0x25); else if (k == "\u2192") send = () => Press(0x27);
                 else if (k == "tab") send = () => Press(0x09); else if (k == "paste") send = () => Press(0x56, VK_CTRL);
-                else if (k == "enter") down |= START; else if (k == "done") down |= B;
+                else if (k == "enter") down |= START; else if (k == "voice") down |= R3; else if (k == "done") down |= B;
                 else if (k == "shift") kb.ToggleShift(); else if (k == "&123") kb.ToggleSymbols();
                 else { send = () => Type(k[0]); kb.Typed(); }
             }
@@ -557,6 +603,7 @@ public static class ConsolePad
             if ((down & LB) != 0) send = () => Press(0x25); if ((down & RB) != 0) send = () => Press(0x27);
             if ((down & LT) != 0) kb.ToggleShift(); if ((down & RT) != 0) kb.ToggleSymbols();
             if ((down & START) != 0) { send = () => { close(); Thread.Sleep(40); Press(0x0D); }; finish = true; }
+            else if ((down & R3) != 0) { send = () => { close(); Thread.Sleep(80); if (Voice()) listenUntil = DateTime.Now.AddSeconds(60); }; finish = true; }
             else if ((down & (B | BACK)) != 0) { send = close; finish = true; }
             // done once the buttons are let go: the app (or JoyXoff for it) would take a button still held down as its own
             // queued, so rolling from one button to the next while typing fast loses nothing
