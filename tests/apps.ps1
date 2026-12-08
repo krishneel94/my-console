@@ -14,7 +14,6 @@ $fw = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
 foreach ($file in Get-ChildItem "$root\steps\*.ps1") {
     $ast = [Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$null, [ref]$null)
     $ast.EndBlock.Statements | Where-Object { $_ -is [Management.Automation.Language.AssignmentStatementAst] } | ForEach-Object { . ([scriptblock]::Create($_.Extent.Text)) }
-    $patchDir = "$root\files\nuviodeck"   # setup builds keyboard.cs from its installed copy
     $ast.FindAll({ param($n) $n -is [Management.Automation.Language.CommandAst] -and $n.GetCommandName() -eq 'Build-CSharp' }, $true) | ForEach-Object { . ([scriptblock]::Create($_.Extent.Text)) }
 }
 $missed = Get-ChildItem "$root\files\apps\*.cs", "$root\files\nuviodeck\*.cs" | Where-Object FullName -notin $built

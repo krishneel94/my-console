@@ -40,7 +40,7 @@ Step 'NuvioDeck audio passthrough' {
 Step 'NuvioDeck patch (controller menus, PlayStation icons)' {
     if (-not ($Cfg.nuviodeck -and $Cfg.nuviodeck_patch)) { Skip 'off'; return }
     Copy-Changed "$Root\files\nuviodeck" $patchDir
-    Build-CSharp "$patchDir\keyboard.cs" "$patchDir\keyboard.exe"   # its search boxes open this keyboard
+    Remove-Item "$patchDir\keyboard*" -Recurse -Force -ErrorAction SilentlyContinue   # no longer used
     Protect-Dir $patchDir
     New-Item -ItemType Directory "$patchDir\requests" -Force | Out-Null
     if ($Cfg.controller -eq 'xbox') { if (-not (Test-Path "$patchDir\xbox")) { Set-Content "$patchDir\xbox" '' } } else { Remove-Item "$patchDir\xbox" -ErrorAction SilentlyContinue }

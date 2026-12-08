@@ -12,8 +12,7 @@ using System.Windows.Forms;
 
 // On-screen keyboard for the controller, in any app: L3+Start opens it over the app in front (JoyXoff's own keyboard
 // stays on L3+X, for the sign-in screen and admin prompts this one can't reach). It types into the app's own box like
-// a real keyboard. NuvioDeck keeps focus and its blinking cursor (patched to leave the pad alone while the keyboard is
-// up). Elsewhere the keyboard holds focus, so JoyXoff switches to its empty profile (files\joyxoff\console-keyboard.txt)
+// a real keyboard. The keyboard holds focus, so JoyXoff switches to its empty profile (files\joyxoff\console-keyboard.txt)
 // and leaves the pad to it, and it hands focus back to the app for each key press.
 // Each key on the bottom row shows the button that also does it (X backspace, Y space, LB/RB cursor, LT shift, twice
 // for caps lock, RT symbols, R3 voice typing, B done, Start enter); A presses the key under the cursor.
@@ -47,16 +46,12 @@ class Keyboard : Form
     public Keyboard()
     {
         FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true; DoubleBuffered = true;
-        Text = "Console keyboard";   // the NuvioDeck keyboard fix looks for this window
+        Text = "Console keyboard";   // the JoyXoff profile looks for this window
         BackColor = Color.FromArgb(24, 24, 24); StartPosition = FormStartPosition.Manual;
         var sc = Screen.PrimaryScreen.Bounds; Width = sc.Width * 55 / 100; Height = Width * 28 / 100;
         Location = new Point(sc.X + (sc.Width - Width) / 2, sc.Bottom - Height - sc.Height / 20);
     }
     protected override CreateParams CreateParams { get { var p = base.CreateParams; p.ExStyle |= 0x80 | 0x8; return p; } }   // tool window, topmost
-    public bool Direct;   // the app keeps focus (and its blinking cursor) because it leaves the pad to the keyboard while it is up
-    protected override bool ShowWithoutActivation { get { return Direct; } }
-    public bool OpenAsked;   // NuvioDeck's search box asked for a keyboard (files\nuviodeck\keyboard.cs)
-    protected override void WndProc(ref Message m) { if (m.Msg == 0x8001) OpenAsked = true; base.WndProc(ref m); }
     public int Cols(int row) { return row < Rows.Length ? Rows[row].Length : Specials.Length; }
     public void Step(int dr, int dc)
     {
@@ -457,18 +452,6 @@ public static class ConsolePad
         if (IsIconic(w)) return false;   // a minimized window can still count as the one in front
         try { return Process.GetProcessById((int)pid).ProcessName.Equals(app, StringComparison.OrdinalIgnoreCase); } catch { return false; }
     }
-    // NuvioDeck ignores the pad while the keyboard is up only with the keyboardpad patch in its current jar: patch.ps1
-    // writes this flag after patching, and a NuvioDeck update (a newer jar) makes it stale
-    static bool NuvioLeavesPad()
-    {
-        try
-        {
-            var flag = @"C:\ProgramData\NuvioDeckPatch\keyboardpad.on";
-            var jar = System.IO.Directory.GetFiles(@"C:\Program Files\NuvioDeck\app", "composeApp-desktop-*.jar");
-            return System.IO.File.Exists(flag) && jar.Length == 1 && System.IO.File.GetLastWriteTimeUtc(jar[0]) <= System.IO.File.GetLastWriteTimeUtc(flag);
-        }
-        catch { return false; }
-    }
     static readonly string Handy = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData) + @"\Handy\handy.exe";
     static bool Voice()   // starts or stops dictation into the app in front; true if it's Handy's (which needs stopping)
     {
@@ -488,24 +471,24 @@ public static class ConsolePad
     {
         SetProcessDPIAware(); Pad.PlayStation = Array.IndexOf(args, "--playstation") >= 0;
         bool spotifyCard = Array.IndexOf(args, "--spotify") >= 0, wantCard = false, spotify = false;
-        var kb = new Keyboard(); kb.Handle.ToInt64();   // create its window now: keyboard.cs finds it by title while it is hidden
+        var kb = new Keyboard();
         var card = new Card(); card.CreateControl(); var badge = new BatteryBadge(); badge.CreateControl(); bool playnite = false; DateTime nextAsk = DateTime.MinValue, badgeUntil = DateTime.MinValue;
         altF4Hook = OnKey; SetWindowsHookEx(13, altF4Hook, GetModuleHandle(null), 0);   // WH_KEYBOARD_LL
         IntPtr target = IntPtr.Zero; var pending = new List<KeyValuePair<Action, bool>>(); ushort last = 0, held = 0; DateTime repeat = DateTime.MaxValue, nextPoke = DateTime.MinValue; int frame = 0;
-        DateTime closed = DateTime.MinValue, listenUntil = DateTime.MinValue;   // Handy listening (it doesn't stop by itself)
+        DateTime listenUntil = DateTime.MinValue;   // Handy listening (it doesn't stop by itself)
         var toast = new Toast(); toast.CreateControl(); int pads = -1, toastSlot = -1; DateTime toastUntil = DateTime.MinValue; var lowSaid = new HashSet<int>();
         Action<string, int> say = (text, slot) => { toast.Say(text, null); toastSlot = slot; toastUntil = DateTime.Now.AddSeconds(4); };
         var sw = new Switcher(); sw.CreateControl(); bool guideWas = false, moved = false; DateTime guideAt = DateTime.MinValue; IntPtr swFrom = IntPtr.Zero; ushort swHeld = 0; DateTime swRepeat = DateTime.MaxValue;
         Action<IntPtr> switchTo = h => { if (h != IntPtr.Zero) { if (IsIconic(h)) ShowWindow(h, 9); Front(h); } sw.Hide(); };   // while the switcher still has focus, so Windows lets it hand focus on
-        Action close = () => { if (!kb.Direct) SetForegroundWindow(target); kb.Hide(); closed = DateTime.Now; };
+        Action close = () => { SetForegroundWindow(target); kb.Hide(); };
         // a key press goes to the app: focus to it (allowed, the keyboard is in front), the key, focus back
-        Action<Action> toApp = send => { if (kb.Direct) { send(); return; } SetForegroundWindow(target); Thread.Sleep(40); send(); Thread.Sleep(60); Front(kb.Handle); };
+        Action<Action> toApp = send => { SetForegroundWindow(target); Thread.Sleep(40); send(); Thread.Sleep(60); Front(kb.Handle); };
         while (true)
         {
             Thread.Sleep(16); Application.DoEvents();
             if (frame++ % 30 == 0)
             {
-                if (kb.Visible && GetForegroundWindow() != (kb.Direct ? target : kb.Handle)) kb.Hide();   // another app came to the front
+                if (kb.Visible && GetForegroundWindow() != kb.Handle) kb.Hide();   // another app came to the front
                 bool was = spotify; spotify = spotifyCard && InFront("Spotify");
                 if (spotify && !was) wantCard = true;
                 bool wasPlaynite = playnite; playnite = InFront("Playnite.FullscreenApp");
@@ -561,8 +544,7 @@ public static class ConsolePad
             guideWas = guide;
             if (!kb.Visible)
             {
-                // NuvioDeck asks again when its box gets focus back from the keyboard: not straight after closing
-                bool open = (down & START) != 0 && (b & L3) != 0 || kb.OpenAsked && (DateTime.Now - closed).TotalSeconds > 2; kb.OpenAsked = false;
+                bool open = (down & START) != 0 && (b & L3) != 0;
                 bool r3 = (down & R3) != 0 && (b & L3) == 0;
                 if (listenUntil > DateTime.MinValue && (r3 || DateTime.Now > listenUntil)) { Voice(); listenUntil = DateTime.MinValue; }
                 else if (r3 && InFront("NuvioDeck") && Voice()) listenUntil = DateTime.Now.AddSeconds(60);   // its own keyboard has no voice key
@@ -574,10 +556,8 @@ public static class ConsolePad
                 if (open && InFront("kodi")) open = false;   // Kodi has its own keyboard and reads the pad itself
                 if (open)
                 {
-                    // NuvioDeck (files\nuviodeck\keyboardpad) ignores the pad while the keyboard is up; in other apps JoyXoff
-                    // would act on it, so there the keyboard takes focus and hands it back for each key
-                    target = GetForegroundWindow(); kb.Direct = InFront("NuvioDeck") && NuvioLeavesPad(); kb.Reset(); held = 0; pending.Clear();
-                    kb.Show(); if (!kb.Direct) Front(kb.Handle); spotify = false;
+                    target = GetForegroundWindow(); kb.Reset(); held = 0; pending.Clear();
+                    kb.Show(); Front(kb.Handle); spotify = false;
                 }
                 continue;
             }

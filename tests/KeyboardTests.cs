@@ -59,7 +59,7 @@ static class KeyboardTests
         Eq("@", kb.Current, "symbol layout under the cursor");
         kb.ToggleShift(); Eq(false, kb.Sym, "shift leaves symbols"); Eq(1, kb.Shift, "and shifts");
         kb.Reset(); Eq(false, kb.Sym, "reset clears symbols"); Eq(0, kb.Shift, "reset clears shift");
-        Eq("Console keyboard", kb.Text, "window title the JoyXoff profile and NuvioDeck look for");
+        Eq("Console keyboard", kb.Text, "window title the JoyXoff profile looks for");
 
         Console.WriteLine(passed + " passed, " + failed + " failed");
         return failed == 0 ? 0 : 1;
