@@ -65,6 +65,7 @@
     nuviodeck_repo   = 'kllakm/NuvioDeck'
     vacuumtube_repo  = 'shy1132/VacuumTube'
     handy_repo       = 'cjpais/Handy'
+    handy_model      = 'handy-computer/parakeet-unified-en-0.6b-gguf', 'parakeet-unified-en-0.6b-Q8_0.gguf', '7e948f21b7bdbac698d3318db9d350f1096f3b6c', '4b50b6dd862bf6e346929aaf4f5eaacec003bfa3f56462d6c874b41ef2f38795'   # Hugging Face repo, file, revision, sha256
     rustdesk_repo    = 'rustdesk/rustdesk'
     # GitHub release tag and sha256 of the file setup installs. A repo not listed (e.g. your own fork) gets its latest release.
     pinned = @{

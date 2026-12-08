@@ -440,7 +440,9 @@ public static class ConsolePad
             {
                 // NuvioDeck asks again when its box gets focus back from the keyboard: not straight after closing
                 bool open = (down & START) != 0 && (b & L3) != 0 || kb.OpenAsked && (DateTime.Now - closed).TotalSeconds > 2; kb.OpenAsked = false;
-                if (listenUntil > DateTime.MinValue && ((down & R3) != 0 && (b & L3) == 0 || DateTime.Now > listenUntil)) { Voice(); listenUntil = DateTime.MinValue; }
+                bool r3 = (down & R3) != 0 && (b & L3) == 0;
+                if (listenUntil > DateTime.MinValue && (r3 || DateTime.Now > listenUntil)) { Voice(); listenUntil = DateTime.MinValue; }
+                else if (r3 && InFront("NuvioDeck") && Voice()) listenUntil = DateTime.Now.AddSeconds(60);   // its own keyboard has no voice key
                 if (spotify && (b & L3) == 0)
                 {
                     if ((down & START) != 0) wantCard = !wantCard;
