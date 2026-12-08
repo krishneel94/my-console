@@ -15,7 +15,8 @@ foreach ($vp in $vids) {
     }
 }
 & $cli --cloak-on | Out-Null
-# A PlayStation pad's own speaker and mic (over USB, or through DS4Windows 5) show up as sound devices, and Windows
-# can switch the sound to the pad when it connects; keep them off so the sound stays on the TV.
-Get-PnpDevice -Class AudioEndpoint -PresentOnly -ErrorAction SilentlyContinue | Where-Object { $_.FriendlyName -match 'DualSense|Wireless Controller' -and $_.Status -eq 'OK' } |
+# A PlayStation pad's own speaker (over USB, or through DS4Windows 5) shows up as a sound device, and Windows can
+# switch the sound to the pad when it connects; keep it off so the sound stays on the TV. Its mic stays on.
+Get-PnpDevice -Class AudioEndpoint -PresentOnly -ErrorAction SilentlyContinue |
+    Where-Object { $_.FriendlyName -match 'DualSense|Wireless Controller' -and $_.InstanceId -like 'SWD\MMDEVAPI\{0.0.0.*' -and $_.Status -eq 'OK' } |
     ForEach-Object { Disable-PnpDevice -InstanceId $_.InstanceId -Confirm:$false; "sound off $($_.FriendlyName)" }
