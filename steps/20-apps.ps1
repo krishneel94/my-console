@@ -100,6 +100,28 @@ Step 'Voice typing (Handy)' {
         if (-not (Test-Path $exe)) { throw 'Handy did not install' }
         Changed
     }
+    $repo, $file, $rev, $sha = $Cfg.handy_model
+    $hub = "$($User.Profile)\.cache\huggingface\hub\models--$($repo -replace '/', '--')"
+    $model = "$hub\snapshots\$rev\$file"
+    if (-not (Test-Path $model)) {
+        New-Item -ItemType Directory (Split-Path $model), "$hub\refs" -Force | Out-Null
+        Move-Item (Get-Download "https://huggingface.co/$repo/resolve/$rev/$file" $file $sha) $model
+        [IO.File]::WriteAllText("$hub\refs\main", $rev); Changed
+    }
+    # Without these Handy opens its first-run or What's New window over Playnite
+    $want = @{ selected_model = "$repo/$file"; onboarding_completed = $true; start_hidden = $true; show_whats_new_on_update = $false }
+    $mic = Get-PnpDevice -Class AudioEndpoint -PresentOnly -ErrorAction SilentlyContinue |
+        Where-Object { $_.FriendlyName -match 'DualSense' -and $_.InstanceId -like 'SWD\MMDEVAPI\{0.0.1.*' } | Select-Object -First 1
+    if ($mic) { $want.selected_microphone = $mic.FriendlyName }
+    $store = "$Roaming\com.pais.handy\settings_store.json"
+    $json = if (Test-Path $store) { Get-Content $store -Raw -Encoding UTF8 | ConvertFrom-Json } else { [pscustomobject]@{ settings = [pscustomobject]@{} } }
+    $diff = @($want.Keys | Where-Object { $json.settings.$_ -ne $want[$_] })
+    if ($diff) {
+        Stop-App handy   # it would write its own copy back
+        foreach ($k in $diff) { $json.settings | Add-Member $k $want[$k] -Force }
+        New-Item -ItemType Directory (Split-Path $store) -Force | Out-Null
+        [IO.File]::WriteAllText($store, ($json | ConvertTo-Json -Depth 10)); Changed
+    }
     Set-LogonTask 'Handy' $exe '--start-hidden' 15
 }
 
