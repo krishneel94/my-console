@@ -432,7 +432,7 @@ public static class ConsolePad
             if (!kb.Visible)
             {
                 // NuvioDeck asks again when its box gets focus back from the keyboard: not straight after closing
-                bool open = (down & START) != 0 && (b & L3) != 0 || kb.OpenAsked && (DateTime.Now - closed).TotalSeconds > 2; kb.OpenAsked = false;
+                bool open = (down & START) != 0 && (b & L3) != 0 || kb.OpenAsked && (DateTime.Now - closed).TotalSeconds > (kb.Direct ? 0.3 : 2); kb.OpenAsked = false;
                 if (spotify && (b & L3) == 0)
                 {
                     if ((down & START) != 0) wantCard = !wantCard;
@@ -470,7 +470,7 @@ public static class ConsolePad
             if ((down & LB) != 0) send = () => Press(0x25); if ((down & RB) != 0) send = () => Press(0x27);
             if ((down & LT) != 0) kb.ToggleShift(); if ((down & RT) != 0) kb.ToggleSymbols();
             if ((down & START) != 0) { send = () => { close(); Thread.Sleep(40); Press(0x0D); }; finish = true; }
-            else if ((down & (B | BACK)) != 0) { send = close; finish = true; }
+            else if ((down & (B | BACK)) != 0) { send = () => { close(); if (kb.Direct) Press(0x1B); }; finish = true; }   // Esc tells NuvioDeck its keyboard closed, or its next tap on the box is lost
             // done once the buttons are let go: the app (or JoyXoff for it) would take a button still held down as its own
             // queued, so rolling from one button to the next while typing fast loses nothing
             if (send != null) pending.Add(new KeyValuePair<Action, bool>(send, finish));
