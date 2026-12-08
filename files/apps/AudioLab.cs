@@ -300,9 +300,9 @@ static class Audio
 
 static class Setup
 {
-    public const string Dir = @"C:\ProgramData\AudioLab";
+    public static string Dir = @"C:\ProgramData\AudioLab";
     const string Keeper = @"C:\ProgramData\SurroundKeeper";
-    const string EapoConfig = @"C:\Program Files\EqualizerAPO\config\config.txt";
+    public static string EapoConfig = @"C:\Program Files\EqualizerAPO\config\config.txt";   // tests point these two elsewhere
     public static string TvMatch() { try { var t = File.ReadAllText(Path.Combine(Dir, "output.txt")).Trim(); return t.Length > 0 ? t : "SAMSUNG"; } catch { return "SAMSUNG"; } }
     public static string Apply()
     {
@@ -356,6 +356,7 @@ static class Setup
     // The watcher (--watch) keeps this up to date: while an app plays its own surround mix the upmix steps aside,
     // because copying the front pair into the centre would lay music and effects over the dialogue.
     public static bool SurroundMode;
+    public static Func<bool> Sides = Audio.HasSides;
     public static string SaveUpmix(Dictionary<string, double> u)
     {
         try
@@ -365,7 +366,7 @@ static class Setup
             Func<string, double> g = k => Math.Pow(10, u[k] / 20.0);
             Func<double, string> f = x => x.ToString("0.###", CultureInfo.InvariantCulture);
             double c = 0.42 * g("center"), s = 0.42 * g("surround"), sx = 0.30 * g("surround"), r = 0.30 * g("surround"), rx = 0.22 * g("surround"), b = 0.22 * g("sub");
-            bool sides = Audio.HasSides();
+            bool sides = Sides();
             if (!sides) { r = Math.Sqrt(r * r + s * s); rx = Math.Sqrt(rx * rx + sx * sx); }   // 5.1: the surround pair takes the side share too (same power)
             // Windows hands every stream over already in the output's 7.1 layout, so the upmix can't single out stereo:
             // it adds to whatever the stream has. Movies sent as passthrough (Kodi, NuvioDeck) skip it entirely.
