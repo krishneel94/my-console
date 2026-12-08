@@ -69,7 +69,7 @@
         'JosefNemec/Playnite'  = '10.65', '99959aabf2feae11c71b8a4dbd4286f01071ed2a865b02f3c069974acf8244f1'
         'hbashton/DS4Windows'  = 'VIIPERRC4.6.7', 'b0b451c6497a34f1300792ae493f83d2b06229da6e4e53dd2bf163ccbf8c896c'
         'nefarius/HidHide'     = 'v1.5.230.0', 'f4bbbcb82e6258641b887c74bc81c4c5f66e4aa811808dfc304347687b7605f6'
-        'kllakm/NuvioDeck'     = 'v0.1.36', 'cf9004b99bb0eab3d955e5bfdf9f4595c911c082aa6c9658cf098b49f6a5663a'
+        'kllakm/NuvioDeck'     = 'v0.1.38', '70d4aff1ac6189efd2fc38144dc5dceb4a042d6cccf42af28e9de87b4a4b9137'
         'shy1132/VacuumTube'   = 'v2.1.1', 'bb9299b7712a2d1d32c02e1165e3a6776cfa2e80dfa05e098049892decac7b1d'
         'rustdesk/rustdesk'    = '1.4.9', 'eaedeb0088e687bf46f7c46a9c6ea5493ce51f3134dfd6acbedb47b5b9136274'
     }
