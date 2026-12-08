@@ -41,14 +41,22 @@ Step 'Photo screensaver (Google Photos album)' {
 Step 'Spotify' {
     if (-not $Cfg.spotify) { Skip 'off'; return }
     $exe = "$Roaming\Spotify\Spotify.exe"
-    if (Test-Path $exe) { return }
-    $setup = Get-Download 'https://download.scdn.co/SpotifySetup.exe' 'SpotifySetup.exe' -Signer 'Spotify'
-    Invoke-AsUser $setup '/silent' 300 | Out-Null     # per-user install; it refuses to run elevated
-    $t = 0; while (-not (Test-Path $exe) -and $t -lt 120) { Start-Sleep 5; $t += 5 }
-    if (-not (Test-Path $exe)) { throw 'Spotify did not install' }
-    Stop-App Spotify      # launched from Playnite, not at sign-in
-    Use-UserHive { param($U) if ((Get-ItemProperty "$U\Software\Microsoft\Windows\CurrentVersion\Run" -ErrorAction SilentlyContinue).Spotify) { Remove-ItemProperty "$U\Software\Microsoft\Windows\CurrentVersion\Run" -Name Spotify } }
-    Changed
+    if (-not (Test-Path $exe)) {
+        $setup = Get-Download 'https://download.scdn.co/SpotifySetup.exe' 'SpotifySetup.exe' -Signer 'Spotify'
+        Invoke-AsUser $setup '/silent' 300 | Out-Null     # per-user install; it refuses to run elevated
+        $t = 0; while (-not (Test-Path $exe) -and $t -lt 120) { Start-Sleep 5; $t += 5 }
+        if (-not (Test-Path $exe)) { throw 'Spotify did not install' }
+        Stop-App Spotify      # launched from Playnite, not at sign-in
+        Changed
+    }
+    # Spotify adds itself back to sign-in each time it opens, then pops up over Playnite. Switch it off where
+    # Task Manager's Startup tab does, which Spotify leaves alone.
+    Use-UserHive { param($U)
+        $k = "$U\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"
+        if (-not (Test-Path $k)) { New-Item $k -Force | Out-Null }
+        $cur = (Get-ItemProperty $k -Name Spotify -ErrorAction SilentlyContinue).Spotify
+        if (-not $cur -or $cur[0] -ne 3) { Set-ItemProperty $k -Name Spotify -Value ([byte[]](3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)) -Type Binary; Changed }
+    }
 }
 
 Step 'On-screen keyboard (L3+Start) and Spotify button card' {
@@ -88,6 +96,41 @@ Step 'YouTube (VacuumTube, the TV interface)' {
     if (-not (Get-NetFirewallApplicationFilter -Program $exe -ErrorAction SilentlyContinue)) {
         New-NetFirewallRule -DisplayName 'VacuumTube (my-console)' -Direction Inbound -Program $exe -Action Allow -Profile Private | Out-Null; Changed
     }
+}
+
+Step 'Voice typing (Handy)' {
+    # The keyboard's voice key starts and stops it; it types what you say into the app's box, all on this PC
+    if (-not ($Cfg.voice_typing -and $Cfg.keyboard)) { Skip 'off'; return }
+    $exe = "$Local\Handy\handy.exe"
+    if (-not (Test-Path $exe)) {
+        $a = Get-GitHubAsset $Cfg.handy_repo '^Handy_[\d.]+_x64-setup\.exe$'
+        Invoke-AsUser (Get-Download $a.Url $a.Name $a.Sha256) '/S' 300 | Out-Null   # per-user install
+        if (-not (Test-Path $exe)) { throw 'Handy did not install' }
+        Changed
+    }
+    $repo, $file, $rev, $sha = $Cfg.handy_model
+    $hub = "$($User.Profile)\.cache\huggingface\hub\models--$($repo -replace '/', '--')"
+    $model = "$hub\snapshots\$rev\$file"
+    if (-not (Test-Path $model)) {
+        New-Item -ItemType Directory (Split-Path $model), "$hub\refs" -Force | Out-Null
+        Move-Item (Get-Download "https://huggingface.co/$repo/resolve/$rev/$file" $file $sha) $model
+        [IO.File]::WriteAllText("$hub\refs\main", $rev); Changed
+    }
+    # Without these Handy opens its first-run or What's New window over Playnite
+    $want = @{ selected_model = "$repo/$file"; onboarding_completed = $true; start_hidden = $true; show_whats_new_on_update = $false }
+    $mic = Get-PnpDevice -Class AudioEndpoint -PresentOnly -ErrorAction SilentlyContinue |
+        Where-Object { $_.FriendlyName -match 'DualSense' -and $_.InstanceId -like 'SWD\MMDEVAPI\{0.0.1.*' } | Select-Object -First 1
+    if ($mic) { $want.selected_microphone = $mic.FriendlyName }
+    $store = "$Roaming\com.pais.handy\settings_store.json"
+    $json = if (Test-Path $store) { Get-Content $store -Raw -Encoding UTF8 | ConvertFrom-Json } else { [pscustomobject]@{ settings = [pscustomobject]@{} } }
+    $diff = @($want.Keys | Where-Object { $json.settings.$_ -ne $want[$_] })
+    if ($diff) {
+        Stop-App handy   # it would write its own copy back
+        foreach ($k in $diff) { $json.settings | Add-Member $k $want[$k] -Force }
+        New-Item -ItemType Directory (Split-Path $store) -Force | Out-Null
+        [IO.File]::WriteAllText($store, ($json | ConvertTo-Json -Depth 10)); Changed
+    }
+    Set-LogonTask 'Handy' $exe '--start-hidden' 15
 }
 
 Step 'Remove Edge Game Assist' {
