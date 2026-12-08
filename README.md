@@ -193,6 +193,10 @@ there too, for example `"sleep_minutes": 60` or `"spotify": false`.
 - **Moving from another PC:** run `tools\capture.ps1` there in an admin PowerShell and give setup the `.tgz` it
   writes. That file holds your sign-ins, so keep it private.
 
+- **Menu sounds:** to use a sound pack instead of my-console's own, put its files in `assets\sounds` or set
+  `"menu_sounds"` to a folder or an https link to a .zip. Name the files `navigation` (moving), `activation`
+  (selecting) and `CloseAdditionalView` (going back), as .wav, .ogg, .mp3 or .flac.
+
 ## Update
 
 Open Playnite > Utilities > **Update my-console**. It installs the newest release, keeps your answers and your
@@ -254,7 +258,6 @@ my-console installs and builds on these projects:
 - [Equalizer APO](https://sourceforge.net/projects/equalizerapo/) by Jonas Thedering
 - [HackBGRT](https://github.com/Metabolix/HackBGRT) by Metabolix, [ViVeTool](https://github.com/thebookisclosed/ViVe)
   by thebookisclosed, and Windows Update Blocker by [Sordum](https://www.sordum.org)
-- [Kenney](https://kenney.nl)'s Interface Sounds (CC0), for the menu sounds
 - [RustDesk](https://github.com/rustdesk/rustdesk), [Kodi](https://kodi.tv) and Spotify
 
 Building and releasing are covered in [CONTRIBUTING.md](CONTRIBUTING.md).
