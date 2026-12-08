@@ -18,8 +18,8 @@ using System.Windows.Forms;
 // Each key on the bottom row shows the button that also does it (X backspace, Y space, LB/RB cursor, LT shift, twice
 // for caps lock, RT symbols, B done, Start enter); A presses the key under the cursor.
 // With --spotify it also shows Spotify's button card, and Y or View in Spotify opens the keyboard in its search box.
-// PS (DS4Windows sends it as F24, a key nothing else uses, so Windows' own Guide handling stays out of it) switches apps like a console: a tap goes back to the previous
-// app; held, it shows the open apps, Left/Right (D-pad or stick) pick one, and letting go, or A, switches; B cancels.
+// PS (DS4Windows sends it as F24, a key nothing else uses, so Windows' own Guide handling stays out of it) shows the open apps: Left/Right (D-pad or
+// stick) pick one, PS again or A switches, B cancels. Holding PS, picking and letting go also switches.
 class Keyboard : Form
 {
     static readonly string[] Letters = { "1234567890", "qwertyuiop", "asdfghjkl'", "zxcvbnm,.-" };
@@ -498,19 +498,20 @@ public static class ConsolePad
             }
             if (used && DateTime.Now >= nextPoke) { StillHere(); nextPoke = DateTime.Now.AddSeconds(30); }
             ushort down = (ushort)(b & ~last); last = b;
-            // the app switcher: shown once PS is held a moment, so a tap just goes back to the previous app
-            if (guide && !guideWas && !kb.Visible) { swFrom = GetForegroundWindow(); sw.List(swFrom); guideAt = DateTime.Now; moved = false; swHeld = 0; }
+            // the app switcher: PS opens it, Left/Right picks, PS again or Cross switches, Circle cancels.
+            // Holding PS works too: move while holding and let go to switch. PS twice is the previous app.
+            bool opened = false;
+            if (guide && !guideWas && guideAt == DateTime.MinValue && !kb.Visible) { swFrom = GetForegroundWindow(); sw.List(swFrom); guideAt = DateTime.Now; moved = false; swHeld = 0; opened = true; }
             if (guideAt != DateTime.MinValue)
             {
                 ushort sdir = (ushort)(b & (LEFT | RIGHT)); if (lx < -16000) sdir |= LEFT; if (lx > 16000) sdir |= RIGHT;
                 bool step = false;
                 if (sdir != swHeld) { swHeld = sdir; swRepeat = DateTime.Now.AddMilliseconds(350); step = sdir != 0; }
                 else if (sdir != 0 && DateTime.Now >= swRepeat) { swRepeat = DateTime.Now.AddMilliseconds(150); step = true; }
-                if (step) { sw.Step((sdir & LEFT) != 0 ? -1 : 1); moved = true; }
-                bool tap = !guide && guideWas && !moved && (DateTime.Now - guideAt).TotalMilliseconds < 250;
-                if (!sw.Visible && !tap && (moved || (DateTime.Now - guideAt).TotalMilliseconds >= 250) && sw.Apps.Count > 0) { sw.Show(); sw.Redraw(); Front(sw.Handle); }
+                if (step) { sw.Step((sdir & LEFT) != 0 ? -1 : 1); if (guide) moved = true; }
+                if (!sw.Visible && sw.Apps.Count > 0) { sw.Show(); sw.Redraw(); Front(sw.Handle); }
                 IntPtr pick = sw.Apps.Count > 0 ? sw.Apps[sw.Sel].Window : IntPtr.Zero;
-                if (!guide && guideWas || (down & A) != 0) { switchTo(pick); guideAt = DateTime.MinValue; }
+                if (guide && !guideWas && !opened || !guide && guideWas && moved || (down & A) != 0) { switchTo(pick); guideAt = DateTime.MinValue; }
                 else if ((down & B) != 0) { switchTo(swFrom); guideAt = DateTime.MinValue; }
                 guideWas = guide; continue;   // the pad belongs to the switcher while it's up
             }
