@@ -116,6 +116,9 @@ library as a grid.
 **Utilities** has the tools:
 
 - **Audio Lab**: a test sound per speaker, a live map of what each app is sending, upmix presets and an equalizer.
+  Its room check measures the sound at your seat with any mic, such as a USB mic or a headset, and
+  saves the results as a .csv. It also tries a few centre delays: some soundbars' centre runs ahead of left and right,
+  which cancels the upmix around 250 Hz, and it keeps the setting that fixes that.
 - **Display**: HDR on or off, SDR brightness in HDR, refresh rate and resolution. A mode change reverts after 15
   seconds unless you keep it.
 - **Bluetooth**: pair, connect and forget headphones, speakers and pads.
