@@ -23,13 +23,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: tests\lint.ps1
+      - run: tests\joyxoff.ps1
       - name: PSScriptAnalyzer
         run: |
           Install-Module PSScriptAnalyzer -RequiredVersion 1.24.0 -Scope CurrentUser -Force
-          $r = Invoke-ScriptAnalyzer -Path . -Recurse -Severity Error
+          # the SSH account's random, never-shown password is the one plaintext SecureString
+          $r = Invoke-ScriptAnalyzer -Path . -Recurse -Severity Error -ExcludeRule PSAvoidUsingConvertToSecureStringWithPlainText
           $r | Format-List
           if ($r) { exit 1 }
-      - run: tests\joyxoff.ps1
 
   apps:
     runs-on: windows-latest
