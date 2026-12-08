@@ -102,12 +102,13 @@ function ConvertTo-Joyx([string[]]$Lines) {
 
 # JoyXoff reads its profiles when it starts: restart its window as whoever ran it, the way it was started.
 function Restart-JoyXoff {
-    $p = Get-CimInstance Win32_Process -Filter "Name='Joyxoff.exe'" | Select-Object -First 1
+    $exe = "${env:ProgramFiles(x86)}\Joyxoff\Joyxoff.exe"
+    $p = Get-CimInstance Win32_Process -Filter "Name='Joyxoff.exe'" | Where-Object ExecutablePath -eq $exe | Select-Object -First 1
     $user = (Get-CimInstance Win32_ComputerSystem).UserName   # whoever is signed in at the TV
     if (-not ($p -and $user)) { return }
     $arguments = $p.CommandLine -replace '^\s*("[^"]*"|\S+)\s*'
     Stop-Process -Id $p.ProcessId -Force; Start-Sleep 1
-    $act = if ($arguments) { New-ScheduledTaskAction -Execute $p.ExecutablePath -Argument $arguments } else { New-ScheduledTaskAction -Execute $p.ExecutablePath }
+    $act = if ($arguments) { New-ScheduledTaskAction -Execute $exe -Argument $arguments } else { New-ScheduledTaskAction -Execute $exe }
     # not as the old copy's owner: once a SYSTEM copy existed, it stayed in session 0, where its keys and mouse reach no app
     $who = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Highest
     Register-ScheduledTask 'JoyXoff restart' -Action $act -Principal $who -Force | Out-Null
