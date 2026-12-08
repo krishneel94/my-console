@@ -167,7 +167,7 @@ Buttons are named the Xbox way. On a PlayStation pad, A is Cross, B is Circle, X
 |---|---|
 | Playnite | X starts a tile, A opens its details, Y searches, B goes back. |
 | Any app | JoyXoff: left stick moves the pointer, A clicks, B goes back. |
-| Any app | L3+Start opens the on-screen keyboard (except in Kodi, which has its own). It types straight into the app's text box, so you can fix what's already there: A types, X is Backspace, Y adds a space, LB/RB move the cursor, LT is Shift (twice for Caps Lock), RT switches to symbols, Start presses Enter and closes it, B closes it. The bottom row also has Tab and Paste. L3+X opens JoyXoff's keyboard, which also works on the sign-in screen. |
+| Any app | L3+Start opens the on-screen keyboard (except in Kodi, which has its own). It types straight into the app's text box, so you can fix what's already there: A types, X is Backspace, Y adds a space, LB/RB move the cursor, LT is Shift (twice for Caps Lock), RT switches to symbols, Start presses Enter and closes it, B closes it. The bottom row also has Tab and Paste. R3 (or the voice key) closes it and starts voice typing: talk, then press R3 again and your words are typed into the box. It runs offline with [Handy](https://github.com/cjpais/Handy) and needs a microphone, such as the pad's. L3+X opens JoyXoff's keyboard, which also works on the sign-in screen. |
 | NuvioDeck | Y searches. In the player, X opens audio tracks and Y opens subtitles. |
 | YouTube | VacuumTube reads the controller itself. Mute (Alt+F4) closes it. |
 | Kodi | A selects, B goes back. During a video, X opens the menu for audio and subtitles. |
@@ -255,6 +255,7 @@ my-console installs and builds on these projects:
 - [DS4Windows](https://github.com/hbashton/DS4Windows) (hbashton's version 5, with VIIPER), and
   [HidHide](https://github.com/nefarius/HidHide) by Nefarius
 - [VacuumTube](https://github.com/shy1132/VacuumTube) by shy1132
+- [Handy](https://github.com/cjpais/Handy) by cjpais (offline speech to text)
 - [Equalizer APO](https://sourceforge.net/projects/equalizerapo/) by Jonas Thedering
 - [HackBGRT](https://github.com/Metabolix/HackBGRT) by Metabolix, [ViVeTool](https://github.com/thebookisclosed/ViVe)
   by thebookisclosed, and Windows Update Blocker by [Sordum](https://www.sordum.org)

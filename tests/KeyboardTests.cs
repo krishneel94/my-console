@@ -23,9 +23,9 @@ static class KeyboardTests
         kb.Step(-1, 0); Eq("1", kb.Current, "up to the number row");
         kb.Step(-1, 0); Eq("shift", kb.Current, "up from the top wraps to the bottom row");
         kb.Step(0, 4); Eq("space", kb.Current, "bottom row: space");
-        kb.Step(-1, 0); Eq("b", kb.Current, "up from space lands above its middle");
+        kb.Step(-1, 0); Eq("v", kb.Current, "up from space lands above its middle");
         kb.Step(1, 0); Eq("space", kb.Current, "and back down");
-        kb.Step(1, 0); Eq("5", kb.Current, "down from space wraps to the top row");
+        kb.Step(1, 0); Eq("4", kb.Current, "down from space wraps to the top row");
 
         foreach (var mode in new[] { "letters", "caps", "symbols" })
         {
