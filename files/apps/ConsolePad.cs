@@ -16,7 +16,8 @@ using System.Windows.Forms;
 // up). Elsewhere the keyboard holds focus, so JoyXoff switches to its empty profile (files\joyxoff\console-keyboard.txt)
 // and leaves the pad to it, and it hands focus back to the app for each key press.
 // Each key on the bottom row shows the button that also does it (X backspace, Y space, LB/RB cursor, LT shift, twice
-// for caps lock, RT symbols, B done, Start enter); A presses the key under the cursor.
+// for caps lock, RT symbols, R3 voice typing, B done, Start enter); A presses the key under the cursor.
+// Voice typing uses Handy (offline speech to text) when it's installed, else Windows' own (Win+H); R3 again stops it.
 // With --spotify it also shows Spotify's button card, and Y or View in Spotify opens the keyboard in its search box.
 class Keyboard : Form
 {
@@ -24,9 +25,9 @@ class Keyboard : Form
     static readonly string[] Shifted = { "!@#$%^&*()", "QWERTYUIOP", "ASDFGHJKL\"", "ZXCVBNM<>_" };
     static readonly string[] Symbols = { "1234567890", "@#$%&*-+=/", "!?:;\"'()_\\", "~`^|<>[]{}" };
     // bottom row: each key shows the button that also does it, so there's no separate list of shortcuts
-    static readonly string[] Specials = { "shift", "&123", "\u2190", "\u2192", "space", "backspace", "tab", "paste", "done", "enter" };
-    static readonly string[] Buttons = { "LT", "RT", "LB", "RB", "Y", "X", null, null, "B", "Start" };
-    static readonly float[] Widths = { 1.5f, 1.5f, 1.1f, 1.1f, 2.2f, 2.0f, 1, 1.1f, 1.5f, 1.9f };
+    static readonly string[] Specials = { "shift", "&123", "\u2190", "\u2192", "space", "backspace", "tab", "paste", "voice", "done", "enter" };
+    static readonly string[] Buttons = { "LT", "RT", "LB", "RB", "Y", "X", null, null, "R3", "B", "Start" };
+    static readonly float[] Widths = { 1.5f, 1.5f, 1.1f, 1.1f, 2.2f, 2.0f, 1, 1.1f, 1.7f, 1.5f, 1.9f };
     public int Row, Col, Shift;   // Shift: 0 off, 1 next letter, 2 caps lock
     public bool Sym;
     DateTime shiftAt;
@@ -350,9 +351,9 @@ public static class ConsolePad
     [StructLayout(LayoutKind.Sequential)] struct KEYBDINPUT { public ushort vk, scan; public uint flags, time; public IntPtr extra; }
     [StructLayout(LayoutKind.Explicit)] struct INPUT { [FieldOffset(0)] public uint type; [FieldOffset(8)] public MOUSEINPUT mi; [FieldOffset(8)] public KEYBDINPUT ki; }
 
-    const ushort UP = 0x1, DOWN = 0x2, LEFT = 0x4, RIGHT = 0x8, START = 0x10, BACK = 0x20, L3 = 0x40, LB = 0x100, RB = 0x200, A = 0x1000, B = 0x2000, X = 0x4000, Y = 0x8000;
+    const ushort UP = 0x1, DOWN = 0x2, LEFT = 0x4, RIGHT = 0x8, START = 0x10, BACK = 0x20, L3 = 0x40, R3 = 0x80, LB = 0x100, RB = 0x200, A = 0x1000, B = 0x2000, X = 0x4000, Y = 0x8000;
     const ushort LT = 0x400, RT = 0x800;   // triggers, as spare bits (XInputGetState leaves these two unused)
-    const ushort VK_CTRL = 0x11;
+    const ushort VK_CTRL = 0x11, VK_WIN = 0x5B;
     static readonly int Size = Marshal.SizeOf(typeof(INPUT));
 
     static void Type(char ch)
@@ -402,6 +403,12 @@ public static class ConsolePad
         }
         catch { return false; }
     }
+    static readonly string Handy = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData) + @"\Handy\handy.exe";
+    static bool Voice()   // starts or stops dictation into the app in front; true if it's Handy's (which needs stopping)
+    {
+        if (!System.IO.File.Exists(Handy)) { Press(0x48, VK_WIN); return false; }
+        Process.Start(Handy, "--toggle-transcription"); return true;
+    }
     // Windows only lets the app in front hand over focus; joining its input queue for a moment makes this process count.
     static void Front(IntPtr h)
     {
@@ -418,7 +425,7 @@ public static class ConsolePad
         var card = new Card(); card.CreateControl(); var badge = new BatteryBadge(); badge.CreateControl(); bool playnite = false; DateTime nextAsk = DateTime.MinValue, badgeUntil = DateTime.MinValue;
         altF4Hook = OnKey; SetWindowsHookEx(13, altF4Hook, GetModuleHandle(null), 0);   // WH_KEYBOARD_LL
         IntPtr target = IntPtr.Zero; var pending = new List<KeyValuePair<Action, bool>>(); ushort last = 0, held = 0; DateTime repeat = DateTime.MaxValue, nextPoke = DateTime.MinValue; int frame = 0;
-        DateTime closed = DateTime.MinValue;
+        DateTime closed = DateTime.MinValue, listenUntil = DateTime.MinValue;   // Handy listening (it doesn't stop by itself)
         var toast = new Toast(); toast.CreateControl(); int pads = -1, toastSlot = -1; DateTime toastUntil = DateTime.MinValue; var lowSaid = new HashSet<int>();
         Action<string, int> say = (text, slot) => { toast.Say(text, null); toastSlot = slot; toastUntil = DateTime.Now.AddSeconds(4); };
         Action close = () => { if (!kb.Direct) SetForegroundWindow(target); kb.Hide(); closed = DateTime.Now; };
@@ -469,6 +476,9 @@ public static class ConsolePad
             {
                 // NuvioDeck asks again when its box gets focus back from the keyboard: not straight after closing
                 bool open = (down & START) != 0 && (b & L3) != 0 || kb.OpenAsked && (DateTime.Now - closed).TotalSeconds > 2; kb.OpenAsked = false;
+                bool r3 = (down & R3) != 0 && (b & L3) == 0;
+                if (listenUntil > DateTime.MinValue && (r3 || DateTime.Now > listenUntil)) { Voice(); listenUntil = DateTime.MinValue; }
+                else if (r3 && InFront("NuvioDeck") && Voice()) listenUntil = DateTime.Now.AddSeconds(60);   // its own keyboard has no voice key
                 if (spotify && (b & L3) == 0)
                 {
                     if ((down & START) != 0) wantCard = !wantCard;
@@ -497,7 +507,7 @@ public static class ConsolePad
                 if (k == "space") send = () => Press(0x20); else if (k == "backspace") send = () => Press(0x08);
                 else if (k == "\u2190") send = () => Press(0x25); else if (k == "\u2192") send = () => Press(0x27);
                 else if (k == "tab") send = () => Press(0x09); else if (k == "paste") send = () => Press(0x56, VK_CTRL);
-                else if (k == "enter") down |= START; else if (k == "done") down |= B;
+                else if (k == "enter") down |= START; else if (k == "voice") down |= R3; else if (k == "done") down |= B;
                 else if (k == "shift") kb.ToggleShift(); else if (k == "&123") kb.ToggleSymbols();
                 else { send = () => Type(k[0]); kb.Typed(); }
             }
@@ -506,6 +516,7 @@ public static class ConsolePad
             if ((down & LB) != 0) send = () => Press(0x25); if ((down & RB) != 0) send = () => Press(0x27);
             if ((down & LT) != 0) kb.ToggleShift(); if ((down & RT) != 0) kb.ToggleSymbols();
             if ((down & START) != 0) { send = () => { close(); Thread.Sleep(40); Press(0x0D); }; finish = true; }
+            else if ((down & R3) != 0) { send = () => { close(); Thread.Sleep(80); if (Voice()) listenUntil = DateTime.Now.AddSeconds(60); }; finish = true; }
             else if ((down & (B | BACK)) != 0) { send = close; finish = true; }
             // done once the buttons are let go: the app (or JoyXoff for it) would take a button still held down as its own
             // queued, so rolling from one button to the next while typing fast loses nothing

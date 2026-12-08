@@ -98,6 +98,41 @@ Step 'YouTube (VacuumTube, the TV interface)' {
     }
 }
 
+Step 'Voice typing (Handy)' {
+    # The keyboard's voice key starts and stops it; it types what you say into the app's box, all on this PC
+    if (-not ($Cfg.voice_typing -and $Cfg.keyboard)) { Skip 'off'; return }
+    $exe = "$Local\Handy\handy.exe"
+    if (-not (Test-Path $exe)) {
+        $a = Get-GitHubAsset $Cfg.handy_repo '^Handy_[\d.]+_x64-setup\.exe$'
+        Invoke-AsUser (Get-Download $a.Url $a.Name $a.Sha256) '/S' 300 | Out-Null   # per-user install
+        if (-not (Test-Path $exe)) { throw 'Handy did not install' }
+        Changed
+    }
+    $repo, $file, $rev, $sha = $Cfg.handy_model
+    $hub = "$($User.Profile)\.cache\huggingface\hub\models--$($repo -replace '/', '--')"
+    $model = "$hub\snapshots\$rev\$file"
+    if (-not (Test-Path $model)) {
+        New-Item -ItemType Directory (Split-Path $model), "$hub\refs" -Force | Out-Null
+        Move-Item (Get-Download "https://huggingface.co/$repo/resolve/$rev/$file" $file $sha) $model
+        [IO.File]::WriteAllText("$hub\refs\main", $rev); Changed
+    }
+    # Without these Handy opens its first-run or What's New window over Playnite
+    $want = @{ selected_model = "$repo/$file"; onboarding_completed = $true; start_hidden = $true; show_whats_new_on_update = $false }
+    $mic = Get-PnpDevice -Class AudioEndpoint -PresentOnly -ErrorAction SilentlyContinue |
+        Where-Object { $_.FriendlyName -match 'DualSense' -and $_.InstanceId -like 'SWD\MMDEVAPI\{0.0.1.*' } | Select-Object -First 1
+    if ($mic) { $want.selected_microphone = $mic.FriendlyName }
+    $store = "$Roaming\com.pais.handy\settings_store.json"
+    $json = if (Test-Path $store) { Get-Content $store -Raw -Encoding UTF8 | ConvertFrom-Json } else { [pscustomobject]@{ settings = [pscustomobject]@{} } }
+    $diff = @($want.Keys | Where-Object { $json.settings.$_ -ne $want[$_] })
+    if ($diff) {
+        Stop-App handy   # it would write its own copy back
+        foreach ($k in $diff) { $json.settings | Add-Member $k $want[$k] -Force }
+        New-Item -ItemType Directory (Split-Path $store) -Force | Out-Null
+        [IO.File]::WriteAllText($store, ($json | ConvertTo-Json -Depth 10)); Changed
+    }
+    Set-LogonTask 'Handy' $exe '--start-hidden' 15
+}
+
 Step 'Remove Edge Game Assist' {
     # It keeps Edge running in the background, so the YouTube tile's full-screen Edge opens as a normal window behind Playnite
     if (-not $Cfg.remove_edge_game_assist) { Skip 'off'; return }
