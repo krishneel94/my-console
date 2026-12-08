@@ -28,7 +28,7 @@ Step 'Sign in automatically, no password' {
     Set-Reg 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\PasswordLess\Device' DevicePasswordLessBuildVersion 0
     # no sign-in screen after sleep either: waking goes straight back to Playnite
     if ((powercfg /qh SCHEME_CURRENT SUB_NONE CONSOLELOCK | Select-String 'Current AC') -notmatch '0x00000000$') {
-        powercfg /setacvalueindex SCHEME_CURRENT SUB_NONE CONSOLELOCK 0; powercfg /setactive SCHEME_CURRENT; Changed
+        Exec powercfg /setacvalueindex SCHEME_CURRENT SUB_NONE CONSOLELOCK 0; Exec powercfg /setactive SCHEME_CURRENT; Changed
     }
 }
 

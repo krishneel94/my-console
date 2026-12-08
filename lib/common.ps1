@@ -66,6 +66,9 @@ function Get-GitHubAsset([string]$Repo, [string]$Pattern) {
     [pscustomobject]@{ Url = $a.browser_download_url; Name = $a.name; Sha256 = $sha; Version = $r.tag_name }
 }
 
+# Exit codes don't stop a script on their own.
+function Exec { & $args[0] @($args | Select-Object -Skip 1); if ($LASTEXITCODE) { throw "$(Split-Path $args[0] -Leaf) exited with $LASTEXITCODE" } }
+
 function Install-Exe([string]$Path, [string]$Arguments) {
     $p = Start-Process $Path -ArgumentList $Arguments -Wait -PassThru
     if ($p.ExitCode -eq 3010) { $Run.Reboot = $true } elseif ($p.ExitCode -ne 0) { throw "$(Split-Path $Path -Leaf) exited with $($p.ExitCode)" }

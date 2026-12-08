@@ -80,7 +80,9 @@ Step 'HidHide: allow DS4Windows, hide the controllers' {
     $have = (& $hidhideCli --app-list) -join "`n"
     foreach ($a in $apps | Select-Object -Unique) {
         if ((Test-Path $a) -and $have -notmatch [regex]::Escape($a)) {
-            $j = Start-Job { & $using:hidhideCli --app-reg $using:a }; if (-not (Wait-Job $j -Timeout 20)) { Stop-Job $j }; Changed
+            $j = Start-Job { & $using:hidhideCli --app-reg $using:a }; if (-not (Wait-Job $j -Timeout 20)) { Stop-Job $j }
+            if ((& $hidhideCli --app-list) -join "`n" -notmatch [regex]::Escape($a)) { throw "HidHide did not take $a" }
+            Changed
         }
     }
     # Sony and Nintendo pads (or the models hidden on the snapshot PC): DS4Windows reads them, games see its virtual pad.
