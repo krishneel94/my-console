@@ -134,7 +134,8 @@ function Build-CSharp([string]$Src, [string]$Out, [string[]]$Refs = @(), [string
 # A task that starts at the user's sign-in; re-registered when its command changes.
 function Set-LogonTask([string]$Name, [string]$Exe, [string]$Arguments = '', [int]$DelaySec = 0, [switch]$Highest, [string]$WorkDir = '') {
     $cur = Get-ScheduledTask -TaskName $Name -ErrorAction SilentlyContinue
-    if ($cur -and $cur.Actions[0].Execute -eq $Exe -and "$($cur.Actions[0].Arguments)" -eq $Arguments) { return }
+    # a task made by an older setup can carry a time limit that kills a long-running helper (Audio Lab's --watch ran 2 minutes)
+    if ($cur -and $cur.Actions[0].Execute -eq $Exe -and "$($cur.Actions[0].Arguments)" -eq $Arguments -and $cur.Settings.ExecutionTimeLimit -in 'PT0S', '') { return }
     $a = New-ScheduledTaskAction -Execute $Exe -Argument ($(if ($Arguments) { $Arguments } else { ' ' })) -WorkingDirectory ($(if ($WorkDir) { $WorkDir } else { Split-Path $Exe }))
     $t = New-ScheduledTaskTrigger -AtLogOn -User $User.Account
     if ($DelaySec) { $t.Delay = "PT$($DelaySec)S" }

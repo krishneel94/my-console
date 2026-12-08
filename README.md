@@ -175,6 +175,8 @@ Buttons are named the Xbox way. On a PlayStation pad, A is Cross, B is Circle, X
 | Power, Display, Bluetooth, Audio Lab | D-pad picks and changes, A selects, B closes. Restart, shut down and BIOS ask for a second press. |
 | PlayStation pad | Mute closes the app in front, PS switches apps, swiping the touchpad changes volume. The pad turns off after 15 minutes idle; PS wakes it. Its light flashes red at 20% battery. |
 
+When a pad connects, drops or runs low on battery, a small card says so at the top right, without Windows' chime.
+
 With an Xbox pad (`"controller": "xbox"`), setup skips DS4Windows and HidHide. Everything else works through XInput,
 except the PlayStation row above and the battery badge.
 
@@ -190,6 +192,10 @@ there too, for example `"sleep_minutes": 60` or `"spotify": false`.
   `setup.ps1`, keeps your setup in git.
 - **Moving from another PC:** run `tools\capture.ps1` there in an admin PowerShell and give setup the `.tgz` it
   writes. That file holds your sign-ins, so keep it private.
+
+- **Menu sounds:** to use a sound pack instead of my-console's own, put its files in `assets\sounds` or set
+  `"menu_sounds"` to a folder or an https link to a .zip. Name the files `navigation` (moving), `activation`
+  (selecting) and `CloseAdditionalView` (going back), as .wav, .ogg, .mp3 or .flac.
 
 ## Update
 
@@ -252,7 +258,6 @@ my-console installs and builds on these projects:
 - [Equalizer APO](https://sourceforge.net/projects/equalizerapo/) by Jonas Thedering
 - [HackBGRT](https://github.com/Metabolix/HackBGRT) by Metabolix, [ViVeTool](https://github.com/thebookisclosed/ViVe)
   by thebookisclosed, and Windows Update Blocker by [Sordum](https://www.sordum.org)
-- [Kenney](https://kenney.nl)'s Interface Sounds (CC0), for the menu sounds
 - [RustDesk](https://github.com/rustdesk/rustdesk), [Kodi](https://kodi.tv) and Spotify
 
 Building and releasing are covered in [CONTRIBUTING.md](CONTRIBUTING.md).
