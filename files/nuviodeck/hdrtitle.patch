@@ -1,16 +1,16 @@
 diff --git a/composeApp/src/desktopMain/kotlin/com/nuvio/app/features/player/desktop/NativePlayerController.kt b/composeApp/src/desktopMain/kotlin/com/nuvio/app/features/player/desktop/NativePlayerController.kt
-index 0f2f4a2..e1e0629 100644
+index 7d9e36b..3d2453b 100644
 --- a/composeApp/src/desktopMain/kotlin/com/nuvio/app/features/player/desktop/NativePlayerController.kt
 +++ b/composeApp/src/desktopMain/kotlin/com/nuvio/app/features/player/desktop/NativePlayerController.kt
-@@ -762,6 +762,7 @@ internal class NativePlayerController(
-                 log.w { "NativePlayerController: detected debrid error slate (duration=${durationMs}ms)" }
-             }
-             val videoSize = desktopMpvVideoSize { name -> NativePlayerBridge.stringProperty(current, name) }
-+            DesktopHdrTitle.update(!isEnded && NativePlayerBridge.stringProperty(current, "video-params/gamma") in DesktopHdrTitle.hdrGammas)
-             PlayerPlaybackSnapshot(
-                 isLoading = isLoading,
-                 isPlaying = !NativePlayerBridge.isPaused(current) && !isLoading && !isEnded,
-@@ -892,6 +893,7 @@ internal class NativePlayerController(
+@@ -855,6 +855,7 @@ internal class NativePlayerController(
+             log.w { "NativePlayerController: detected debrid error slate (duration=${durationMs}ms)" }
+         }
+         val videoSize = desktopMpvVideoSize { name -> NativePlayerBridge.stringProperty(current, name) }
++        DesktopHdrTitle.update(!isEnded && NativePlayerBridge.stringProperty(current, "video-params/gamma") in DesktopHdrTitle.hdrGammas)
+         fallbackUserAgentHostToRemember?.let { url ->
+             if (!isLoading && videoSize.width > 0) {
+                 fallbackUserAgentHostToRemember = null
+@@ -998,6 +999,7 @@ internal class NativePlayerController(
      }
  
      fun dispose() {
@@ -18,7 +18,7 @@ index 0f2f4a2..e1e0629 100644
          host.resetCursorVisibility()
          val accepted = synchronized(lifecycleLock) {
              if (releaseRequested) {
-@@ -2142,3 +2144,22 @@ private fun String.toJsonString(): String =
+@@ -2286,3 +2288,22 @@ private fun String.toJsonString(): String =
          }
          append('"')
      }
