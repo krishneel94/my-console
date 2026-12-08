@@ -176,7 +176,7 @@ Buttons are named the Xbox way. On a PlayStation pad, A is Cross, B is Circle, X
 | Kodi | A selects, B goes back. During a video, X opens the menu for audio and subtitles. |
 | Spotify | Left stick moves the pointer, A clicks, X plays or pauses, LB/RB skip, LT/RT change volume, Y searches. A card lists these; Start hides it. |
 | Power, Display, Bluetooth, Audio Lab | D-pad picks and changes, A selects, B closes. Restart, shut down and BIOS ask for a second press. |
-| PlayStation pad | Mute closes the app in front, PS switches apps, swiping the touchpad changes volume. Its mic works over Bluetooth, as "Headset Microphone". The pad turns off after 15 minutes idle; PS wakes it. Its light flashes red at 20% battery. |
+| PlayStation pad | Mute closes the app in front. PS shows your open apps: pick one with Left/Right or the left stick, then press PS again or Cross to switch (Circle cancels). Pressing PS twice goes back to the previous app. You can also hold PS, pick, and let go. Swiping the touchpad changes volume. Its mic works over Bluetooth, as "Headset Microphone". The pad turns off after 15 minutes idle; PS wakes it. Its light flashes red at 20% battery. |
 
 When a pad connects, drops or runs low on battery, a small card says so at the top right, without Windows' chime.
 
