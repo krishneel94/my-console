@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
 # Rebuilds a class patch that files/nuviodeck/patch.ps1 swaps into NuvioDeck: files/nuviodeck/hintbar/ (PlayStation
 # glyphs in the hint bar, ControllerHintToolbar.kt) or files/nuviodeck/hdrtitle/ ("HDR" in the window title for Smart
-# HDR Manager, NativePlayerController.kt) or files/nuviodeck/keyboardpad/ (NuvioDeck leaves the controller to
-# my-console's on-screen keyboard while it is up, WindowsControllerService.kt). Rerun when a NuvioDeck release changes that file; bump
+# HDR Manager, NativePlayerController.kt) or files/nuviodeck/focus/ (D-pad focus when a screen's remembered item is gone,
+# ControllerFocusEngine.kt). Rerun when a NuvioDeck release changes that file; bump
 # ND_TAG/ND_COMMIT/ND_JAR_SHA256/KOTLIN_* first.
 #
-#   tools/build-nuviodeck-ps.sh [hintbar|hdrtitle|keyboardpad] # default hintbar; base jars from NUVIODECK_HOST
+#   tools/build-nuviodeck-ps.sh [hintbar|hdrtitle|focus]   # default hintbar; base jars from NUVIODECK_HOST
 #   NUVIODECK_HOST=admin@192.168.1.80 ./build-nuviodeck-ps.sh
 #   NUVIODECK_APP_DIR=/path/to/NuvioDeck/app ./build-nuviodeck-ps.sh   # a local copy of the app\ folder
 #
 # How: a "class patch", not a full Gradle build (that needs the Android SDK, iOS/native toolchains and
 # release secrets). Only one source file changes (files/nuviodeck/<name>.patch), so we
-#   1. take the official v0.1.36 jars (from a PC with v0.1.36 installed; the original backup is used if
+#   1. take the official release jars (from a PC with that version installed; the original backup is used if
 #      that PC already has the patched jar) and check the app jar's sha256,
-#   2. compile the stock v0.1.36 source file with kotlinc 2.4.10 + the Compose plugin
+#   2. compile the stock source file with kotlinc 2.4.10 + the Compose plugin
 #      against those jars and require the result to be byte-identical to the shipped classes,
 #   3. apply the patch, compile again, and swap only that file's classes into a copy of the shipped jar.
 # Everything else in the jar (BuildConfig, keys, resources) stays exactly as released.
@@ -23,17 +23,17 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 repo=$(pwd)
 
-ND_TAG=v0.1.36
-ND_COMMIT=a7531a603b7636a90028b63ec092a37078c9a2db
-ND_JAR_SHA256=d49d3b7caf12b6e8e9b4b7c379800b30cc7032a06f1479a9729fbbe7ac1b81bb   # composeApp-desktop jar in the v0.1.36 MSI
+ND_TAG=v0.1.38
+ND_COMMIT=9dde6142d160b043b1cb681715bd60eae0fe45db
+ND_JAR_SHA256=84f78828a6240f8dd3e0f04a32d67e869f277e4343a2fa579b9bf1c01978a05b   # composeApp-desktop jar in the v0.1.38 MSI
 KOTLIN_VERSION=2.4.10
 KOTLIN_SHA256=473dd66c7a3ef4b182065b3da670466c1bf2773a9dbb0ed8b33a39fe9d4f876d
 NAME=${1:-hintbar}
 case $NAME in
   hintbar)  SRC_FILE=composeApp/src/commonMain/kotlin/com/nuvio/app/controller/ControllerHintToolbar.kt ;;
   hdrtitle) SRC_FILE=composeApp/src/desktopMain/kotlin/com/nuvio/app/features/player/desktop/NativePlayerController.kt ;;
-  keyboardpad) SRC_FILE=composeApp/src/desktopMain/kotlin/com/nuvio/app/controller/WindowsControllerService.kt ;;
-  *) echo "usage: $0 [hintbar|hdrtitle|keyboardpad]" >&2; exit 1 ;;
+  focus)    SRC_FILE=composeApp/src/commonMain/kotlin/com/nuvio/app/controller/ControllerFocusEngine.kt ;;
+  *) echo "usage: $0 [hintbar|hdrtitle|focus]" >&2; exit 1 ;;
 esac
 PATCH=$repo/files/nuviodeck/$NAME.patch
 OUT_DIR=$repo/files/build
@@ -80,7 +80,7 @@ git -C "$SRC" sparse-checkout set --no-cone "/$SRC_FILE" /composeApp/compose_sta
 git -C "$SRC" checkout -q -f "$ND_TAG"
 [ "$(git -C "$SRC" rev-parse HEAD)" = "$ND_COMMIT" ] || die "$ND_TAG does not point at $ND_COMMIT"
 
-# ---- official v0.1.36 jars
+# ---- official release jars
 BASE=$WORK/base-$ND_TAG
 if [ -n "${NUVIODECK_APP_DIR:-}" ]; then
   rm -rf "$BASE"; mkdir -p "$BASE"; cp "$NUVIODECK_APP_DIR"/*.jar "$BASE"/
@@ -127,6 +127,8 @@ jar, d, javap = sys.argv[1:4]
 z = zipfile.ZipFile(jar)
 def members(path):
     out = subprocess.run([javap, '-c', '-p', path], capture_output=True, text=True, check=True).stdout
+    # the release was compiled against an older kotlinx-coroutines; both calls exist in the one it ships
+    out = out.replace('Method kotlinx/coroutines/Job$DefaultImpls.cancel$default', 'InterfaceMethod kotlinx/coroutines/Job.cancel$default')
     return sorted(re.sub(r'#\d+', '#', out).split('\n\n'))
 bad, reordered = [], []
 for root, _, files in os.walk(d):

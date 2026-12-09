@@ -14,13 +14,14 @@
 
     # ---- what to set up
     playnite        = $true
-    keyboard        = $true       # on-screen keyboard on L3+View in every app (JoyXoff's stays on L3+X)
+    keyboard        = $true       # on-screen keyboard on L3+Start (L3+Options on a PlayStation pad) in every app (JoyXoff's stays on L3+X)
     joyxoff         = $true       # mouse and keyboard from the pad in apps (profiles in files\joyxoff)
     joyxoff_version = '3.65.10.1'
     joyxoff_sha256  = 'e43e0efcd63f0b53ce74e4ca2c3bb6dfcd4301b087a1637de7e060a60c923e9a'
     nuviodeck       = $true
     nuviodeck_patch = $true       # PlayStation glyphs + player controller fixes, re-applied after NuvioDeck updates
     spotify         = $true
+    voice_typing    = $true       # Handy: offline speech to text for the on-screen keyboard's voice key (R3)
     youtube         = $true       # YouTube's TV interface (VacuumTube), with its own controller support
     spotify_card    = $true       # Spotify: card listing the buttons, and Y / View open the keyboard in its search box
     remove_edge_game_assist = $true   # it keeps Edge running in the background, so YouTube opens behind Playnite
@@ -41,7 +42,7 @@
     console_admin   = $true       # the console account is an administrator, so admin prompts work from the couch (asked)
     console_shell   = $true       # boot straight into Playnite fullscreen (Explorer starts behind it)
     horizontal_layout = $true     # Playnite fullscreen always starts in the horizontal layout
-    console_desktop = $true       # auto-hide taskbar, black desktop, no icons, trimmed startup apps
+    console_desktop = $true       # auto-hide taskbar, black desktop, no icons, trimmed startup apps, no device plug-in sounds
     longshot_button_prompts = 4   # Longshot icons: 0 Auto, 2 Xbox, 3 PS4, 4 PS5
     audio_output_match = ''       # pick the TV / soundbar output by name if several qualify
     boot_logo_width = 640
@@ -58,19 +59,23 @@
     # ---- sources. Every download is pinned to a release tested on the author's PC, with the sha256 of the file.
     #      Not pinned: the .NET runtime and Spotify (signed by Microsoft / Spotify) and Dolby Access (Microsoft Store).
     repo             = 'krishneel94/my-console'
+    release_key      = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKiyqe7k7WddRnYEycaPNECbR87U3djiX6qjPXwUL510'   # release zips are signed with it (tools/release.sh)
     playnite_repo    = 'JosefNemec/Playnite'
     ds4windows_repo  = 'hbashton/DS4Windows'   # DS4Windows 5 with VIIPER (release candidates: keep it pinned)
     hidhide_repo     = 'nefarius/HidHide'
     nuviodeck_repo   = 'kllakm/NuvioDeck'
     vacuumtube_repo  = 'shy1132/VacuumTube'
+    handy_repo       = 'cjpais/Handy'
+    handy_model      = 'handy-computer/parakeet-unified-en-0.6b-gguf', 'parakeet-unified-en-0.6b-Q8_0.gguf', '7e948f21b7bdbac698d3318db9d350f1096f3b6c', '4b50b6dd862bf6e346929aaf4f5eaacec003bfa3f56462d6c874b41ef2f38795'   # Hugging Face repo, file, revision, sha256
     rustdesk_repo    = 'rustdesk/rustdesk'
     # GitHub release tag and sha256 of the file setup installs. A repo not listed (e.g. your own fork) gets its latest release.
     pinned = @{
         'JosefNemec/Playnite'  = '10.65', '99959aabf2feae11c71b8a4dbd4286f01071ed2a865b02f3c069974acf8244f1'
         'hbashton/DS4Windows'  = 'VIIPERRC4.6.7', 'b0b451c6497a34f1300792ae493f83d2b06229da6e4e53dd2bf163ccbf8c896c'
         'nefarius/HidHide'     = 'v1.5.230.0', 'f4bbbcb82e6258641b887c74bc81c4c5f66e4aa811808dfc304347687b7605f6'
-        'kllakm/NuvioDeck'     = 'v0.1.36', 'cf9004b99bb0eab3d955e5bfdf9f4595c911c082aa6c9658cf098b49f6a5663a'
+        'kllakm/NuvioDeck'     = 'v0.1.38', '70d4aff1ac6189efd2fc38144dc5dceb4a042d6cccf42af28e9de87b4a4b9137'
         'shy1132/VacuumTube'   = 'v2.1.1', 'bb9299b7712a2d1d32c02e1165e3a6776cfa2e80dfa05e098049892decac7b1d'
+        'cjpais/Handy'         = 'v0.10.2', '2ba683434110fbda3ea68e244fe2ae2d49fa639b8a2d46790bec67e57c6e280c'
         'rustdesk/rustdesk'    = '1.4.9', 'eaedeb0088e687bf46f7c46a9c6ea5493ce51f3134dfd6acbedb47b5b9136274'
     }
     playnite_addons  = @(   # Selene 1.5.8 (theme + Selene Core), Extra Metadata Loader 1.87, Extra Metadata Tools 2.17
