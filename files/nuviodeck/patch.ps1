@@ -1,7 +1,7 @@
 # Patches the installed NuvioDeck: PlayStation button glyphs (hint bar + video player) and a controller fix for the
 # player's menus (the audio list dropped D-pad focus on every playback update, and fake mouse input in the top-left corner
 # during controller use pulled focus away, so X picked the playing track). "HDR" shows in the window title while HDR video
-# plays, so Smart HDR Manager turns Windows HDR on.
+# plays, so Smart HDR Manager turns Windows HDR on. Screens that reopen (a stream list) no longer lose D-pad focus.
 # Runs as SYSTEM from the "NuvioDeck Patch" task (startup, daily, on demand); safe to run again, a patched jar is skipped.
 param([switch]$Force)   # -Force (or the 'force' flag file): close NuvioDeck if it is running
 $ErrorActionPreference = 'Stop'
@@ -12,7 +12,7 @@ $flag = Join-Path $here 'requests\force'
 if (Test-Path $flag) { $Force = $true; Remove-Item $flag }
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 $xbox = Test-Path (Join-Path $here 'xbox')     # Xbox pads: keep NuvioDeck's own Xbox icons, only the menu fixes
-$marker = "controller-pc/patched-v7$(if ($xbox) { '-xbox' })"
+$marker = "controller-pc/patched-v8$(if ($xbox) { '-xbox' })"
 
 $jar = Get-ChildItem "$env:ProgramFiles\NuvioDeck\app\composeApp-desktop-*.jar" -ErrorAction SilentlyContinue | Select-Object -First 1
 if (-not $jar) { Say 'NuvioDeck is not installed'; exit 0 }
@@ -71,6 +71,8 @@ try {
     # "HDR" in the window title while HDR video plays, for Smart HDR Manager
     if (& $classes 'hdrtitle') { Say '  HDR window title: patched' }
     else { Say '  HDR window title: skipped (NuvioDeck changed its player; rebuild with build-nuviodeck-ps.sh hdrtitle)' }
+    if (& $classes 'focus') { Say '  D-pad focus fix: patched' }
+    else { Say '  D-pad focus fix: skipped (NuvioDeck changed it; rebuild with build-nuviodeck-ps.sh focus)' }
 
     WriteEntry $marker ([Text.Encoding]::UTF8.GetBytes("$version $(Get-Date -Format s)"))
 } finally { $z.Dispose() }

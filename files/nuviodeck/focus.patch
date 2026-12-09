@@ -1,0 +1,33 @@
+diff --git a/composeApp/src/commonMain/kotlin/com/nuvio/app/controller/ControllerFocusEngine.kt b/composeApp/src/commonMain/kotlin/com/nuvio/app/controller/ControllerFocusEngine.kt
+--- a/composeApp/src/commonMain/kotlin/com/nuvio/app/controller/ControllerFocusEngine.kt
++++ b/composeApp/src/commonMain/kotlin/com/nuvio/app/controller/ControllerFocusEngine.kt
+@@ -55,6 +55,7 @@
+ import kotlinx.coroutines.CoroutineScope
+ import kotlinx.coroutines.Job
+ import kotlinx.coroutines.delay
++import kotlinx.coroutines.isActive
+ import kotlinx.coroutines.flow.MutableStateFlow
+ import kotlinx.coroutines.flow.StateFlow
+ import kotlinx.coroutines.flow.asStateFlow
+@@ -447,7 +448,9 @@
+                     _focusedNodeId.value = null
+                     _focusedNodeSnapshot.value = null
+                     pendingRestoredNodeId = targetId
+-                    val scope = activeCoroutineScope ?: nodes.values.firstNotNullOfOrNull { it.coroutineScope }
++                    // my-console: the last screen's scope may be gone; a fallback launched there never runs
++                    val scope = activeCoroutineScope?.takeIf { it.isActive }
++                        ?: nodes.values.firstNotNullOfOrNull { n -> n.coroutineScope?.takeIf { it.isActive } }
+                     pendingRestoreFallbackJob = scope?.launch {
+                         delay(500)
+                         if (pendingRestoredNodeId == targetId) {
+@@ -707,7 +710,9 @@
+                 )
+                 return true
+             }
+-            return false
++            // my-console: still waiting for the remembered item; without a live fallback it never comes, so move on
++            if (pendingRestoreFallbackJob?.isActive == true) return false
++            pendingRestoredNodeId = null
+         }
+ 
+         val current = _focusedNodeId.value?.let { nodes[it] }

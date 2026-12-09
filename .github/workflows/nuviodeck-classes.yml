@@ -1,6 +1,6 @@
 name: NuvioDeck class patches
 
-# The committed classes in files/nuviodeck/{hintbar,hdrtitle} must be what their .patch builds against the pinned release.
+# The committed classes in files/nuviodeck/{hintbar,hdrtitle,focus} must be what their .patch builds against the pinned release.
 on:
   pull_request:
     paths: ['files/nuviodeck/**', 'tools/build-nuviodeck-ps.sh', 'defaults.psd1']
@@ -27,5 +27,6 @@ jobs:
           echo "NUVIODECK_APP_DIR=$(dirname "$(find "$PWD/nd" -name 'composeApp-desktop-*.jar' | head -1)")" >> "$GITHUB_ENV"
       - run: tools/build-nuviodeck-ps.sh hintbar
       - run: tools/build-nuviodeck-ps.sh hdrtitle
+      - run: tools/build-nuviodeck-ps.sh focus
       - name: Same as committed
         run: git status --porcelain files/nuviodeck; test -z "$(git status --porcelain files/nuviodeck)"
