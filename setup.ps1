@@ -146,7 +146,11 @@ if ($Run.Reboot) {
     Register-ScheduledTask $FinishTask -Action $a -Trigger $t -Principal (New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest) `
         -Settings (New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Hours 1)) -Force | Out-Null
     Say 'A driver asked for a restart. Setup finishes by itself after it.' Yellow
-    if (-not $Unattended -and (Read-Host 'Restart now? [Y/n]') -notmatch '^n') { Restart-Computer -Force }
+}
+# a new install starts the console (signing in by itself, Playnite, Welcome) at the next start; an update only when a driver asks
+if (-not $Unattended -and -not $Only -and -not $failed -and ($Run.Reboot -or -not $Updating)) {
+    if (-not $Run.Reboot) { Say 'Restart to start the console.' Yellow }
+    if ((Read-Host 'Restart now? [Y/n]') -notmatch '^n') { Restart-Computer -Force }
 }
 Stop-Transcript | Out-Null
 if ($failed) { exit 1 }
