@@ -49,7 +49,9 @@ function Sync-Console()
         # a Games row for everything else (no category, or any other than the console's): Selene shows the rows as tabs
         if (-not ($db.FilterPresets | Where-Object { $_.Name -eq 'Games' })) {
             try {
-                $ids = [Collections.Generic.List[Guid]]@(@([Guid]::Empty) + @($db.Categories | Where-Object { $rowFor.Values.Id -notcontains $_.Id } | ForEach-Object { $_.Id }))
+                # built item by item: on a new library (no other categories) PowerShell's array cast tried to make one Guid of it
+                $ids = New-Object 'Collections.Generic.List[Guid]'; $ids.Add([Guid]::Empty)
+                foreach ($c in $db.Categories) { if ($rowFor.Values.Id -notcontains $c.Id) { $ids.Add($c.Id) } }
                 $p = New-Object 'Playnite.SDK.Models.FilterPreset'; $p.Name = 'Games'; $p.ShowInFullscreeQuickSelection = $true
                 $p.Settings = New-Object 'Playnite.SDK.Models.FilterPresetSettings'
                 $p.Settings.Category = [Playnite.SDK.Models.IdItemFilterItemProperties]::new($ids)
