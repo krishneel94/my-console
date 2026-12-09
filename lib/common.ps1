@@ -61,7 +61,9 @@ function Protect-Dir([string]$Path, [string[]]$UserFiles = @()) {
 # GitHub release asset matching a regex: the release pinned in settings (tag, sha256), else the latest with GitHub's digest.
 function Get-GitHubAsset([string]$Repo, [string]$Pattern) {
     $pin = $Cfg.pinned.$Repo
-    $r = Invoke-RestMethod "https://api.github.com/repos/$Repo/releases/$(if ($pin) { "tags/$($pin[0])" } else { 'latest' })" -Headers @{ 'User-Agent' = 'my-console'; Accept = 'application/vnd.github+json' }
+    $h = @{ 'User-Agent' = 'my-console'; Accept = 'application/vnd.github+json' }
+    if ($env:GITHUB_TOKEN) { $h.Authorization = "Bearer $env:GITHUB_TOKEN" }   # CI runners share an IP and hit the anonymous limit
+    $r = Invoke-RestMethod "https://api.github.com/repos/$Repo/releases/$(if ($pin) { "tags/$($pin[0])" } else { 'latest' })" -Headers $h
     $a = @($r.assets | Where-Object { $_.name -match $Pattern }) | Select-Object -First 1
     if (-not $a) { throw "no asset matching $Pattern in $Repo $($r.tag_name)" }
     $sha = if ($pin) { $pin[1] } else { "$($a.digest)" -replace '^sha256:', '' }
