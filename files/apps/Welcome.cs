@@ -19,6 +19,8 @@ class Welcome : Form
     [DllImport("xinput1_4.dll", EntryPoint = "XInputGetState")] static extern int XInputGetState(int i, out XSTATE s);
     [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+    [DllImport("user32.dll")] static extern void keybd_event(byte k, byte s, int f, IntPtr e);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
     const int UP = 1, DOWN = 2, LEFT = 4, RIGHT = 8, A = 0x1000, B = 0x2000;
 
@@ -105,8 +107,15 @@ class Welcome : Form
         Process p;
         try { p = Process.Start(new ProcessStartInfo(Local(app[2]), app[3]) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(Local(app[2])) }); }
         catch { return; }
+        // hand the front to the app while Welcome still has it (Windows won't let a background start take it), then step aside
+        TopMost = false;
+        string name = Path.GetFileNameWithoutExtension(Local(app[2]));
+        IntPtr win = IntPtr.Zero;
+        for (var end = DateTime.Now.AddSeconds(15); win == IntPtr.Zero && DateTime.Now < end; Thread.Sleep(250))
+            foreach (var q in Process.GetProcessesByName(name)) { q.Refresh(); if (q.MainWindowHandle != IntPtr.Zero) { win = q.MainWindowHandle; break; } }
+        if (win != IntPtr.Zero) { keybd_event(0x12, 0, 0, IntPtr.Zero); SetForegroundWindow(win); keybd_event(0x12, 0, 2, IntPtr.Zero); }
         Hide();
-        new Thread(() => { try { p.WaitForExit(); } catch { } BeginInvoke((Action)(() => { Show(); Activate(); })); }) { IsBackground = true }.Start();
+        new Thread(() => { try { p.WaitForExit(); } catch { } BeginInvoke((Action)(() => { TopMost = true; Show(); Activate(); })); }) { IsBackground = true }.Start();
     }
 
     void Poll()
