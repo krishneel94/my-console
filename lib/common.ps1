@@ -70,6 +70,22 @@ function Get-GitHubAsset([string]$Repo, [string]$Pattern) {
 # Exit codes don't stop a script on their own.
 function Exec { & $args[0] @($args | Select-Object -Skip 1); if ($LASTEXITCODE) { throw "$(Split-Path $args[0] -Leaf) exited with $LASTEXITCODE" } }
 
+# Which pinned installer (sha256) each app came from, so a new pin installs over the old version.
+# An app installed before this was recorded, or one that isn't pinned, counts as current.
+function Test-Installed([string]$Path, [string]$Sha256) {
+    if (-not (Test-Path $Path)) { return $false }
+    if (-not $Sha256) { return $true }
+    $have = (Get-Installed).$Path
+    if (-not $have) { Set-Installed $Path $Sha256; return $true }
+    $have -eq $Sha256
+}
+function Get-PinSha([string]$Repo) { $p = $Cfg.pinned.$Repo; if ($p) { $p[1] } }
+function Get-Installed { $f = "$Data\installed.json"; if (Test-Path $f) { Get-Content $f -Raw | ConvertFrom-Json } else { [pscustomobject]@{} } }
+function Set-Installed([string]$Path, [string]$Sha256) {
+    $m = Get-Installed; $m | Add-Member $Path $Sha256 -Force
+    $m | ConvertTo-Json | Set-Content "$Data\installed.json"
+}
+
 function Install-Exe([string]$Path, [string]$Arguments) {
     $p = Start-Process $Path -ArgumentList $Arguments -Wait -PassThru
     if ($p.ExitCode -eq 3010) { $Run.Reboot = $true } elseif ($p.ExitCode -ne 0) { throw "$(Split-Path $Path -Leaf) exited with $($p.ExitCode)" }
@@ -135,29 +151,37 @@ function Build-CSharp([string]$Src, [string]$Out, [string[]]$Refs = @(), [string
     Set-Content $stamp $h; Changed
 }
 
-# A task that starts at the user's sign-in; re-registered when its command changes.
+# A task's description holds a hash of its definition, so any change to it (delay, triggers, limits) re-registers it.
+function Get-TaskHash($Task) {
+    $b = [Text.Encoding]::UTF8.GetBytes(($Task | Export-ScheduledTask))
+    -join ([Security.Cryptography.SHA256]::Create().ComputeHash($b)[0..7] | ForEach-Object { $_.ToString('x2') })
+}
+
+# A task that starts at the user's sign-in.
 function Set-LogonTask([string]$Name, [string]$Exe, [string]$Arguments = '', [int]$DelaySec = 0, [switch]$Highest, [string]$WorkDir = '') {
-    $cur = Get-ScheduledTask -TaskName $Name -ErrorAction SilentlyContinue
-    # a task made by an older setup can carry a time limit that kills a long-running helper (Audio Lab's --watch ran 2 minutes)
-    if ($cur -and $cur.Actions[0].Execute -eq $Exe -and "$($cur.Actions[0].Arguments)" -eq $Arguments -and $cur.Settings.ExecutionTimeLimit -in 'PT0S', '') { return }
     $a = New-ScheduledTaskAction -Execute $Exe -Argument ($(if ($Arguments) { $Arguments } else { ' ' })) -WorkingDirectory ($(if ($WorkDir) { $WorkDir } else { Split-Path $Exe }))
     $t = New-ScheduledTaskTrigger -AtLogOn -User $User.Account
     if ($DelaySec) { $t.Delay = "PT$($DelaySec)S" }
     $p = New-ScheduledTaskPrincipal -UserId $User.Account -LogonType Interactive -RunLevel ($(if ($Highest) { 'Highest' } else { 'Limited' }))
     $s = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
-    Register-ScheduledTask -TaskName $Name -Action $a -Trigger $t -Principal $p -Settings $s -Force | Out-Null
+    $task = New-ScheduledTask -Action $a -Trigger $t -Principal $p -Settings $s
+    $h = Get-TaskHash $task
+    if ((Get-ScheduledTask -TaskName $Name -ErrorAction SilentlyContinue).Description -eq $h) { return }
+    $task.Description = $h
+    Register-ScheduledTask -TaskName $Name -InputObject $task -Force | Out-Null
     Changed
 }
 
 # A SYSTEM task that signed-in users may start (not change), for things launched from Playnite.
 function Set-SystemTask([string]$Name, [string]$Script, [object[]]$Triggers = @(), [int]$Minutes = 10) {
     $arg = "-NoProfile -ExecutionPolicy Bypass -File `"$Script`""
-    $cur = Get-ScheduledTask -TaskName $Name -ErrorAction SilentlyContinue
-    if ($cur -and "$($cur.Actions[0].Arguments)" -eq $arg) { return }
     $a = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $arg -WorkingDirectory (Split-Path $Script)
     $p = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
     $s = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes $Minutes) -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
     $task = if ($Triggers) { New-ScheduledTask -Action $a -Trigger $Triggers -Principal $p -Settings $s } else { New-ScheduledTask -Action $a -Principal $p -Settings $s }
+    $h = Get-TaskHash $task
+    if ((Get-ScheduledTask -TaskName $Name -ErrorAction SilentlyContinue).Description -eq $h) { return }
+    $task.Description = $h
     $svc = New-Object -ComObject Schedule.Service; $svc.Connect()
     $svc.GetFolder('\').RegisterTask($Name, ($task | Export-ScheduledTask), 6, 'SYSTEM', $null, 5, 'D:(A;;FA;;;SY)(A;;FA;;;BA)(A;;GRGX;;;AU)') | Out-Null
     Changed

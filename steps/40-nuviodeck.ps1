@@ -8,9 +8,11 @@ $patchDir = 'C:\ProgramData\NuvioDeckPatch'
 
 Step 'NuvioDeck' {
     if (-not $Cfg.nuviodeck) { Skip 'off'; return }
-    if (-not (Test-Path "$ndDir\NuvioDeck.exe")) {
+    if (-not (Test-Installed "$ndDir\NuvioDeck.exe" (Get-PinSha $Cfg.nuviodeck_repo))) {
         $a = Get-GitHubAsset $Cfg.nuviodeck_repo '(?i)windows.*\.msi$'
+        Stop-App NuvioDeck
         Install-Exe 'msiexec.exe' "/i `"$(Get-Download $a.Url $a.Name $a.Sha256)`" /qn /norestart"
+        Set-Installed "$ndDir\NuvioDeck.exe" $a.Sha256
         "installed $($a.Version)"
     }
     if ($Restore -and $M.nuviodeck -and $M.nuviodeck.hasAppData) { Copy-Changed "$Snap\NuvioDeck\appdata" "$Roaming\NuvioDeck" }

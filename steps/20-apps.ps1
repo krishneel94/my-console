@@ -86,11 +86,12 @@ Step 'Spotify allowed on private networks' {
 Step 'YouTube (VacuumTube, the TV interface)' {
     if (-not $Cfg.youtube) { Skip 'off'; return }
     $exe = "$Local\Programs\VacuumTube\VacuumTube.exe"
-    if (-not (Test-Path $exe)) {
+    if (-not (Test-Installed $exe (Get-PinSha $Cfg.vacuumtube_repo))) {
         $a = Get-GitHubAsset $Cfg.vacuumtube_repo '^VacuumTube-Setup\.exe$'
+        Stop-App VacuumTube
         Invoke-AsUser (Get-Download $a.Url $a.Name $a.Sha256) '/S' 300 | Out-Null   # per-user install
         if (-not (Test-Path $exe)) { throw 'VacuumTube did not install' }
-        Changed
+        Set-Installed $exe $a.Sha256; Changed
     }
     # casting from a phone listens on the network; without a rule Windows asks the first time it opens
     if (-not (Get-NetFirewallApplicationFilter -Program $exe -ErrorAction SilentlyContinue)) {
@@ -102,11 +103,13 @@ Step 'Voice typing (Handy)' {
     # The keyboard's voice key starts and stops it; it types what you say into the app's box, all on this PC
     if (-not ($Cfg.voice_typing -and $Cfg.keyboard)) { Skip 'off'; return }
     $exe = "$Local\Handy\handy.exe"
-    if (-not (Test-Path $exe)) {
+    $new = -not (Test-Installed $exe (Get-PinSha $Cfg.handy_repo))
+    if ($new) {
         $a = Get-GitHubAsset $Cfg.handy_repo '^Handy_[\d.]+_x64-setup\.exe$'
+        Stop-App handy
         Invoke-AsUser (Get-Download $a.Url $a.Name $a.Sha256) '/S' 300 | Out-Null   # per-user install
         if (-not (Test-Path $exe)) { throw 'Handy did not install' }
-        Changed
+        Set-Installed $exe $a.Sha256; Changed
     }
     $repo, $file, $rev, $sha = $Cfg.handy_model
     $hub = "$($User.Profile)\.cache\huggingface\hub\models--$($repo -replace '/', '--')"
@@ -131,7 +134,7 @@ Step 'Voice typing (Handy)' {
         [IO.File]::WriteAllText($store, ($json | ConvertTo-Json -Depth 10)); Changed
     }
     Set-LogonTask 'Handy' $exe '--start-hidden' 15
-    if ($diff) { Start-ScheduledTask 'Handy' }
+    if ($diff -or $new) { Start-ScheduledTask 'Handy' }
 }
 
 Step 'Remove Edge Game Assist' {
