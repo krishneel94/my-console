@@ -122,3 +122,12 @@ Step 'Xbox mode (ViVeTool)' {
     Exec $vt /enable "/id:$ids" | Out-Null
     Changed; 'on after a restart: Settings > Gaming > Xbox mode'
 }
+
+Step 'Drive health check (daily)' {
+    $d = 'C:\ProgramData\Drives'
+    Protect-Dir $d
+    Copy-Changed "$Root\files\apps\drive-health.ps1" "$d\drive-health.ps1"
+    Build-CSharp "$Root\files\apps\Drives.cs" "$d\Drives.exe" ('System.Windows.Forms.dll', 'System.Drawing.dll', 'System.Web.Extensions.dll')
+    Set-SystemTask 'Drive Health' "$d\drive-health.ps1" @((New-ScheduledTaskTrigger -AtStartup), (New-ScheduledTaskTrigger -Daily -At 4:30am)) 5
+    if (-not (Test-Path "$d\drives.json")) { Start-ScheduledTask 'Drive Health' }
+}

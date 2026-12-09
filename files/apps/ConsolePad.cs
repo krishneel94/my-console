@@ -297,9 +297,9 @@ class Switcher : Overlay
 // Top-right notice when a pad connects or drops or its battery runs low, like a console's; it never takes focus.
 class Toast : Overlay
 {
-    string title, detail;
+    string title, detail, icon;
     public Toast() { var sc = Screen.PrimaryScreen.Bounds; Width = sc.Width * 21 / 100; Height = sc.Height * 8 / 100; Location = new Point(sc.Right - Width - sc.Width / 40, sc.Top + sc.Height / 30); }
-    public void Say(string t, string d) { title = t; detail = d; if (Visible) Redraw(); else Show(); }
+    public void Say(string t, string d, string i = "\uE7FC") { title = t; detail = d; icon = i; if (Visible) Redraw(); else Show(); }   // a game controller, or another Segoe MDL2 glyph
     public void Detail(string d) { if (Visible && d != detail) { detail = d; Redraw(); } }
     protected override void Draw(Graphics g)
     {
@@ -307,7 +307,7 @@ class Toast : Overlay
         using (var path = Pad.Round(new RectangleF(0, 0, Width - 1, h - 1), h * 0.22f)) using (var bg = new SolidBrush(Color.FromArgb(215, 18, 18, 18))) g.FillPath(bg, path);
         using (var icon = new Font("Segoe MDL2 Assets", h * 0.4f, GraphicsUnit.Pixel)) using (var white = new SolidBrush(Color.FromArgb(240, 240, 240)))
         {
-            var sz = g.MeasureString("\uE7FC", icon); g.DrawString("\uE7FC", icon, white, (x - sz.Width) / 2 + h * 0.06f, (h - sz.Height) / 2);   // a game controller
+            var sz = g.MeasureString(this.icon, icon); g.DrawString(this.icon, icon, white, (x - sz.Width) / 2 + h * 0.06f, (h - sz.Height) / 2);
             using (var f = new Font("Segoe UI Semibold", h * 0.25f, GraphicsUnit.Pixel)) g.DrawString(title, f, white, x, detail == null ? h * 0.3f : h * 0.14f);
         }
         if (detail != null) using (var f = new Font("Segoe UI", h * 0.21f, GraphicsUnit.Pixel)) using (var grey = new SolidBrush(Color.FromArgb(170, 170, 170))) g.DrawString(detail, f, grey, x, h * 0.52f);
@@ -487,7 +487,7 @@ public static class ConsolePad
         altF4Hook = OnKey; SetWindowsHookEx(13, altF4Hook, GetModuleHandle(null), 0);   // WH_KEYBOARD_LL
         IntPtr target = IntPtr.Zero; var pending = new List<KeyValuePair<Action, bool>>(); ushort last = 0, held = 0; DateTime repeat = DateTime.MaxValue, nextPoke = DateTime.MinValue; int frame = 0;
         DateTime listenUntil = DateTime.MinValue;   // Handy listening (it doesn't stop by itself)
-        var toast = new Toast(); toast.CreateControl(); int pads = -1, toastSlot = -1; DateTime toastUntil = DateTime.MinValue; var lowSaid = new HashSet<int>();
+        var toast = new Toast(); toast.CreateControl(); int pads = -1, toastSlot = -1; DateTime toastUntil = DateTime.MinValue, nextDriveSay = DateTime.MinValue; var lowSaid = new HashSet<int>();
         Action<string, int> say = (text, slot) => { toast.Say(text, null); toastSlot = slot; toastUntil = DateTime.Now.AddSeconds(4); };
         var sw = new Switcher(); sw.CreateControl(); bool guideWas = false, moved = false; DateTime guideAt = DateTime.MinValue; IntPtr swFrom = IntPtr.Zero; ushort swHeld = 0; DateTime swRepeat = DateTime.MaxValue;
         Action<IntPtr> switchTo = h => { if (h != IntPtr.Zero) { if (IsIconic(h)) ShowWindow(h, 9); Front(h); } sw.Hide(); };   // while the switcher still has focus, so Windows lets it hand focus on
@@ -506,6 +506,12 @@ public static class ConsolePad
                 bool wasPlaynite = playnite; playnite = InFront("Playnite.FullscreenApp");
                 if (DateTime.Now >= nextAsk || playnite && !wasPlaynite) { Batteries.Ask(); nextAsk = DateTime.Now.AddSeconds(30); }   // and on coming back to Playnite
                 if (playnite && !wasPlaynite) badgeUntil = DateTime.Now.AddSeconds(6);
+                // the daily drive check's warning, back in Playnite only (never over a video), once a day
+                if (playnite && !wasPlaynite && DateTime.Now >= nextDriveSay)
+                {
+                    string alert = ""; try { alert = System.IO.File.ReadAllText(@"C:\ProgramData\Drives\alert.txt").Trim(); } catch { }
+                    if (alert.Length > 0) { toast.Say("A drive needs attention", "Utilities > Drives", "\uEDA2"); toastSlot = -1; toastUntil = DateTime.Now.AddSeconds(12); nextDriveSay = DateTime.Now.AddHours(24); }
+                }
             }
             // A window over Playnite stops Windows from showing it at full speed, so the badge only flashes up for a few seconds
             // (coming back to Playnite, a level changing) and stays only while a pad is low.
