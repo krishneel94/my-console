@@ -123,6 +123,12 @@ foreach ($n in $Run.Notes) { Say "* $n" Yellow }
 if ($failed) { Say "$($failed.Count) step(s) failed - fix what they say and run setup again (it picks up where it left off)." Red }
 else { Say 'Done.' Green }
 if (-not $Unattended -and -not $Only -and -not $failed) {   # pair a controller while someone is at the PC
+    # the controller tools start at sign-in; start them now, so the pad works straight away (and the PS press below is seen)
+    foreach ($t in 'DS4Windows', 'Console Pad') {
+        $task = Get-ScheduledTask $t -ErrorAction SilentlyContinue
+        if ($task -and $task.State -ne 'Running') { Start-ScheduledTask $t }
+    }
+    if (Get-ScheduledTask 'DS4Windows' -ErrorAction SilentlyContinue) { Start-Sleep 8 }   # DS4Windows and VIIPER take a moment
     $bt = 'C:\ProgramData\Bluetooth\Bluetooth.exe'
     $probe = if (Test-Path $bt) { (& $bt --pair-pad 0 | Out-String).Trim() } else { 'no Bluetooth' }
     if ($probe -match '^Press') { Say "`n$probe (waiting up to a minute)"; Say (& $bt --pair-pad 60 | Out-String).Trim() }   # paired before, just off
