@@ -59,6 +59,7 @@
     # ---- sources. Every download is pinned to a release tested on the author's PC, with the sha256 of the file.
     #      Not pinned: the .NET runtime and Spotify (signed by Microsoft / Spotify) and Dolby Access (Microsoft Store).
     repo             = 'krishneel94/my-console'
+    release_key      = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKiyqe7k7WddRnYEycaPNECbR87U3djiX6qjPXwUL510'   # release zips are signed with it (tools/release.sh)
     playnite_repo    = 'JosefNemec/Playnite'
     ds4windows_repo  = 'hbashton/DS4Windows'   # DS4Windows 5 with VIIPER (release candidates: keep it pinned)
     hidhide_repo     = 'nefarius/HidHide'

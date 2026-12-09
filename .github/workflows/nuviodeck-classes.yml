@@ -1,0 +1,31 @@
+name: NuvioDeck class patches
+
+# The committed classes in files/nuviodeck/{hintbar,hdrtitle} must be what their .patch builds against the pinned release.
+on:
+  pull_request:
+    paths: ['files/nuviodeck/**', 'tools/build-nuviodeck-ps.sh', 'defaults.psd1']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Pinned NuvioDeck MSI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          read -r tag sha < <(sed -nE "s/^ *'kllakm\/NuvioDeck' *= *'([^']+)', *'([0-9a-f]{64})'.*/\1 \2/p" defaults.psd1)
+          gh release download "$tag" -R kllakm/NuvioDeck -p '*.msi' -O nd.msi
+          echo "$sha  nd.msi" | sha256sum -c
+          sudo apt-get install -y -qq msitools >/dev/null
+          mkdir nd && (cd nd && msiextract ../nd.msi >/dev/null)
+          echo "NUVIODECK_APP_DIR=$(dirname "$(find "$PWD/nd" -name 'composeApp-desktop-*.jar' | head -1)")" >> "$GITHUB_ENV"
+      - run: tools/build-nuviodeck-ps.sh hintbar
+      - run: tools/build-nuviodeck-ps.sh hdrtitle
+      - name: Same as committed
+        run: git status --porcelain files/nuviodeck; test -z "$(git status --porcelain files/nuviodeck)"
