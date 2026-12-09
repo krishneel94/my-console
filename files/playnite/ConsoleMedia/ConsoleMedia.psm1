@@ -59,7 +59,7 @@ function Sync-Console()
             try {
                 # built item by item: on a new library (no other categories) PowerShell's array cast tried to make one Guid of it
                 $ids = New-Object 'Collections.Generic.List[Guid]'; $ids.Add([Guid]::Empty)
-                foreach ($c in $db.Categories) { if ($rowFor.Values.Id -notcontains $c.Id) { $ids.Add($c.Id) } }
+                foreach ($cat in $db.Categories) { if ($rowFor.Values.Id -notcontains $cat.Id) { $ids.Add($cat.Id) } }
                 $p = New-Object 'Playnite.SDK.Models.FilterPreset'; $p.Name = 'Games'; $p.ShowInFullscreeQuickSelection = $true
                 $p.Settings = New-Object 'Playnite.SDK.Models.FilterPresetSettings'
                 $p.Settings.Category = [Playnite.SDK.Models.IdItemFilterItemProperties]::new($ids)

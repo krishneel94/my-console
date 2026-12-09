@@ -53,9 +53,8 @@ Step 'Selene settings' {
     Copy-Changed "$Root\files\apps\before-playnite.ps1" "$intro\before-playnite.ps1"
     $name = "$intro\console-name.txt"
     # settings from a private folder (a reinstall): Selene's first-run profile steps are skipped and the profile made for you
-    $restore = "$intro\restore-profile"
-    if ($settingsFile -like "$Private\*") { if (-not (Test-Path $restore)) { Set-Content $restore ''; Changed } }
-    elseif (Test-Path $restore) { Remove-Item $restore; Changed }
+    $restore = "$intro\restore-profile"   # used once by before-playnite.ps1 (updates run without the private folder)
+    if ($settingsFile -like "$Private\*" -and -not (Test-Path $restore)) { Set-Content $restore ''; Changed }
     if ($Cfg.console_name -and (Get-Content $name -Encoding UTF8 -ErrorAction SilentlyContinue) -ne $Cfg.console_name) { [IO.File]::WriteAllText($name, $Cfg.console_name); Changed }
     elseif (-not $Cfg.console_name -and (Test-Path $name)) { Remove-Item $name; Changed }
     if (Get-Process Playnite.FullscreenApp, Playnite.DesktopApp -ErrorAction SilentlyContinue) { return 'applies at the next sign-in' }

@@ -88,16 +88,14 @@
            url = 'https://github.com/darklinkpower/PlayniteExtensionsCollection/releases/download/2026.04.11_afc951aa/ExtraMetadataLoader_705fdbca-e1fc-4004-b839-1d040b8b4429_1_87.pext' }
         @{ id = 'Extra_Metadata_tools_2e0349ed-6da2-4095-9457-4c9fb544551e'; kind = 'Extensions'; sha256 = 'c65848287873e15ae84fa1afda74b1cb8eb67d27cd467dda282f053d030091bc'
            url = 'https://github.com/darklinkpower/PlayniteExtensionsCollection/releases/download/2024.05.12_b43337e1/Extra_Metadata_tools_2e0349ed-6da2-4095-9457-4c9fb544551e_2_17.pext' }
-        # store libraries: Playnite 10 no longer ships them; installed games from each are imported at Playnite's start (Xbox's
-        # needs a sign-in in Playnite's desktop mode, and Selene asks for it on the TV, so it's left to Selene's setup check)
+        # store libraries (Playnite 10 doesn't ship them); Xbox needs a desktop-mode sign-in, so it's left to Selene
         @{ id = 'SteamLibrary_Builtin'; kind = 'Extensions'; sha256 = 'eda478c737d2299b94f072eeb6314a620f2ed9cff9a99298041527e106122329'
            url = 'https://playnite.link/download/extensions/bins/SteamLibrary_Builtin_2_52.pext' }
         @{ id = 'EpicGamesLibrary_Builtin'; kind = 'Extensions'; sha256 = '57b1c4b568f4a7573218bbb73e9eadb3dddcc4e82bd519a273746106f2194da5'
            url = 'https://playnite.link/download/extensions/bins/EpicGamesLibrary_Builtin_2_35.pext' }
         @{ id = 'GogLibrary_Builtin'; kind = 'Extensions'; sha256 = 'c9d2351cdfb8893ac115b4e8edf8fd588ecc592d494f830ebf859fa313f5262d'
            url = 'https://playnite.link/download/extensions/bins/GogLibrary_Builtin_2_26.pext' }
-        # game saves backed up whenever a game closes (the Ludusavi program itself comes from mtkennerly/ludusavi below),
-        # and one tile per game when it's in two stores
+        # save backups when a game closes (program: mtkennerly/ludusavi below); one tile per game in two stores
         @{ id = 'mtkennerly.ludusavi'; kind = 'Extensions'; sha256 = '16d727535096aedb2d7fa2102ea065aa7141f12e7d124852d1d1532337ea583e'
            url = 'https://github.com/mtkennerly/ludusavi-playnite/releases/download/v0.18.2/ludusavi-playnite-v0.18.2.pext' }
         @{ id = 'felixkmh_DuplicateHider_Plugin'; kind = 'Extensions'; sha256 = 'f2409b10f88087545c92db2280b7a28720d992e0abaa1e62317f11ba7bd1e107'

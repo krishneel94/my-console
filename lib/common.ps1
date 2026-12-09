@@ -202,8 +202,9 @@ function Set-SystemTask([string]$Name, [string]$Script, [object[]]$Triggers = @(
 
 function Add-ToAdmins([string]$Name) {
     $g = ([Security.Principal.SecurityIdentifier]'S-1-5-32-544').Translate([Security.Principal.NTAccount]).Value.Split('\')[-1]
-    if (([ADSI]"WinNT://./$g,group").IsMember("WinNT://$env:COMPUTERNAME/$Name")) { return }   # asked first: a caught error still lands in the log
-    Add-LocalGroupMember -SID 'S-1-5-32-544' -Member $Name; Changed
+    try { if (([ADSI]"WinNT://./$g,group").IsMember("WinNT://$env:COMPUTERNAME/$Name")) { return } } catch { }   # asked first: a caught error still lands in the log
+    try { Add-LocalGroupMember -SID 'S-1-5-32-544' -Member $Name -ErrorAction Stop; Changed }
+    catch { if ($_.Exception.GetType().Name -ne 'MemberExistsException') { throw } }
 }
 
 function Stop-App([string[]]$Names) {

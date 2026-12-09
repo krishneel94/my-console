@@ -38,6 +38,7 @@ if ($name -and (Test-Path "$PSScriptRoot\restore-profile") -and -not (Test-Path 
         Created = (Get-Date).ToString('o'); Favorites = @(); Playtime = @{}; LastPlayed = @{} }
     [IO.File]::WriteAllText($f, (@{ Profiles = @($p); ActiveId = $id } | ConvertTo-Json -Depth 5), $utf8)
 }
+if (Test-Path $f) { Remove-Item "$PSScriptRoot\restore-profile" -ErrorAction SilentlyContinue }   # a profile exists: the marker has done its job
 if ($name -and (Test-Path $f)) {
     $t = [IO.File]::ReadAllText($f); $want = '"Name": "' + $name.Replace('\', '\\').Replace('"', '\"') + '"'
     $m = [regex]::Matches($t, '"Name"\s*:\s*"(?:[^"\\]|\\.)*"')
