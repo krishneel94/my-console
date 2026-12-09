@@ -27,7 +27,7 @@ $drives = foreach ($pd in Get-PhysicalDisk) {
     $a = if ($key) { $smart[$key] } else { @{} }
     $raw = { param($id) if ($a.ContainsKey($id)) { $a[$id].raw } else { $null } }
     # life left: NVMe/Windows wear, else Micron/Crucial 202 (% used), else the usual "life left" attributes' normalised value
-    $life = if ($r.Wear) { 100 - $r.Wear } elseif ($a.ContainsKey(202)) { 100 - [int]$a[202].raw } else { ($a[231], $a[233], $a[177], $a[169] | Where-Object { $_ } | Select-Object -First 1).cur }
+    $life = if ($null -ne $r.Wear -and $pd.BusType -eq 'NVMe') { 100 - $r.Wear } elseif ($a.ContainsKey(202)) { 100 - [int]$a[202].raw } else { ($a[231], $a[233], $a[177], $a[169] | Where-Object { $_ } | Select-Object -First 1).cur }
     $letters = @($pd | Get-Disk | Get-Partition -ErrorAction SilentlyContinue | Where-Object DriveLetter | ForEach-Object { "$($_.DriveLetter):" })
     [pscustomobject]@{
         name = $pd.FriendlyName; serial = "$($pd.SerialNumber)".Trim(); media = "$($pd.MediaType)"; bus = "$($pd.BusType)"; letters = $letters
@@ -47,7 +47,7 @@ $alerts = foreach ($d in $drives) {
     elseif ($prev -and $d.reallocated -gt $prev.reallocated) { "$n is replacing worn sectors ($($d.reallocated) so far). Keep a backup." }
     elseif ($d.health -eq 'Warning') { "${n}: Windows reports a warning. Keep a backup." }
     elseif ($null -ne $d.life -and $d.life -le 10) { "$n is nearly worn out ($($d.life)% life left)." }
-    elseif ($d.temp -ge 65) { "$n is running hot ($($d.temp) °C). Check the PC's airflow." }
+    elseif ($d.temp -ge 65) { "$n is running hot ($($d.temp) $([char]0xB0)C). Check the PC's airflow." }
     foreach ($f in $d.free) { if ($f.sizeGB -gt 0 -and $f.freeGB / $f.sizeGB -lt 0.05) { "$($f.letter) is almost full ($($f.freeGB) GB free)." } }
 }
 
