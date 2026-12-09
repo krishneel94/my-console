@@ -41,6 +41,24 @@ Step 'Playnite theme and add-ons' {
     }
 }
 
+# Ludusavi backs up a game's saves when it closes; its Playnite add-on needs the program, put where Selene's own setup
+# check would put it
+Step 'Game save backups (Ludusavi)' {
+    if (-not (Test-Path "$pnData\Extensions\mtkennerly.ludusavi")) { Skip 'no Ludusavi add-on'; return }
+    $exe = "$pnData\ExtensionsData\cd424c29-97f4-4dd0-aa66-4d8e01cc8724\Ludusavi\ludusavi.exe"
+    if (-not (Test-Installed $exe (Get-PinSha 'mtkennerly/ludusavi'))) {
+        $a = Get-GitHubAsset 'mtkennerly/ludusavi' '^ludusavi-v[\d.]+-win64\.zip$'
+        Expand-Archive (Get-Download $a.Url $a.Name $a.Sha256) (Split-Path $exe) -Force
+        Set-Installed $exe $a.Sha256; Give-ToUser (Split-Path $exe); Changed; "installed $($a.Version)"
+    }
+    $f = "$pnData\ExtensionsData\72e2de43-d859-44d8-914e-4277741c8208\config.json"   # the add-on's settings
+    $c = if (Test-Path $f) { Get-Content $f -Raw | ConvertFrom-Json } else { [pscustomobject]@{} }
+    if ($c.ExecutablePath -ne $exe) {
+        New-Item -ItemType Directory (Split-Path $f) -Force | Out-Null
+        $c | Add-Member ExecutablePath $exe -Force; [IO.File]::WriteAllText($f, ($c | ConvertTo-Json -Depth 10)); Give-ToUser (Split-Path $f); Changed
+    }
+}
+
 Step 'Playnite Media row' {
     if (-not ($Cfg.playnite -and (Test-Path $pnExe))) { Skip 'no Playnite'; return }
     $ext = "$pnData\Extensions"

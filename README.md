@@ -110,13 +110,17 @@ Apps already on the PC are left as they are.
 - Everything lives in `C:\ProgramData\my-console` (your answers in `settings.json`) and in tool folders under
   `C:\ProgramData`, such as `AudioLab` and `ConsolePad`.
 - Small helpers start at sign-in as scheduled tasks: the on-screen keyboard, the soundbar keep-alive, the sound
-  watcher, sleep and updates.
+  watcher, sleep and updates. A daily SYSTEM task reads the drives' health (Drive Health).
 - The NuvioDeck patch keeps a copy of the original NuvioDeck file in `C:\ProgramData\NuvioDeckPatch\backup`.
 
 ## Using it
 
 Playnite opens on Selene's profile screen, then a tab per row: Games, Media and Utilities. View opens the whole
 library as a grid.
+
+**Games** fills itself: installed Steam, Epic and GOG games come in when Playnite starts, and Selene adds any folder
+with a program in it from `Games` at the root of each drive (switch that off in Selene's settings > Advanced). Xbox
+and Game Pass games need a sign-in once, in Playnite's desktop mode.
 
 <table>
   <tr><td><img src="docs/playnite-profiles.jpg" alt="Selene's profile picker"></td><td><img src="docs/playnite-collection.jpg" alt="The library grid"></td></tr>
@@ -137,6 +141,9 @@ library as a grid.
 - **Add game**: lists games in a Games folder on any drive, in Downloads and on the Desktop that Playnite doesn't
   have yet, and adds the one you pick to Games, with art from Steam when the name matches. It shows when you close
   the list.
+- **Drives**: each drive's health, life left, temperature, bad sectors and free space, from a check that runs at
+  startup and every day (`C:\ProgramData\Drives\history.csv` keeps every reading). When a drive starts failing,
+  wears out or fills up, a card says so the next time you're back in Playnite, once a day, never over a video.
 - **NuvioDeck Patch**, **Update my-console** and **Welcome**.
 
 ![The Utilities tab](docs/playnite-utilities.jpg)
@@ -144,6 +151,7 @@ library as a grid.
 <table>
   <tr><td><img src="docs/tool-audiolab.jpg" alt="Audio Lab"></td><td><img src="docs/tool-display.jpg" alt="Display"></td></tr>
   <tr><td><img src="docs/tool-bluetooth.jpg" alt="Bluetooth"></td><td><img src="docs/tool-power.jpg" alt="Power"></td></tr>
+  <tr><td><img src="docs/tool-drives.jpg" alt="Drives"></td><td></td></tr>
 </table>
 
 ### Sound
@@ -206,7 +214,8 @@ there too, for example `"sleep_minutes": 60` or `"spotify": false`.
   [entries.json](files/playnite/ConsoleMedia/entries.json). Add `"sort": "03"` to move a tile forward,
   `"row": "Utilities"` to put it there, and `"pad": true` if the app reads the controller itself.
 - **A private repo** with `settings.json`, `media.json` and an `assets` folder, cloned as `private` next to
-  `setup.ps1`, keeps your setup in git.
+  `setup.ps1`, keeps your setup in git. On a new install, `assets\audiolab` (`upmix.ini`, `custom.txt`, `room.txt`
+  from `C:\ProgramData\AudioLab`) brings back your sound tuning, and `assets\screensaver\hidden.txt` the photos you hid.
 - **Moving from another PC:** run `tools\capture.ps1` there in an admin PowerShell and give setup the `.tgz` it
   writes. That file holds your sign-ins, so keep it private.
 
