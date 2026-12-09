@@ -48,6 +48,7 @@ function Get-Download([string]$Url, [string]$Name, [string]$Sha256 = '', [string
 # Only admins and SYSTEM may change it (setup runs what's inside as admin); users may read, and write the files named.
 function Protect-Dir([string]$Path, [string[]]$UserFiles = @()) {
     New-Item -ItemType Directory $Path -Force | Out-Null
+    & icacls $Path /setowner '*S-1-5-32-544' /T /C /Q | Out-Null   # a user who made the folder first could rewrite its rules
     & icacls $Path /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' /C /Q | Out-Null
     & icacls "$Path\*" /reset /T /C /Q 2>&1 | Out-Null
     foreach ($f in $UserFiles) {
