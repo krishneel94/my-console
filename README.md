@@ -99,7 +99,7 @@ Apps already on the PC are left as they are.
 - Everything lives in `C:\ProgramData\my-console` (your answers in `settings.json`) and in tool folders under
   `C:\ProgramData`, such as `AudioLab` and `ConsolePad`.
 - Small helpers start at sign-in as scheduled tasks: the on-screen keyboard, the soundbar keep-alive, the sound
-  watcher, sleep and updates.
+  watcher, sleep and updates. A daily SYSTEM task reads the drives' health (Drive Health).
 - The NuvioDeck patch keeps a copy of the original NuvioDeck file in `C:\ProgramData\NuvioDeckPatch\backup`.
 
 ## Using it
@@ -123,6 +123,9 @@ library as a grid.
   seconds unless you keep it.
 - **Bluetooth**: pair, connect and forget headphones, speakers and pads.
 - **Power**: sleep, restart, shut down, turn the pads off, restart into the BIOS, and the sleep timer.
+- **Drives**: each drive's health, life left, temperature, bad sectors and free space, from a check that runs at
+  startup and every day (`C:\ProgramData\Drives\history.csv` keeps every reading). When a drive starts failing,
+  wears out or fills up, a card says so the next time you're back in Playnite, once a day, never over a video.
 - **NuvioDeck Patch** and **Update my-console**.
 
 ![The Utilities tab](docs/playnite-utilities.jpg)
@@ -130,6 +133,7 @@ library as a grid.
 <table>
   <tr><td><img src="docs/tool-audiolab.jpg" alt="Audio Lab"></td><td><img src="docs/tool-display.jpg" alt="Display"></td></tr>
   <tr><td><img src="docs/tool-bluetooth.jpg" alt="Bluetooth"></td><td><img src="docs/tool-power.jpg" alt="Power"></td></tr>
+  <tr><td><img src="docs/tool-drives.jpg" alt="Drives"></td><td></td></tr>
 </table>
 
 ### Sound
