@@ -12,5 +12,6 @@
   { "name": "Task Manager", "row": "Utilities", "path": "%WINDIR%\\System32\\Taskmgr.exe", "description": "See what's running and close an app that's stuck." },
   { "name": "Add game", "row": "Utilities", "path": "C:\\ProgramData\\AddGame\\AddGame.exe", "pad": true, "description": "Finds games on this PC (Games folders, Downloads, Desktop) and adds them to the Games row." },
   { "name": "NuvioDeck Patch", "row": "Utilities", "path": "%WINDIR%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe", "args": "-NoProfile -ExecutionPolicy Bypass -File C:\\ProgramData\\NuvioDeckPatch\\request.ps1", "requires": "C:\\ProgramData\\NuvioDeckPatch\\request.ps1", "description": "Re-applies the NuvioDeck fixes (PlayStation buttons, controller menus)." },
+  { "name": "Welcome", "row": "Utilities", "sort": "zz", "path": "C:\\ProgramData\\Welcome\\Welcome.exe", "pad": true, "description": "The buttons, connecting a controller and signing in to the apps." },
   { "name": "Update my-console", "row": "Utilities", "path": "%WINDIR%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe", "args": "-NoProfile -ExecutionPolicy Bypass -File C:\\ProgramData\\my-console\\app\\update.ps1", "requires": "C:\\ProgramData\\my-console\\app\\update.ps1", "description": "Installs the newest my-console release." }
 ]

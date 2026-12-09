@@ -26,6 +26,16 @@ Step 'Helpers (pointer auto-hide, Audio Lab, Bluetooth, Power, Add game, Display
     Set-LogonTask 'Nuvio Cursor Hide' 'C:\ProgramData\NuvioCursorHide\NuvioCursorHide.exe' '3000'
 }
 
+Step 'Welcome (first-start pages on the TV)' {
+    Protect-Dir 'C:\ProgramData\Welcome' 'done.txt'
+    $new = -not (Test-Path 'C:\ProgramData\Welcome\Welcome.exe')   # first time this PC gets Welcome
+    Build-CSharp "$Root\files\apps\Welcome.cs" 'C:\ProgramData\Welcome\Welcome.exe' $forms
+    # shown once, after a new install; never after an update or a snapshot restore
+    $done = 'C:\ProgramData\Welcome\done.txt'
+    if ((($Updating -and $new) -or $M) -and -not (Get-Content $done -ErrorAction SilentlyContinue)) { Set-Content $done "skipped: $(if ($M) { 'snapshot' } else { 'update' })"; Changed }
+    Set-LogonTask 'Welcome' 'C:\ProgramData\Welcome\Welcome.exe' '--first-run' 25
+}
+
 Step 'Photo screensaver (Google Photos album)' {
     $d = 'C:\ProgramData\AlbumScreensaver'
     if ($Restore -and (Test-Path "$Snap\AlbumScreensaver\config.ini")) { Copy-Changed "$Snap\AlbumScreensaver" $d }

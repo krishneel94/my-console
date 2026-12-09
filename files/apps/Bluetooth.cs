@@ -1,6 +1,7 @@
 // Bluetooth: a controller-friendly full-screen panel to pair, connect and forget Bluetooth devices (Playnite > Media).
 //   Bluetooth.exe           open the panel (D-pad/arrows move around the tiles, A/Enter acts, X scans, Y forgets, B/Esc closes)
 //   Bluetooth.exe --list    write the paired devices to stdout (for checking)
+//   Bluetooth.exe --pair-pad [seconds]   pair the first controller in pairing mode, no questions (first-time setup)
 // Uses Windows' classic Bluetooth API, so it finds devices that pair the classic way (headphones, speakers, pads,
 // most keyboards and mice); Bluetooth LE-only devices still pair from Windows' Settings.
 using System;
@@ -346,6 +347,29 @@ class Panel : Form
         }
     }
 
+    // Hands-off pairing for first-time setup, for up to `seconds`: a pad that's already paired only needs turning on, and
+    // the first new pad put in pairing mode is paired. Exit 0 when a pad works, 1 none came, 2 no Bluetooth radio.
+    static int PairPad(int seconds)
+    {
+        Func<bool> works = () => { XSTATE s; for (int i = 0; i < 4; i++) if (XInputGetState(i, out s) == 0) return true; return Bt.Devices(0).Any(d => d.Connected && d.Kind == "Controller"); };
+        if (works()) { Console.WriteLine("A controller is already connected."); return 0; }
+        if (!Bt.HasRadio) { Console.WriteLine("This PC has no Bluetooth."); return 2; }
+        var paired = Bt.Devices(0).FirstOrDefault(d => d.Paired && d.Kind == "Controller");
+        if (paired != null) Console.WriteLine("Turn on your controller: press " + (Xbox ? "the Xbox button" : "PS") + ".\nPairing a new one? Hold " + (Xbox ? "its pair button" : "Create and PS") + " until the light flashes quickly.");
+        var end = DateTime.Now.AddSeconds(seconds);
+        while (DateTime.Now < end)
+        {
+            var pad = Bt.Devices(3).FirstOrDefault(d => !d.Paired && d.Kind == "Controller");   // a ~4 s inquiry
+            if (works()) { Console.WriteLine("A controller is already connected."); return 0; }
+            if (pad == null) continue;
+            string err = Bt.Pair(pad, m => { });
+            Console.WriteLine(err ?? "Paired " + pad.Name + ".");
+            if (err == null) return 0;
+        }
+        if (paired == null) Console.WriteLine("No controller in pairing mode was found.");
+        return 1;
+    }
+
     [STAThread]
     static int Main(string[] args)
     {
@@ -356,6 +380,7 @@ class Panel : Form
                 Console.WriteLine("{0:X12}  {1,-10} {2,-10} {3}", d.Address, d.Connected ? "connected" : d.Paired ? "paired" : "new", d.Kind, d.Name);
             return 0;
         }
+        if (args.Length > 0 && args[0] == "--pair-pad") return PairPad(args.Length > 1 ? int.Parse(args[1]) : 60);
         SetProcessDPIAware(); Application.EnableVisualStyles(); Application.Run(new Panel()); return 0;
     }
 }

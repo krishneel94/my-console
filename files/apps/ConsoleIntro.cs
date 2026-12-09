@@ -46,6 +46,9 @@ public static class ConsoleIntro
         var psi = new ProcessStartInfo(args[0], string.Join(" ", args.Skip(1).Select(a => a.Contains(" ") ? "\"" + a + "\"" : a)))
         { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(args[0]) ?? dir };
         var p = Process.Start(psi);
+        // a new console's Welcome comes straight after the intro, over Playnite while it loads (it exits at once if already seen)
+        string welcome = @"C:\ProgramData\Welcome\Welcome.exe";
+        if (File.Exists(welcome)) try { Process.Start(new ProcessStartInfo(welcome, "--first-run --now") { UseShellExecute = false }); } catch (Exception e) { Log("welcome: " + e.Message); }
         if (startExplorer) StartExplorerBehindPlaynite();
         // Stay alive as long as the shell app runs; Playnite restarts itself through a new process, so follow by name.
         string name = Path.GetFileNameWithoutExtension(args[0]);
