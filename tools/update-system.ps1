@@ -21,7 +21,8 @@ try {
     Invoke-WebRequest $a.browser_download_url -OutFile $zip -UseBasicParsing
     Invoke-WebRequest $s.browser_download_url -OutFile "$zip.sig" -UseBasicParsing
     Set-Content "$data\cache\signers" "my-console $key" -Encoding Ascii
-    cmd /c "`"$env:WINDIR\System32\OpenSSH\ssh-keygen.exe`" -Y verify -f `"$data\cache\signers`" -I my-console -n my-console -s `"$zip.sig`" < `"$zip`"" | Out-Null
+    Set-Content "$data\cache\sha" (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower() -NoNewline -Encoding Ascii
+    cmd /c "`"$env:WINDIR\System32\OpenSSH\ssh-keygen.exe`" -Y verify -f `"$data\cache\signers`" -I my-console -n my-console -s `"$zip.sig`" < `"$data\cache\sha`"" | Out-Null
     if ($LASTEXITCODE) { throw "the $new zip is not signed with the release key" }
     $dir = "$data\cache\release"; Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
     Expand-Archive $zip $dir -Force

@@ -37,7 +37,9 @@ for d in ('mpv-passthrough', 'winmm', 'xinput1_4'):
 bad = sorted(n for n in set(want) | set(rel.namelist()) if n not in want or n not in rel.namelist() or rel.read(n) != want[n])
 if bad: sys.exit(f'zip differs from the tag: {bad}')
 PY
-ssh-keygen -q -Y sign -f "$key" -n my-console "$zip"
+# the signature covers the zip's sha256 (Windows' ssh-keygen stalls reading a large file on stdin)
+sha256sum "$zip" | cut -d' ' -f1 | tr -d '\n' > "$work/sha"
+ssh-keygen -q -Y sign -f "$key" -n my-console "$work/sha" && mv "$work/sha.sig" "$zip.sig"
 curl -fsS "${auth[@]}" -H 'Content-Type: application/octet-stream' --data-binary @"$zip.sig" \
   "https://uploads.github.com/repos/$repo/releases/$id/assets?name=$(basename "$zip").sig" >/dev/null
 api "releases/$id" -X PATCH -d '{"draft":false,"prerelease":true}' >/dev/null
