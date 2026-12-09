@@ -55,6 +55,7 @@ function Protect-Dir([string]$Path, [string[]]$UserFiles = @()) {
         if (-not (Test-Path "$Path\$f")) { New-Item "$Path\$f" -ItemType File | Out-Null }
         & icacls "$Path\$f" /grant '*S-1-5-32-545:M' /C /Q | Out-Null
     }
+    Add-Undo @{ dir = $Path }
 }
 
 # GitHub release asset matching a regex: the release pinned in settings (tag, sha256), else the latest with GitHub's digest.
@@ -118,10 +119,20 @@ function Use-UserHive([scriptblock]$HiveBody) {
     try { & $HiveBody "Registry::$hive" } finally { if (-not $loaded) { [gc]::Collect(); & reg.exe unload $hive 2>&1 | Out-Null } }
 }
 
+# What setup changed, oldest first, for tools\undo.ps1 to put back in reverse.
+function Add-Undo([hashtable]$Entry) {
+    $line = $Entry | ConvertTo-Json -Compress
+    $f = "$Data\undo.jsonl"
+    if (-not ((Test-Path $f) -and (Select-String -Path $f -Pattern $line -SimpleMatch -Quiet))) { Add-Content $f $line }
+}
+
 function Set-Reg([string]$Path, [string]$Name, $Value, [string]$Type = 'DWord') {
     if (-not (Test-Path $Path)) { New-Item $Path -Force | Out-Null }
     $cur = (Get-ItemProperty $Path -Name $Name -ErrorAction SilentlyContinue).$Name
-    if ($null -eq $cur -or "$cur" -ne "$Value") { Set-ItemProperty $Path -Name $Name -Value $Value -Type $Type; Changed }
+    if ($null -ne $cur -and "$cur" -eq "$Value") { return }
+    $kind = if ($null -ne $cur) { "$((Get-Item $Path).GetValueKind($Name))" }
+    Add-Undo @{ reg = $Path -replace '^Registry::HKEY_USERS\\my-console', "Registry::HKEY_USERS\$($User.Sid)"; name = $Name; old = $cur; type = $kind }
+    Set-ItemProperty $Path -Name $Name -Value $Value -Type $Type; Changed
 }
 
 # Copy a file or folder; marks the step changed only when something differed.
@@ -167,7 +178,7 @@ function Set-LogonTask([string]$Name, [string]$Exe, [string]$Arguments = '', [in
     $task = New-ScheduledTask -Action $a -Trigger $t -Principal $p -Settings $s
     $h = Get-TaskHash $task
     if ((Get-ScheduledTask -TaskName $Name -ErrorAction SilentlyContinue).Description -eq $h) { return }
-    $task.Description = $h
+    $task.Description = $h; Add-Undo @{ task = $Name }
     Register-ScheduledTask -TaskName $Name -InputObject $task -Force | Out-Null
     Changed
 }
@@ -181,7 +192,7 @@ function Set-SystemTask([string]$Name, [string]$Script, [object[]]$Triggers = @(
     $task = if ($Triggers) { New-ScheduledTask -Action $a -Trigger $Triggers -Principal $p -Settings $s } else { New-ScheduledTask -Action $a -Principal $p -Settings $s }
     $h = Get-TaskHash $task
     if ((Get-ScheduledTask -TaskName $Name -ErrorAction SilentlyContinue).Description -eq $h) { return }
-    $task.Description = $h
+    $task.Description = $h; Add-Undo @{ task = $Name }
     $svc = New-Object -ComObject Schedule.Service; $svc.Connect()
     $svc.GetFolder('\').RegisterTask($Name, ($task | Export-ScheduledTask), 6, 'SYSTEM', $null, 5, 'D:(A;;FA;;;SY)(A;;FA;;;BA)(A;;GRGX;;;AU)') | Out-Null
     Changed

@@ -9,6 +9,11 @@ param([switch]$Configure, [switch]$Unattended, [string[]]$Only, [switch]$ForceSe
 . "$PSScriptRoot\lib\common.ps1"
 
 if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole('Administrators')) { throw 'Run setup.cmd (it needs admin rights).' }
+if (-not (Test-Path $Data)) {
+    Say 'Making a System Restore point first...' Cyan
+    try { Enable-ComputerRestore "$env:SystemDrive\"; Checkpoint-Computer 'Before my-console' MODIFY_SETTINGS }
+    catch { Say "No restore point ($_). tools\undo.ps1 still works." Yellow }
+}
 Protect-Dir $Data
 New-Item -ItemType Directory "$Data\logs", "$Data\assets", $Cache -Force | Out-Null
 Start-Transcript "$Data\logs\setup-$(Get-Date -Format yyyyMMdd-HHmmss).log" | Out-Null

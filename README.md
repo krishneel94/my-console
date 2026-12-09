@@ -11,7 +11,7 @@ It's tuned for a PS5 DualSense controller. Xbox pads should work, but the button
 
 > [!WARNING]
 > Setup changes Windows deeply: automatic sign-in, a new shell, startup apps and power settings. Run it on a PC
-> dedicated to the TV, and make a System Restore point first.
+> dedicated to the TV. It makes a System Restore point before it starts.
 
 ```powershell
 irm https://raw.githubusercontent.com/krishneel94/my-console/main/install.ps1 | iex
@@ -208,20 +208,18 @@ tested ones, set `"pinned": {}` in `settings.json`.
 
 ## Undo or uninstall
 
-There's no uninstaller yet. To go back:
+Setup makes a System Restore point before its first run, and that is the quickest way back.
 
-1. **System Restore** to the point you made before setup is the quickest way back.
-2. Otherwise, sign in as another administrator and undo the main changes by hand:
-   - Shell: set `Shell` back to `explorer.exe` under
-     `HKEY_USERS\<console account>\Software\Microsoft\Windows NT\CurrentVersion\Winlogon`.
-   - Sign-in: Settings > Accounts > Sign-in options, or set `AutoAdminLogon` to `0` under
-     `HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon`. Give the account a password.
-   - Uninstall the apps you don't want in Settings > Apps.
-   - Delete the scheduled tasks setup made (Task Scheduler), then `C:\ProgramData\my-console` and the tool
-     folders under `C:\ProgramData`.
-3. Startup apps it turned off come back in Task Manager > Startup apps.
+Otherwise, run this in an admin PowerShell, then restart:
 
-Setup doesn't keep a copy of the settings it changes, so only System Restore puts everything back exactly.
+```powershell
+C:\ProgramData\my-console\app\tools\undo.ps1
+```
+
+It puts back the registry values setup changed (shell, automatic sign-in and the rest), removes its scheduled
+tasks and its folders under `C:\ProgramData`. It leaves the apps installed (uninstall them in Settings > Apps), and
+the console account keeps its blank password until you set one. Setup has kept this record since 0.15; changes made
+by an older version aren't in it. Startup apps it turned off come back in Task Manager > Startup apps.
 
 ## Something not working?
 
@@ -245,7 +243,6 @@ turn Boot Logo Display off in the BIOS. Secure Boot and BitLocker must be off.
 - It's built for one PC dedicated to the TV, not a computer you also use at a desk.
 - Button layouts are tuned for a PS5 DualSense; other pads are untested.
 - Dolby Atmos needs eARC and an Atmos soundbar or receiver.
-- There's no uninstaller.
 
 ## Credits
 
