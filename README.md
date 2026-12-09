@@ -1,5 +1,7 @@
 # my-console
 
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/krishneel94/my-console/badge)](https://scorecard.dev/viewer/?uri=github.com/krishneel94/my-console)
+
 Turn a Windows PC by the TV into a controller-run console.
 
 my-console sets up a PC so it boots straight into Playnite fullscreen and everything runs from a controller: games,

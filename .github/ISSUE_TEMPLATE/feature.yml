@@ -1,0 +1,11 @@
+name: Idea
+description: Something my-console could do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What you'd like
+      description: What you want to do from the couch, and what gets in the way today.
+    validations:
+      required: true

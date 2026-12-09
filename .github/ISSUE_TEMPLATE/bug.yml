@@ -1,0 +1,44 @@
+name: Something broke
+description: Setup failed, or something on the console doesn't work
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what you saw instead.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: my-console version
+      description: The VERSION file, or the version shown by Playnite > Utilities > Update my-console.
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows build
+      description: Run `winver`, e.g. 25H2 26200.8457.
+    validations:
+      required: true
+  - type: dropdown
+    id: controller
+    attributes:
+      label: Controller
+      options: [DualSense, DualShock 4, Xbox, Switch Pro, Other]
+    validations:
+      required: true
+  - type: input
+    id: av
+    attributes:
+      label: TV and soundbar or receiver
+      description: Only if it's about sound or the picture.
+  - type: textarea
+    id: log
+    attributes:
+      label: Setup log
+      description: |
+        If setup failed: the end of the newest log in `C:\ProgramData\my-console\logs`. Check it for anything personal before pasting.
+      render: text
