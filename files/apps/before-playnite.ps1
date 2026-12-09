@@ -23,7 +23,8 @@ $f = "$dir\profiles.json"
 # theme) doesn't stand between a new console and its home screen; all of it stays in Selene's settings
 if (-not (Test-Path $f)) {
     $id = "$([guid]::NewGuid())"
-    $p = [ordered]@{ Id = $id; Name = $(if ($name) { "$name" } else { 'Player' });   # "$name": Get-Content's string carries properties ConvertTo-Json would write Avatar = 'Avatars/00000-00000.jpg'; Theme = 'selene'; HomeBackground = 'art'
+    # "$name": the string from Get-Content carries extra properties that ConvertTo-Json would write out
+    $p = [ordered]@{ Id = $id; Name = $(if ($name) { "$name" } else { 'Player' }); Avatar = 'Avatars/00000-00000.jpg'; Theme = 'selene'; HomeBackground = 'art'
         Created = (Get-Date).ToString('o'); Favorites = @(); Playtime = @{}; LastPlayed = @{} }
     [IO.File]::WriteAllText($f, (@{ Profiles = @($p); ActiveId = $id } | ConvertTo-Json -Depth 5), $utf8)
     [IO.File]::WriteAllText("$dir\language-setup-complete", '1')
