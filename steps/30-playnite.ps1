@@ -14,9 +14,9 @@ Step 'Playnite' {
         return "restored $($M.playnite.version) from the snapshot"
     }
     if (-not (Test-Path "$pnData\config.json")) {
-        # first start goes straight to fullscreen with Selene, no first-run wizard
+        # first start goes straight to fullscreen with Selene, no first-run wizard (which is what sets the library's place)
         New-Item -ItemType Directory $pnData -Force | Out-Null
-        @{ FirstTimeWizardComplete = $true; StartInFullscreen = $true } | ConvertTo-Json | Set-Content "$pnData\config.json" -Encoding UTF8
+        @{ FirstTimeWizardComplete = $true; StartInFullscreen = $true; DatabasePath = '%AppData%\Playnite\library' } | ConvertTo-Json | Set-Content "$pnData\config.json" -Encoding UTF8
         @{ Theme = $Cfg.playnite_addons[0].id; HorizontalLayout = $true; MinimizeAfterGameStartup = $false } | ConvertTo-Json | Set-Content "$pnData\fullscreenConfig.json" -Encoding UTF8
         Give-ToUser $pnData; Changed
     }
