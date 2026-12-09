@@ -4,12 +4,15 @@ on:
   pull_request:
   push:
     branches: [main]
+  schedule:
+    - cron: '0 6 * * 1'   # weekly, so a NuvioDeck release that breaks our patch shows up early
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 defaults:
@@ -24,6 +27,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: tests\lint.ps1
       - run: tests\joyxoff.ps1
+      - run: tests\contracts.ps1
       - name: PSScriptAnalyzer
         run: |
           Install-Module PSScriptAnalyzer -RequiredVersion 1.24.0 -Scope CurrentUser -Force
@@ -44,6 +48,12 @@ jobs:
           & "$fw\csc.exe" /nologo /main:KeyboardTests /out:kbtests.exe /r:System.Windows.Forms.dll /r:System.Drawing.dll files\apps\ConsolePad.cs tests\KeyboardTests.cs
           if ($LASTEXITCODE) { exit 1 }
           .\kbtests.exe
+      - name: Audio Lab tests
+        run: |
+          $fw = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
+          & "$fw\csc.exe" /nologo /main:AudioLabTests /out:altests.exe /r:System.Windows.Forms.dll /r:System.Drawing.dll files\apps\AudioLab.cs tests\AudioLabTests.cs
+          if ($LASTEXITCODE) { exit 1 }
+          .\altests.exe files\apps\eqapo-upmix.txt
 
   nuviodeck:
     runs-on: windows-latest
@@ -51,3 +61,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: tests\nuviodeck.ps1
+
+  nuviodeck-latest:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: tests\nuviodeck.ps1 -Latest
