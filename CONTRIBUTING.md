@@ -21,5 +21,5 @@ the Release workflow builds the zip (with the NuvioDeck DLLs, from `tools/build-
 leaves a draft. The script checks the zip matches the tag, signs it with the maintainer's release key and publishes it
 as a pre-release. Installs and updates refuse a zip without a valid signature.
 
-`tools/build-nuviodeck-ps.sh [hintbar|hdrtitle]` rebuilds the NuvioDeck class patches with Kotlin and a JDK from
+`tools/build-nuviodeck-ps.sh [hintbar|hdrtitle|focus]` rebuilds the NuvioDeck class patches with Kotlin and a JDK from
 Adoptium when a NuvioDeck release changes the files they replace.
