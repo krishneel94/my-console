@@ -28,10 +28,10 @@ $name = Get-Content "$PSScriptRoot\console-name.txt" -Encoding UTF8 -ErrorAction
 # only the name field is touched: a JSON round trip through PowerShell hangs on the profile's play history
 $f = "$dir\profiles.json"
 # no profile yet: the language is answered (it follows Playnite's). A new console then goes through Selene's own profile
-# steps (name, avatar, theme, background); with a name from your settings (a reinstall) the profile is made here and
-# Selene's first run is skipped. All of it stays in Selene's settings.
+# steps (name, avatar, theme, background); a reinstall from a private folder (restore-profile, from setup) gets its
+# profile made here and skips Selene's first run. All of it stays in Selene's settings.
 if (-not (Test-Path $f)) { [IO.File]::WriteAllText("$dir\language-setup-complete", '1') }
-if ($name -and -not (Test-Path $f)) {
+if ($name -and (Test-Path "$PSScriptRoot\restore-profile") -and -not (Test-Path $f)) {
     $id = "$([guid]::NewGuid())"
     # "$name": the string from Get-Content carries extra properties that ConvertTo-Json would write out
     $p = [ordered]@{ Id = $id; Name = "$name"; Avatar = 'Avatars/00000-00000.jpg'; Theme = 'selene'; HomeBackground = 'art'
