@@ -1,4 +1,5 @@
-// Welcome: the first-start pages on the TV (connect a controller, the buttons, sign-ins). Shown once at the first
+// Welcome: the first-start pages on the TV (a welcome, connect a controller, the buttons, sign-ins), handing over to
+// Selene's own profile steps on a new console. Shown once at the first
 // sign-in after setup, while Playnite is in front; Playnite > Utilities > Welcome opens it again.
 //   Welcome.exe --first-run   exit unless this is the first time (done.txt empty) and Playnite is in front
 // Right / A goes on, Left goes back, B twice leaves. The keyboard works too (arrows, Enter, Esc).
@@ -52,10 +53,13 @@ class Welcome : Form
     };
 
     readonly List<string[]> apps = new List<string[]>();
-    readonly List<int> pages = new List<int>();   // 0 controller, 1 buttons, 2 sign-ins, 3 done
+    readonly List<int> pages = new List<int>();   // 4 welcome, 0 controller, 1 buttons, 2 sign-ins, 3 done
     int page, row; bool leaving; ushort last; int held; DateTime repeatAt = DateTime.MaxValue;
     string padNote = "";
     Process pairing;
+
+    static readonly string SeleneData = Environment.ExpandEnvironmentVariables(@"%APPDATA%\Playnite\ExtensionsData\cd424c29-97f4-4dd0-aa66-4d8e01cc8724");
+    static bool SelenePending { get { return Directory.Exists(SeleneData) && !File.Exists(Path.Combine(SeleneData, "profiles.json")); } }
 
     static bool PadConnected() { XSTATE s; for (int i = 0; i < 4; i++) if (XInputGetState(i, out s) == 0) return true; return false; }
 
@@ -63,6 +67,7 @@ class Welcome : Form
     {
         Text = "Welcome"; FormBorderStyle = FormBorderStyle.None; WindowState = FormWindowState.Maximized; BackColor = bg; DoubleBuffered = true; KeyPreview = true; TopMost = true;
         foreach (var a in Apps) if (File.Exists(Local(a[2]))) apps.Add(a);
+        pages.Add(4);   // the welcome itself
         if (!PadConnected()) pages.Add(0);
         pages.Add(1); if (apps.Count > 0) pages.Add(2); pages.Add(3);
         var t = new System.Windows.Forms.Timer { Interval = 33 }; t.Tick += (s, e) => Poll(); t.Start();
@@ -91,7 +96,12 @@ class Welcome : Form
     void StopPairing() { try { if (pairing != null && !pairing.HasExited) pairing.Kill(); } catch { } pairing = null; }
 
     void Next() { if (page < pages.Count - 1) { page++; leaving = false; ShowPage(); } else Finish(); }
-    void Finish() { try { Directory.CreateDirectory(Dir); File.WriteAllText(Done, DateTime.Now.ToString("s")); } catch { } Close(); }
+    void Finish()
+    {
+        try { Directory.CreateDirectory(Dir); File.WriteAllText(Done, DateTime.Now.ToString("s")); } catch { }
+        foreach (var q in Process.GetProcessesByName("Playnite.FullscreenApp")) if (q.MainWindowHandle != IntPtr.Zero) { Front(q.MainWindowHandle); break; }   // the pad goes back to Playnite (Selene's profile steps)
+        Close();
+    }
 
     void Press(int b)
     {
@@ -206,10 +216,24 @@ class Welcome : Form
                     }
                     g.DrawString("Close an app with " + (Xbox ? "its own exit" : "Mute") + " to come back here.", small, muteB, x, y + 130 * u + apps.Count * 118 * u + 6 * u);
                     break;
+                case 4:
+                    head = "Welcome!"; hint = KA + "  start        " + KB + "  do this later";
+                    g.DrawString("A few quick things to get your console ready:", text, inkB, x, y + 150 * u);
+                    g.DrawString((PadConnected() ? "" : "your controller, ") + "the buttons, your apps, then your profile.", text, muteB, x, y + 205 * u);
+                    break;
                 default:
-                    head = "That's it"; hint = KA + "  done";
-                    g.DrawString("Playnite > Utilities > Welcome shows this again.", text, inkB, x, y + 150 * u);
-                    g.DrawString("Sound, picture and Bluetooth have their own tiles there too.", text, muteB, x, y + 205 * u);
+                    if (SelenePending)
+                    {
+                        head = "Next: your profile"; hint = KA + "  continue";
+                        g.DrawString("Pick a name, a picture and a look.", text, inkB, x, y + 150 * u);
+                        g.DrawString("This is in Playnite > Utilities > Welcome if you want it again.", text, muteB, x, y + 205 * u);
+                    }
+                    else
+                    {
+                        head = "That's it"; hint = KA + "  done";
+                        g.DrawString("Playnite > Utilities > Welcome shows this again.", text, inkB, x, y + 150 * u);
+                        g.DrawString("Sound, picture and Bluetooth have their own tiles there too.", text, muteB, x, y + 205 * u);
+                    }
                     break;
             }
             g.DrawString(head, title, inkB, x - 4 * u, y);
@@ -233,10 +257,6 @@ class Welcome : Form
         if (args.Length > 0 && args[0] == "--first-run")
         {
             if (File.Exists(Done) && new FileInfo(Done).Length > 0) return;
-            // after Selene's own first-run profile steps, not in the middle of them (its profile list appears when they're done)
-            var selene = Environment.ExpandEnvironmentVariables(@"%APPDATA%\Playnite\ExtensionsData\cd424c29-97f4-4dd0-aa66-4d8e01cc8724");
-            var wait = DateTime.Now.AddMinutes(20);
-            while (Directory.Exists(selene) && !File.Exists(Path.Combine(selene, "profiles.json"))) { if (DateTime.Now > wait) return; Thread.Sleep(3000); }
             var end = DateTime.Now.AddMinutes(2);   // never over an app someone already opened; it tries again at the next sign-in
             while (!PlayniteInFront()) { if (DateTime.Now > end) return; Thread.Sleep(2000); }
         }
