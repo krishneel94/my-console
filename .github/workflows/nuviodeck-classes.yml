@@ -23,7 +23,7 @@ jobs:
           gh release download "$tag" -R kllakm/NuvioDeck -p '*.msi' -O nd.msi
           echo "$sha  nd.msi" | sha256sum -c
           sudo apt-get install -y -qq msitools >/dev/null
-          mkdir nd && (cd nd && msiextract -q ../nd.msi)
+          mkdir nd && (cd nd && msiextract ../nd.msi >/dev/null)
           echo "NUVIODECK_APP_DIR=$(dirname "$(find "$PWD/nd" -name 'composeApp-desktop-*.jar' | head -1)")" >> "$GITHUB_ENV"
       - run: tools/build-nuviodeck-ps.sh hintbar
       - run: tools/build-nuviodeck-ps.sh hdrtitle
