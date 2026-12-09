@@ -57,7 +57,11 @@ It's early and has only run on a few PCs. If something breaks, please [open an i
 6. Do the one-time steps setup prints at the end (switching on Dolby Atmos, attaching Equalizer APO).
 
 On the first sign-in, **Welcome** opens on the TV once: connecting a controller (if none is), the buttons, and signing
-in to YouTube, NuvioDeck and Spotify. The back button twice (○ or B) leaves it. **Utilities > Welcome** opens it again.
+in to YouTube, NuvioDeck, Spotify, Steam and Epic, then your profile in Selene (name, picture, look). The back button twice (○ or B) leaves it. **Utilities > Welcome** opens it again.
+
+<table>
+  <tr><td><img src="docs/welcome-start.jpg" alt="Welcome"></td><td><img src="docs/welcome-buttons.jpg" alt="The buttons"></td><td><img src="docs/welcome-signin.jpg" alt="Sign in"></td></tr>
+</table>
 
 To read the script first, open [install.ps1](install.ps1). It downloads the latest release and runs `setup.cmd`.
 
@@ -93,7 +97,7 @@ Apps already on the PC are left as they are.
 - Setup asks before making the account an administrator, so admin prompts can be approved from the couch.
 - Playnite fullscreen replaces Explorer as that account's shell. Explorer still starts behind it, so Settings, Store
   apps and notifications work. Other accounts keep the normal desktop.
-- The taskbar auto-hides, the desktop is black, and Steam, OneDrive, Discord and other launchers no longer start at
+- The taskbar is hidden, the desktop is black, and Steam, OneDrive, Discord and other launchers no longer start at
   sign-in. Turn them back on in Task Manager > Startup apps.
 
 **Power**
@@ -130,6 +134,9 @@ library as a grid.
   seconds unless you keep it.
 - **Bluetooth**: pair, connect and forget headphones, speakers and pads.
 - **Power**: sleep, restart, shut down, turn the pads off, restart into the BIOS, and the sleep timer.
+- **Add game**: lists games in a Games folder on any drive, in Downloads and on the Desktop that Playnite doesn't
+  have yet, and adds the one you pick to Games, with art from Steam when the name matches. It shows when you close
+  the list.
 - **NuvioDeck Patch**, **Update my-console** and **Welcome**.
 
 ![The Utilities tab](docs/playnite-utilities.jpg)

@@ -208,13 +208,13 @@ class Welcome : Form
                     head = "Sign in"; hint = KA + "  open        D-pad →  next        " + KB + "  do this later";
                     for (int i = 0; i < apps.Count; i++)
                     {
-                        float ry = y + 112 * u + i * 100 * u; bool on = i == row;
-                        using (var br = new SolidBrush(on ? cardOn : card)) g.FillRectangle(br, x - 30 * u, ry - 12 * u, W - 2 * x + 60 * u, 88 * u);
-                        if (on) using (var pen = new Pen(ink, 3 * u)) g.DrawRectangle(pen, x - 30 * u, ry - 12 * u, W - 2 * x + 60 * u, 88 * u);
+                        float ry = y + 112 * u + i * 106 * u; bool on = i == row;
+                        using (var br = new SolidBrush(on ? cardOn : card)) g.FillRectangle(br, x - 30 * u, ry - 12 * u, W - 2 * x + 60 * u, 96 * u);
+                        if (on) using (var pen = new Pen(ink, 3 * u)) g.DrawRectangle(pen, x - 30 * u, ry - 12 * u, W - 2 * x + 60 * u, 96 * u);
                         g.DrawString(apps[i][0], big, inkB, x, ry);
                         g.DrawString(apps[i][1], small, on ? inkB : muteB, x, ry + 40 * u);
                     }
-                    g.DrawString("Close an app with " + (Xbox ? "its own exit" : "Mute") + " to come back here.", small, muteB, x, y + 112 * u + apps.Count * 100 * u + 4 * u);
+                    g.DrawString("Close an app with " + (Xbox ? "its own exit" : "Mute") + " to come back here.", small, muteB, x, y + 112 * u + apps.Count * 106 * u + 4 * u);
                     break;
                 case 4:
                     head = "Welcome!"; hint = KA + "  start        " + KB + "  do this later";

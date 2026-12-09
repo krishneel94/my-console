@@ -5,6 +5,8 @@
 #   - the profile name from console-name.txt next to this script (Selene's on-screen keyboard has no "&")
 param([string]$Roaming = $env:APPDATA)
 $pn = "$Roaming\Playnite"; $utf8 = New-Object Text.UTF8Encoding $false
+# Playnite's "start in safe mode?" question (after it was closed while starting) needs a mouse; start normally
+Remove-Item "$pn\safestart.flag" -ErrorAction SilentlyContinue
 $selene = 'Selene_a98e0027-fa6a-4f5e-a087-bad8d69f2443'; $fs = "$pn\fullscreenConfig.json"; $stamp = "$pn\my-console-selene"
 if ((Test-Path "$pn\Themes\Fullscreen\$selene") -and (Test-Path $fs) -and -not (Test-Path $stamp)) {
     $t = [IO.File]::ReadAllText($fs)
