@@ -19,14 +19,14 @@ if ($PSScriptRoot -ne $Root) { & robocopy $PSScriptRoot $Root /MIR /R:1 /W:1 /NP
 $Version = (Get-Content "$Root\VERSION" -ErrorAction SilentlyContinue) -join ''
 
 # ---- settings: defaults.psd1 < settings.json (from the private folder when there is one)
-if (Test-Path "$Private\settings.json") {
-    Copy-Item "$Private\settings.json" "$Data\settings.json" -Force
+if (Test-Path $Private) {
     if (Test-Path "$Private\assets") { & robocopy "$Private\assets" "$Data\assets" /E /R:1 /W:1 /NP /NJH /NJS /NFL /NDL | Out-Null }
     if (Test-Path "$Private\media.json") { Copy-Item "$Private\media.json" "$Data\media.json" -Force }
     if (Test-Path "$Private\joyxoff") { & robocopy "$Private\joyxoff" "$Data\joyxoff" /MIR /R:1 /W:1 /NP /NJH /NJS /NFL /NDL | Out-Null }
 }
 $Cfg = Import-PowerShellDataFile "$Root\defaults.psd1"
-$settingsFile = "$Data\settings.json"
+# private\settings.json is the source when there is one (-Configure saves there); the copy in $Data is for updates
+$settingsFile = if (Test-Path "$Private\settings.json") { "$Private\settings.json" } else { "$Data\settings.json" }
 $saved = if (Test-Path $settingsFile) { Get-Content $settingsFile -Raw | ConvertFrom-Json } else { $null }
 if ($saved) { foreach ($p in $saved.PSObject.Properties) { $Cfg[$p.Name] = $p.Value } }
 
@@ -69,6 +69,7 @@ if (-not $Unattended -and ($Configure -or -not $saved)) {
     $out | ConvertTo-Json | Set-Content $settingsFile -Encoding UTF8
     Say "Saved $settingsFile`n"
 }
+if ($settingsFile -ne "$Data\settings.json") { Copy-Item $settingsFile "$Data\settings.json" -Force }
 
 # ---- the console user
 $name = if ($Cfg.user) { $Cfg.user } else { $env:USERNAME }
