@@ -68,6 +68,11 @@ Step 'Equalizer APO stereo upmix' {
     }
     & icacls $conf /grant '*S-1-5-32-545:M' /C /Q | Out-Null
     if ($Restore -and $M.audio -and $M.audio.upmixIni) { Copy-Changed "$Snap\upmix.ini" 'C:\ProgramData\AudioLab\upmix.ini' }
+    # your own tuning from the private folder (assets\audiolab: upmix.ini levels, custom.txt extra filters, room.txt),
+    # on a new install only: what you change in Audio Lab afterwards stays
+    $mine = @('upmix.ini', 'custom.txt', 'room.txt' | Where-Object { (Test-Path "$Data\assets\audiolab\$_") -and -not (Get-Content "C:\ProgramData\AudioLab\$_" -ErrorAction SilentlyContinue) })
+    foreach ($f in $mine) { Copy-Item "$Data\assets\audiolab\$f" "C:\ProgramData\AudioLab\$f" -Force; Changed }
+    if ($mine) { Start-Process 'C:\ProgramData\AudioLab\AudioLab.exe' '--write-config' -Wait; "your Audio Lab tuning: $($mine -join ', ')" }
     if (-not (Get-ChildItem 'HKLM:\SOFTWARE\EqualizerAPO\Child APOs' -ErrorAction SilentlyContinue)) {
         Note "Attach Equalizer APO once: run $eapo\DeviceSelector.exe, tick $($tv.Name), OK, restart."
     }

@@ -87,6 +87,15 @@
            url = 'https://github.com/darklinkpower/PlayniteExtensionsCollection/releases/download/2026.04.11_afc951aa/ExtraMetadataLoader_705fdbca-e1fc-4004-b839-1d040b8b4429_1_87.pext' }
         @{ id = 'Extra_Metadata_tools_2e0349ed-6da2-4095-9457-4c9fb544551e'; kind = 'Extensions'; sha256 = 'c65848287873e15ae84fa1afda74b1cb8eb67d27cd467dda282f053d030091bc'
            url = 'https://github.com/darklinkpower/PlayniteExtensionsCollection/releases/download/2024.05.12_b43337e1/Extra_Metadata_tools_2e0349ed-6da2-4095-9457-4c9fb544551e_2_17.pext' }
+        # store libraries: Playnite 10 no longer ships them; installed games from each are imported at Playnite's start
+        @{ id = 'SteamLibrary_Builtin'; kind = 'Extensions'; sha256 = 'eda478c737d2299b94f072eeb6314a620f2ed9cff9a99298041527e106122329'
+           url = 'https://playnite.link/download/extensions/bins/SteamLibrary_Builtin_2_52.pext' }
+        @{ id = 'EpicGamesLibrary_Builtin'; kind = 'Extensions'; sha256 = '57b1c4b568f4a7573218bbb73e9eadb3dddcc4e82bd519a273746106f2194da5'
+           url = 'https://playnite.link/download/extensions/bins/EpicGamesLibrary_Builtin_2_35.pext' }
+        @{ id = 'XboxLibrary_Builtin'; kind = 'Extensions'; sha256 = '5ffc56b2c5a6bec39399228cf425a117ece13b25a8e6ab9dffd332921be78b63'
+           url = 'https://playnite.link/download/extensions/bins/XboxLibrary_Builtin_2_17.pext' }
+        @{ id = 'GogLibrary_Builtin'; kind = 'Extensions'; sha256 = 'c9d2351cdfb8893ac115b4e8edf8fd588ecc592d494f830ebf859fa313f5262d'
+           url = 'https://playnite.link/download/extensions/bins/GogLibrary_Builtin_2_26.pext' }
     )
     equalizerapo_url    = 'https://sourceforge.net/projects/equalizerapo/files/1.4.2/EqualizerAPO-x64-1.4.2.exe/download'
     equalizerapo_sha256 = '7403be7427bbe1936a40dded082829b6e217fc4f5990fee5cba501f0ae055afa'

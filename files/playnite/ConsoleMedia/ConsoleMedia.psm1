@@ -75,7 +75,10 @@ function Sync-Console()
             }
             if (-not $game) {
                 $game = New-Object 'Playnite.SDK.Models.Game' $e.name
-                $game.IsInstalled = $true; $game.InstallDirectory = Split-Path $exe; $game.Description = $e.description
+                # only games get a folder: Selene marks a game running while anything runs from its folder (Audio Lab's own
+                # sound watcher, any PowerShell), and its Close Game ends everything there
+                $game.IsInstalled = $true; $game.Description = $e.description
+                if ($e.row -eq 'Games') { $game.InstallDirectory = Split-Path $exe }
                 if ($e.sort) { $game.SortingName = $e.sort }
                 $a = New-Object 'Playnite.SDK.Models.GameAction'
                 $a.Name = 'Open'; $a.Type = [Playnite.SDK.Models.GameActionType]::File; $a.IsPlayAction = $true
@@ -95,6 +98,7 @@ function Sync-Console()
                 if ($a -and $a.TrackingMode -ne [Playnite.SDK.Models.TrackingMode]::OriginalProcess) {
                     $a.TrackingMode = [Playnite.SDK.Models.TrackingMode]::OriginalProcess; $changed = $true
                 }
+                if ($e.row -ne 'Games' -and ($game.InstallDirectory -or $game.IsRunning)) { $game.InstallDirectory = $null; $game.IsRunning = $false; $changed = $true }
                 if ($e.sort -and $game.SortingName -ne $e.sort) { $game.SortingName = $e.sort; $changed = $true }
                 if ($e.description -and -not $game.Description) { $game.Description = $e.description; $changed = $true }
                 if ($cat -and (-not $game.CategoryIds -or -not $game.CategoryIds.Contains($cat.Id))) {

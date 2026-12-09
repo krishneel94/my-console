@@ -19,6 +19,15 @@ if (-not $c.Values.filtertabs) { $c.Values | Add-Member filtertabs 'playnite' -F
 $name = Get-Content "$PSScriptRoot\console-name.txt" -Encoding UTF8 -ErrorAction SilentlyContinue | Select-Object -First 1
 # only the name field is touched: a JSON round trip through PowerShell hangs on the profile's play history
 $f = "$dir\profiles.json"
+# no profile yet: make one, so Selene's first-run wizard (language, add-on check, an API key to paste, name, avatar,
+# theme) doesn't stand between a new console and its home screen; all of it stays in Selene's settings
+if (-not (Test-Path $f)) {
+    $id = [guid]::NewGuid()
+    $p = [ordered]@{ Id = $id; Name = $(if ($name) { $name } else { 'Player' }); Avatar = 'Avatars/00000-00000.jpg'; Theme = 'selene'; HomeBackground = 'art'
+        Created = (Get-Date).ToString('o'); Favorites = @(); Playtime = @{}; LastPlayed = @{} }
+    [IO.File]::WriteAllText($f, (@{ Profiles = @($p); ActiveId = $id } | ConvertTo-Json -Depth 5), $utf8)
+    [IO.File]::WriteAllText("$dir\language-setup-complete", '1')
+}
 if ($name -and (Test-Path $f)) {
     $t = [IO.File]::ReadAllText($f); $want = '"Name": "' + $name.Replace('\', '\\').Replace('"', '\"') + '"'
     $m = [regex]::Matches($t, '"Name"\s*:\s*"(?:[^"\\]|\\.)*"')
