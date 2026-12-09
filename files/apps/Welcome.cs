@@ -20,6 +20,8 @@ class Welcome : Form
     [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+    [DllImport("user32.dll")] static extern bool AttachThreadInput(uint a, uint b, bool attach);
+    [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
     [DllImport("user32.dll")] static extern void keybd_event(byte k, byte s, int f, IntPtr e);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
     const int UP = 1, DOWN = 2, LEFT = 4, RIGHT = 8, A = 0x1000, B = 0x2000;
@@ -36,6 +38,8 @@ class Welcome : Form
         new[] { "YouTube", "Sign in, and it shows a code. Enter it at yt.be/activate on your phone.", @"%LOCALAPPDATA%\Programs\VacuumTube\VacuumTube.exe", "--fullscreen" },
         new[] { "NuvioDeck", "Sign in to your Nuvio account. L3 + " + Start + " opens the keyboard; R3 in it types what you say.", @"C:\Program Files\NuvioDeck\NuvioDeck.exe", "" },
         new[] { "Spotify", "Log in with your email and ask for a code instead of a password.", @"%APPDATA%\Spotify\Spotify.exe", "" },
+        new[] { "Steam", "Scan the code on screen with the Steam app on your phone. No typing.", @"%ProgramFiles(x86)%\Steam\steam.exe", "-gamepadui", "steamwebhelper" },
+        new[] { "Epic Games", "Sign in with your email. L3 + " + Start + " opens the keyboard.", @"%ProgramFiles(x86)%\Epic Games\Launcher\Portal\Binaries\Win64\EpicGamesLauncher.exe", "", "EpicWebHelper" },
     };
     static readonly string[][] Buttons = Xbox ? new[] {
         new[] { "A", "Start a tile, or click in apps" }, new[] { "B", "Back" }, new[] { "Y", "Search" },
@@ -65,7 +69,7 @@ class Welcome : Form
         KeyDown += (s, e) => Press(e.KeyCode == Keys.Up ? UP : e.KeyCode == Keys.Down ? DOWN : e.KeyCode == Keys.Left ? LEFT : e.KeyCode == Keys.Right ? RIGHT
             : e.KeyCode == Keys.Enter || e.KeyCode == Keys.Space ? A : e.KeyCode == Keys.Escape ? B : 0);
         FormClosed += (s, e) => StopPairing();
-        Shown += (s, e) => ShowPage();
+        Shown += (s, e) => { Front(Handle); ShowPage(); };
     }
 
     int Page { get { return pages[page]; } }
@@ -109,13 +113,29 @@ class Welcome : Form
         catch { return; }
         // hand the front to the app while Welcome still has it (Windows won't let a background start take it), then step aside
         TopMost = false;
-        string name = Path.GetFileNameWithoutExtension(Local(app[2]));
+        var names = new List<string> { Path.GetFileNameWithoutExtension(Local(app[2])) }; if (app.Length > 4) names.Add(app[4]);   // and the process that draws its window
+        Func<IntPtr> window = () => { foreach (var n in names) foreach (var q in Process.GetProcessesByName(n)) { q.Refresh(); if (q.MainWindowHandle != IntPtr.Zero) return q.MainWindowHandle; } return IntPtr.Zero; };
         IntPtr win = IntPtr.Zero;
-        for (var end = DateTime.Now.AddSeconds(15); win == IntPtr.Zero && DateTime.Now < end; Thread.Sleep(250))
-            foreach (var q in Process.GetProcessesByName(name)) { q.Refresh(); if (q.MainWindowHandle != IntPtr.Zero) { win = q.MainWindowHandle; break; } }
-        if (win != IntPtr.Zero) { keybd_event(0x12, 0, 0, IntPtr.Zero); SetForegroundWindow(win); keybd_event(0x12, 0, 2, IntPtr.Zero); }
+        for (var end = DateTime.Now.AddSeconds(15); win == IntPtr.Zero && DateTime.Now < end; Thread.Sleep(250)) win = window();
+        if (win != IntPtr.Zero) Front(win);
         Hide();
-        new Thread(() => { try { p.WaitForExit(); } catch { } BeginInvoke((Action)(() => { TopMost = true; Show(); Activate(); })); }) { IsBackground = true }.Start();
+        // back when the app's window closes (Steam and Epic stay running in the tray), or when it exits
+        new Thread(() =>
+        {
+            Func<bool> open = () => window() != IntPtr.Zero;
+            for (var wait = DateTime.Now.AddSeconds(30); !open() && DateTime.Now < wait; ) Thread.Sleep(500);   // still starting
+            while (open()) Thread.Sleep(1000);
+            BeginInvoke((Action)(() => { TopMost = true; Show(); Front(Handle); }));
+        }) { IsBackground = true }.Start();
+    }
+
+    // Windows only lets the window in front pass the front on; joining its input (and the target's) lets us, as Console Pad does
+    static void Front(IntPtr h)
+    {
+        uint pid, them = GetWindowThreadProcessId(GetForegroundWindow(), out pid), me = GetCurrentThreadId(), to = GetWindowThreadProcessId(h, out pid);
+        AttachThreadInput(me, them, true); AttachThreadInput(me, to, true);
+        keybd_event(0x12, 0, 0, IntPtr.Zero); SetForegroundWindow(h); keybd_event(0x12, 0, 2, IntPtr.Zero);
+        AttachThreadInput(me, to, false); AttachThreadInput(me, them, false);
     }
 
     void Poll()
@@ -178,13 +198,13 @@ class Welcome : Form
                     head = "Sign in"; hint = KA + "  open        D-pad →  next        " + KB + "  do this later";
                     for (int i = 0; i < apps.Count; i++)
                     {
-                        float ry = y + 140 * u + i * 150 * u; bool on = i == row;
-                        using (var br = new SolidBrush(on ? cardOn : card)) g.FillRectangle(br, x - 30 * u, ry - 18 * u, W - 2 * x + 60 * u, 128 * u);
-                        if (on) using (var pen = new Pen(ink, 3 * u)) g.DrawRectangle(pen, x - 30 * u, ry - 18 * u, W - 2 * x + 60 * u, 128 * u);
+                        float ry = y + 130 * u + i * 118 * u; bool on = i == row;
+                        using (var br = new SolidBrush(on ? cardOn : card)) g.FillRectangle(br, x - 30 * u, ry - 14 * u, W - 2 * x + 60 * u, 104 * u);
+                        if (on) using (var pen = new Pen(ink, 3 * u)) g.DrawRectangle(pen, x - 30 * u, ry - 14 * u, W - 2 * x + 60 * u, 104 * u);
                         g.DrawString(apps[i][0], big, inkB, x, ry);
-                        g.DrawString(apps[i][1], small, on ? inkB : muteB, x, ry + 52 * u);
+                        g.DrawString(apps[i][1], small, on ? inkB : muteB, x, ry + 46 * u);
                     }
-                    g.DrawString("Close an app with " + (Xbox ? "its own exit" : "Mute") + " to come back here.", small, muteB, x, y + 140 * u + apps.Count * 150 * u + 10 * u);
+                    g.DrawString("Close an app with " + (Xbox ? "its own exit" : "Mute") + " to come back here.", small, muteB, x, y + 130 * u + apps.Count * 118 * u + 6 * u);
                     break;
                 default:
                     head = "That's it"; hint = KA + "  done";
