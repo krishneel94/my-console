@@ -1,38 +1,44 @@
 #!/usr/bin/env bash
-# Builds dist/my-console-<VERSION>.zip (the committed repo + the NuvioDeck keyboard-fix DLLs) and, with
-# GITHUB_TOKEN set, publishes it as release v<VERSION>. Bump VERSION, commit and push first.
-#   tools/release.sh            build only
-#   GITHUB_TOKEN=... tools/release.sh            published as a pre-release while my-console is in beta (PRERELEASE=false: a full release)
-# GATE_LOG=1 builds the DLLs with logging to C:\Users\Public\nuvio-gate.log.
+# Releases VERSION: tags origin/main, waits for the Release workflow's draft, checks the zip holds exactly the tagged
+# files plus the three DLLs (rebuilt here, byte for byte), signs it with the release key and publishes it as a pre-release.
+#   GITHUB_TOKEN=... tools/release.sh        (key: ~/.ssh/my-console-release, or RELEASE_KEY=path)
 set -euo pipefail
 cd "$(dirname "$0")/.."
-ver=$(cat VERSION)
+ver=$(cat VERSION); tag=v$ver
 repo=$(sed -nE "s/^ *repo *= *'([^']+)'.*/\1/p" defaults.psd1)
-[ -z "$(git status --porcelain --untracked-files=no)" ] || echo "note: uncommitted changes are not in the zip" >&2
+key=${RELEASE_KEY:-$HOME/.ssh/my-console-release}
+auth=(-H "Authorization: Bearer $GITHUB_TOKEN" -H 'Accept: application/vnd.github+json')
+api() { curl -fsS "${auth[@]}" "https://api.github.com/repos/$repo/$1" "${@:2}"; }
 
-[ -x .venv/bin/python ] || python3 -m venv .venv
-.venv/bin/pip -q install ziglang
-src=files/apps/nuviodeck-gate
-mkdir -p files/build dist
-for dll in xinput1_4:xinput_gate winmm:winmm_gate; do
-  .venv/bin/python -m ziglang cc -target x86_64-windows-gnu -shared -O2 ${GATE_LOG:+-DGATE_LOG} \
-    -o "files/build/${dll%%:*}.dll" "$src/${dll##*:}.c" "$src/${dll%%:*}.def" -luser32 -lkernel32
+git fetch -q origin main
+[ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || { echo "HEAD is not origin/main" >&2; exit 1; }
+git tag "$tag" && git push -q origin "$tag"
+
+echo "waiting for the Release workflow..."
+for _ in $(seq 90); do
+  rel=$(api "releases?per_page=10" | python3 -I -c "import json,sys; r=[x for x in json.load(sys.stdin) if x['tag_name']=='$tag' and x['assets']]; print(json.dumps(r[0]) if r else '')")
+  [ -n "$rel" ] && break; sleep 10
 done
-.venv/bin/python -m ziglang cc -target x86_64-windows-gnu -shared -O2 -o files/build/mpv-passthrough.dll \
-  files/apps/nuviodeck-passthrough/mpv_passthrough.c -lpsapi
-rm -f files/build/*.lib files/build/*.pdb
+[ -n "$rel" ] || { echo "no draft for $tag" >&2; exit 1; }
+id=$(python3 -I -c 'import json,sys; print(json.loads(sys.argv[1])["id"])' "$rel")
+asset=$(python3 -I -c 'import json,sys; print(json.loads(sys.argv[1])["assets"][0]["url"])' "$rel")
 
-zip=dist/my-console-$ver.zip
-git archive --format=zip -o "$zip" HEAD
-python3 -I -c "import sys,zipfile; z=zipfile.ZipFile(sys.argv[1],'a'); [z.write(f) for f in sys.argv[2:]]" "$zip" files/build/xinput1_4.dll files/build/winmm.dll files/build/mpv-passthrough.dll
-echo "built $zip"
-
-[ -n "${GITHUB_TOKEN:-}" ] || exit 0
-api() { curl -fsS -H "Authorization: Bearer $GITHUB_TOKEN" -H 'Accept: application/vnd.github+json' "$@"; }
-sha=$(git rev-parse HEAD)
-rel=$(api -X POST "https://api.github.com/repos/$repo/releases" \
-  -d "{\"tag_name\":\"v$ver\",\"target_commitish\":\"$sha\",\"name\":\"my-console $ver\",\"generate_release_notes\":true,\"prerelease\":${PRERELEASE:-true}}")
-id=$(printf '%s' "$rel" | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["id"])')
-api -X POST -H 'Content-Type: application/zip' --data-binary @"$zip" \
-  "https://uploads.github.com/repos/$repo/releases/$id/assets?name=$(basename "$zip")" >/dev/null
-echo "published v$ver: https://github.com/$repo/releases/tag/v$ver"
+work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
+zip=$work/my-console-$ver.zip
+curl -fsSL "${auth[@]}" -H 'Accept: application/octet-stream' -o "$zip" "$asset"
+git archive --format=zip -o "$work/tag.zip" "$tag"
+tools/build-dlls.sh
+python3 -I - "$zip" "$work/tag.zip" <<'PY'
+import sys, zipfile
+rel, tag = (zipfile.ZipFile(p) for p in sys.argv[1:3])
+want = {n: tag.read(n) for n in tag.namelist()}
+for d in ('mpv-passthrough', 'winmm', 'xinput1_4'):
+    want[f'files/build/{d}.dll'] = open(f'files/build/{d}.dll', 'rb').read()
+bad = sorted(n for n in set(want) | set(rel.namelist()) if n not in want or n not in rel.namelist() or rel.read(n) != want[n])
+if bad: sys.exit(f'zip differs from the tag: {bad}')
+PY
+ssh-keygen -q -Y sign -f "$key" -n my-console "$zip"
+curl -fsS "${auth[@]}" -H 'Content-Type: application/octet-stream' --data-binary @"$zip.sig" \
+  "https://uploads.github.com/repos/$repo/releases/$id/assets?name=$(basename "$zip").sig" >/dev/null
+api "releases/$id" -X PATCH -d '{"draft":false,"prerelease":true}' >/dev/null
+echo "published $tag: https://github.com/$repo/releases/tag/$tag"

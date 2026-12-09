@@ -15,4 +15,6 @@ Get-ChildItem "$root\files" -Recurse -File -Include *.json, *.xml | ForEach-Obje
     $text = Get-Content $_.FullName -Raw
     try { if ($_.Extension -eq '.json') { $text | ConvertFrom-Json | Out-Null } else { [void][xml]$text } } catch { $bad += "$($_.FullName): $_" }
 }
+$key = (Import-PowerShellDataFile "$root\defaults.psd1").release_key
+if ((Get-Content "$root\install.ps1" -Raw) -notmatch [regex]::Escape("'$key'")) { $bad += 'install.ps1: release key differs from defaults.psd1' }
 if ($bad) { $bad; throw "$($bad.Count) problem(s)" }
