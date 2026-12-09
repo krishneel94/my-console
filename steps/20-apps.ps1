@@ -161,6 +161,19 @@ Step 'Remove Edge Game Assist' {
     Get-Process EdgeGameAssist -ErrorAction SilentlyContinue | Stop-Process -Force
 }
 
+Step 'Ad blocker in the Browser (uBlock Origin Lite)' {
+    # Installed by Edge policy from the Edge Add-ons store; edge://extensions can still turn it off
+    $key = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge'
+    $want = '{"cimighlppcgcoapaliogpjjdehbnofhn":{"installation_mode":"normal_installed","update_url":"https://edge.microsoft.com/extensionwebstorebackend/v1/crx"}}'
+    $cur = (Get-ItemProperty $key -Name ExtensionSettings -ErrorAction SilentlyContinue).ExtensionSettings
+    if (-not $Cfg.ublock) {
+        if ($cur -eq $want) { Remove-ItemProperty $key -Name ExtensionSettings; Changed }
+        Skip 'off'; return
+    }
+    if ($cur -and $cur -ne $want) { Skip 'Edge already has its own ExtensionSettings policy'; return }
+    Set-Reg $key ExtensionSettings $want String
+}
+
 Step 'Game preferences (button prompts)' {
     # Longshot (Ocarina of Time port): 0 Auto 1 Switch 2 Xbox 3 PS4 4 PS5 5 Steam Deck 6 Keyboard
     $want = if ($Cfg.controller -eq 'xbox') { 2 } else { $Cfg.longshot_button_prompts }
