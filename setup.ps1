@@ -68,8 +68,8 @@ if (-not $Unattended -and ($Configure -or -not $saved)) {
     Ask autologon 'Sign in automatically, no password? (anyone at the PC gets in; a blank password never works over the network)' -YesNo
     Ask console_admin 'Make it an administrator, so admin prompts can be approved from the couch?' -YesNo
     Ask block_windows_updates 'Turn off Windows Update (a console that never restarts itself)?' -YesNo
+    # the profile name is asked on the TV, by Selene's own first-run steps; console_name in settings.json still sets it
     if ($Configure -or (Read-Host 'Set up extras: photo screensaver, boot logo, remote access, a snapshot from another PC? [y/N]') -match '^y') {
-        Ask console_name 'Name on the Playnite profile, e.g. Living Room'
         Ask album_link 'Google Photos shared album link for the screensaver'
         Ask-Asset intro intro.frames 'Boot intro frames file (see files\apps\ConsoleIntro.cs)'
         Ask-Asset boot_logo bootlogo.png 'Boot logo PNG'
