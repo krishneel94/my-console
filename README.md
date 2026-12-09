@@ -107,6 +107,10 @@ Apps already on the PC are left as they are.
 Playnite opens on Selene's profile screen, then a tab per row: Games, Media and Utilities. View opens the whole
 library as a grid.
 
+**Games** fills itself: installed Steam, Epic and GOG games come in when Playnite starts, and Selene adds any folder
+with a program in it from `Games` at the root of each drive (switch that off in Selene's settings > Advanced). Xbox
+and Game Pass games need a sign-in once, in Playnite's desktop mode.
+
 <table>
   <tr><td><img src="docs/playnite-profiles.jpg" alt="Selene's profile picker"></td><td><img src="docs/playnite-collection.jpg" alt="The library grid"></td></tr>
 </table>
