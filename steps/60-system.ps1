@@ -5,10 +5,9 @@ Step 'RustDesk remote access' {
     $exe = 'C:\Program Files\RustDesk\rustdesk.exe'
     if (-not (Test-Path $exe)) {
         $a = Get-GitHubAsset $Cfg.rustdesk_repo '(?i)x86_64\.exe$'
-        Start-Process (Get-Download $a.Url $a.Name $a.Sha256) -ArgumentList '--silent-install' -Wait
+        Install-Exe (Get-Download $a.Url $a.Name $a.Sha256) '--silent-install'
         $t = 0; while (-not (Get-Service RustDesk -ErrorAction SilentlyContinue) -and $t -lt 60) { Start-Sleep 2; $t += 2 }
         if (-not (Get-Service RustDesk -ErrorAction SilentlyContinue)) { throw 'the RustDesk service did not appear' }
-        Changed
         if (-not $Unattended) {
             $pw = Read-Host 'RustDesk permanent password (Enter = one-time passwords only; not saved anywhere)' -AsSecureString
             $plain = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($pw))
@@ -53,9 +52,9 @@ Step 'Sleep and Wake-on-LAN' {
     $ac = { param($sub, $setting) [Convert]::ToInt32((((powercfg /q SCHEME_CURRENT $sub $setting | Select-String 'Current AC') -split ':')[1].Trim()), 16) }
     # applied when sleep_minutes changes, so a time picked later in Windows or the Power tile stays
     $stamp = "$Data\sleep_minutes.applied"
-    if ((Get-Content $stamp -ErrorAction SilentlyContinue) -ne "$($Cfg.sleep_minutes)") { powercfg /change standby-timeout-ac $Cfg.sleep_minutes | Out-Null; Set-Content $stamp $Cfg.sleep_minutes; Changed }
+    if ((Get-Content $stamp -ErrorAction SilentlyContinue) -ne "$($Cfg.sleep_minutes)") { Exec powercfg /change standby-timeout-ac $Cfg.sleep_minutes | Out-Null; Set-Content $stamp $Cfg.sleep_minutes; Changed }
     # Windows ends the screensaver when it turns the display off, so the display timer must not beat it
-    if ((& $ac SUB_VIDEO VIDEOIDLE) -ne $Cfg.display_off_minutes * 60) { powercfg /change monitor-timeout-ac $Cfg.display_off_minutes | Out-Null; Changed }
+    if ((& $ac SUB_VIDEO VIDEOIDLE) -ne $Cfg.display_off_minutes * 60) { Exec powercfg /change monitor-timeout-ac $Cfg.display_off_minutes | Out-Null; Changed }
     # wake from a phone app (magic packet only, so ordinary network traffic doesn't wake it)
     $macs = @()
     foreach ($a in Get-NetAdapter -Physical | Where-Object { $_.Status -eq 'Up' -and $_.MediaType -eq '802.3' }) {
@@ -96,7 +95,7 @@ Step 'Boot logo (HackBGRT)' {
     $id = ((bcdedit /enum firmware | Out-String) -split "`r?`n`r?`n" | Where-Object { $_ -match 'HackBGRT' } | ForEach-Object { if ($_ -match 'identifier\s+(\{[^}]+\})') { $Matches[1] } }) | Select-Object -First 1
     $first = (bcdedit /enum '{fwbootmgr}' | Select-String '\{[0-9a-f-]{36}\}|\{bootmgr\}' | Select-Object -Skip 1 -First 1).Matches.Value
     if ($id -and $first -ne $id) {
-        bcdedit /set '{fwbootmgr}' displayorder $id /addfirst | Out-Null; Changed
+        Exec bcdedit /set '{fwbootmgr}' displayorder $id /addfirst | Out-Null; Changed
         Note 'If the board logo still shows at boot: BIOS > Boot Option #1 = HackBGRT, and Boot Logo Display = Disabled.'
     }
 }
@@ -118,6 +117,6 @@ Step 'Xbox mode (ViVeTool)' {
     Expand-Archive (Get-Download $Cfg.vivetool_url 'vivetool.zip' $Cfg.vivetool_sha256) "$Cache\vivetool" -Force
     $vt = "$Cache\vivetool\ViVeTool.exe"
     if (([regex]::Matches((& $vt /query "/id:$ids" | Out-String), 'State\s*:\s*Enabled')).Count -ge $Cfg.xbox_mode_feature_ids.Count) { return }
-    & $vt /enable "/id:$ids" | Out-Null
+    Exec $vt /enable "/id:$ids" | Out-Null
     Changed; 'on after a restart: Settings > Gaming > Xbox mode'
 }
