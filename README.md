@@ -86,7 +86,7 @@ Apps already on the PC are left as they are.
 - Setup asks before making the account an administrator, so admin prompts can be approved from the couch.
 - Playnite fullscreen replaces Explorer as that account's shell. Explorer still starts behind it, so Settings, Store
   apps and notifications work. Other accounts keep the normal desktop.
-- The taskbar auto-hides, the desktop is black, and Steam, OneDrive, Discord and other launchers no longer start at
+- The taskbar is hidden, the desktop is black, and Steam, OneDrive, Discord and other launchers no longer start at
   sign-in. Turn them back on in Task Manager > Startup apps.
 
 **Power**
