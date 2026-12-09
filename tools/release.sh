@@ -7,12 +7,12 @@ cd "$(dirname "$0")/.."
 ver=$(cat VERSION); tag=v$ver
 repo=$(sed -nE "s/^ *repo *= *'([^']+)'.*/\1/p" defaults.psd1)
 key=${RELEASE_KEY:-$HOME/.ssh/my-console-release}
-auth=(-H "Authorization: Bearer $GITHUB_TOKEN" -H 'Accept: application/vnd.github+json')
-api() { curl -fsS "${auth[@]}" "https://api.github.com/repos/$repo/$1" "${@:2}"; }
+auth=(-H "Authorization: Bearer $GITHUB_TOKEN")
+api() { curl -fsS "${auth[@]}" -H 'Accept: application/vnd.github+json' "https://api.github.com/repos/$repo/$1" "${@:2}"; }
 
 git fetch -q origin main
 [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || { echo "HEAD is not origin/main" >&2; exit 1; }
-git tag "$tag" && git push -q origin "$tag"
+git ls-remote --exit-code -q origin "refs/tags/$tag" >/dev/null || { git tag "$tag" && git push -q origin "$tag"; }   # a rerun reuses the tag
 
 echo "waiting for the Release workflow..."
 for _ in $(seq 90); do
