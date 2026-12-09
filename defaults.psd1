@@ -72,6 +72,7 @@
     pinned = @{
         'JosefNemec/Playnite'  = '10.65', '99959aabf2feae11c71b8a4dbd4286f01071ed2a865b02f3c069974acf8244f1'
         'hbashton/DS4Windows'  = 'VIIPERRC4.6.7', 'b0b451c6497a34f1300792ae493f83d2b06229da6e4e53dd2bf163ccbf8c896c'
+        'mtkennerly/ludusavi'  = 'v0.31.0', 'f47a8ad8c708f01d2eb124704973beffab205e292f5287a10fc4a101f8d68706'
         'nefarius/HidHide'     = 'v1.5.230.0', 'f4bbbcb82e6258641b887c74bc81c4c5f66e4aa811808dfc304347687b7605f6'
         'kllakm/NuvioDeck'     = 'v0.1.38', '70d4aff1ac6189efd2fc38144dc5dceb4a042d6cccf42af28e9de87b4a4b9137'
         'shy1132/VacuumTube'   = 'v2.1.1', 'bb9299b7712a2d1d32c02e1165e3a6776cfa2e80dfa05e098049892decac7b1d'
@@ -95,6 +96,12 @@
            url = 'https://playnite.link/download/extensions/bins/EpicGamesLibrary_Builtin_2_35.pext' }
         @{ id = 'GogLibrary_Builtin'; kind = 'Extensions'; sha256 = 'c9d2351cdfb8893ac115b4e8edf8fd588ecc592d494f830ebf859fa313f5262d'
            url = 'https://playnite.link/download/extensions/bins/GogLibrary_Builtin_2_26.pext' }
+        # game saves backed up whenever a game closes (the Ludusavi program itself comes from mtkennerly/ludusavi below),
+        # and one tile per game when it's in two stores
+        @{ id = 'mtkennerly.ludusavi'; kind = 'Extensions'; sha256 = '16d727535096aedb2d7fa2102ea065aa7141f12e7d124852d1d1532337ea583e'
+           url = 'https://github.com/mtkennerly/ludusavi-playnite/releases/download/v0.18.2/ludusavi-playnite-v0.18.2.pext' }
+        @{ id = 'felixkmh_DuplicateHider_Plugin'; kind = 'Extensions'; sha256 = 'f2409b10f88087545c92db2280b7a28720d992e0abaa1e62317f11ba7bd1e107'
+           url = 'https://github.com/felixkmh/DuplicateHider/releases/download/v3.14.5/felixkmh_DuplicateHider_Plugin_3_14_5.pext' }
     )
     equalizerapo_url    = 'https://sourceforge.net/projects/equalizerapo/files/1.4.2/EqualizerAPO-x64-1.4.2.exe/download'
     equalizerapo_sha256 = '7403be7427bbe1936a40dded082829b6e217fc4f5990fee5cba501f0ae055afa'

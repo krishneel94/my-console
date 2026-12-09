@@ -14,20 +14,22 @@ if ((Test-Path "$pn\Themes\Fullscreen\$selene") -and (Test-Path $fs) -and -not (
 $dir = "$pn\ExtensionsData\cd424c29-97f4-4dd0-aa66-4d8e01cc8724"   # Selene Core's data
 if (-not (Test-Path "$pn\Extensions\SeleneCore_cd424c29-97f4-4dd0-aa66-4d8e01cc8724")) { return }
 New-Item -ItemType Directory $dir -Force | Out-Null
-$c = if (Test-Path "$dir\config.json") { Get-Content "$dir\config.json" -Raw | ConvertFrom-Json } else { [pscustomobject]@{ Values = [pscustomobject]@{} } }
+# a new Selene setup: no "paste a SteamGridDB key" step (nothing to paste from on a TV; square art is in Selene's Look later)
+$c = if (Test-Path "$dir\config.json") { Get-Content "$dir\config.json" -Raw | ConvertFrom-Json } else { [pscustomobject]@{ Values = [pscustomobject]@{}; TurnedOff = @('squareart') } }
 if (-not $c.Values.filtertabs) { $c.Values | Add-Member filtertabs 'playnite' -Force; [IO.File]::WriteAllText("$dir\config.json", ($c | ConvertTo-Json -Depth 10), $utf8) }
 $name = Get-Content "$PSScriptRoot\console-name.txt" -Encoding UTF8 -ErrorAction SilentlyContinue | Select-Object -First 1
 # only the name field is touched: a JSON round trip through PowerShell hangs on the profile's play history
 $f = "$dir\profiles.json"
-# no profile yet: make one, so Selene's first-run wizard (language, add-on check, an API key to paste, name, avatar,
-# theme) doesn't stand between a new console and its home screen; all of it stays in Selene's settings
-if (-not (Test-Path $f)) {
+# no profile yet: the language is answered (it follows Playnite's). A new console then goes through Selene's own profile
+# steps (name, avatar, theme, background); with a name from your settings (a reinstall) the profile is made here and
+# Selene's first run is skipped. All of it stays in Selene's settings.
+if (-not (Test-Path $f)) { [IO.File]::WriteAllText("$dir\language-setup-complete", '1') }
+if ($name -and -not (Test-Path $f)) {
     $id = "$([guid]::NewGuid())"
     # "$name": the string from Get-Content carries extra properties that ConvertTo-Json would write out
-    $p = [ordered]@{ Id = $id; Name = $(if ($name) { "$name" } else { 'Player' }); Avatar = 'Avatars/00000-00000.jpg'; Theme = 'selene'; HomeBackground = 'art'
+    $p = [ordered]@{ Id = $id; Name = "$name"; Avatar = 'Avatars/00000-00000.jpg'; Theme = 'selene'; HomeBackground = 'art'
         Created = (Get-Date).ToString('o'); Favorites = @(); Playtime = @{}; LastPlayed = @{} }
     [IO.File]::WriteAllText($f, (@{ Profiles = @($p); ActiveId = $id } | ConvertTo-Json -Depth 5), $utf8)
-    [IO.File]::WriteAllText("$dir\language-setup-complete", '1')
 }
 if ($name -and (Test-Path $f)) {
     $t = [IO.File]::ReadAllText($f); $want = '"Name": "' + $name.Replace('\', '\\').Replace('"', '\"') + '"'

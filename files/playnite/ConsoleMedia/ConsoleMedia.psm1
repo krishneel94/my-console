@@ -7,7 +7,29 @@
 # Games added with the Add game tile (C:\ProgramData\my-console\added\games.json, art in added\art, "row": "Games") go in the Games row; they're added
 # again as soon as that tile closes, so they show without restarting Playnite.
 function OnApplicationStarted() { Sync-Console }
+function OnLibraryUpdated() { Hide-Rows }   # after the start's library update: Selene adds its rows late on a new library
 function OnGameStopped() { param($evnArgs) if ($evnArgs.Game.Name -eq 'Add game') { Sync-Console } }
+
+# The console's rows only: Games, Media and Utilities. Any other row Playnite or Selene adds (All, Favorites, Most Played,
+# Recently Played...) is hidden once; one switched back on in Selene's settings stays (the names are in hidden-rows.txt).
+# Playnite keeps the active row's filter even once that row is hidden (an empty screen), so a console row is applied first.
+function Hide-Rows()
+{
+    try {
+        $db = $PlayniteApi.Database; $keep = 'Games', 'Media', 'Utilities'
+        $list = Join-Path $env:APPDATA 'Playnite\ExtensionsData\ConsoleMedia\hidden-rows.txt'
+        $done = @(Get-Content $list -ErrorAction SilentlyContinue)
+        $hide = @($db.FilterPresets | Where-Object { $_.ShowInFullscreeQuickSelection -and $keep -notcontains $_.Name -and $done -notcontains $_.Name })
+        if (-not $hide) { return }
+        $mv = $PlayniteApi.MainView
+        $to = $db.FilterPresets | Where-Object { $keep -contains $_.Name } | Sort-Object { $keep.IndexOf($_.Name) } | Select-Object -First 1
+        if ($to -and ($hide.Id -contains $mv.GetActiveFilterPreset() -or $mv.GetCurrentFilterSettings().Favorite)) { $mv.ApplyFilterPreset($to.Id) }
+        foreach ($p in $hide) { $p.ShowInFullscreeQuickSelection = $false; $db.FilterPresets.Update($p) }
+        New-Item -ItemType Directory (Split-Path $list) -Force | Out-Null
+        Add-Content $list $hide.Name
+        $__logger.Info("ConsoleMedia: rows hidden: $($hide.Name -join ', ')")
+    } catch { $__logger.Warn("ConsoleMedia: rows kept: $($_.Exception.Message)") }
+}
 
 function Sync-Console()
 {
@@ -32,20 +54,6 @@ function Sync-Console()
             $rowFor[$r[0]] = $c
         }
 
-        # Playnite's own Favorites row is hidden: the console keeps to its own rows. Playnite keeps the active row's filter even
-        # once that row is hidden (an empty screen), so another row is applied first when Favorites or a favourites-only filter is on.
-        try {
-            $fav = $db.FilterPresets | Where-Object { $_.Name -eq 'Favorites' -and $_.ShowInFullscreeQuickSelection } | Select-Object -First 1
-            if ($fav) {
-                $mv = $PlayniteApi.MainView
-                $other = $mv.GetSortedFilterFullscreenPresets() | Where-Object { $_.Id -ne $fav.Id } | Select-Object -First 1
-                if ($other) {
-                    if ($mv.GetActiveFilterPreset() -eq $fav.Id -or $mv.GetCurrentFilterSettings().Favorite) { $mv.ApplyFilterPreset($other.Id) }
-                    $fav.ShowInFullscreeQuickSelection = $false; $db.FilterPresets.Update($fav)
-                }
-            }
-        } catch { $__logger.Warn("ConsoleMedia: Favorites row kept: $($_.Exception.Message)") }
-
         # a Games row for everything else (no category, or any other than the console's): Selene shows the rows as tabs
         if (-not ($db.FilterPresets | Where-Object { $_.Name -eq 'Games' })) {
             try {
@@ -58,6 +66,8 @@ function Sync-Console()
                 $db.FilterPresets.Add($p)
             } catch { $__logger.Warn("ConsoleMedia: no Games filter preset: $($_.Exception.Message)") }
         }
+
+        Hide-Rows
 
         $byName = [ordered]@{}
         foreach ($e in (Get-Content (Join-Path $here 'entries.json') -Raw | ConvertFrom-Json)) { $byName[$e.name] = $e }
