@@ -57,7 +57,7 @@ It's early and has only run on a few PCs. If something breaks, please [open an i
 6. Do the one-time steps setup prints at the end (switching on Dolby Atmos, attaching Equalizer APO).
 
 On the first sign-in, **Welcome** opens on the TV once: connecting a controller (if none is), the buttons, and signing
-in to YouTube, NuvioDeck, Spotify, Steam and Epic, then your profile in Selene (name, picture, look). The back button twice (○ or B) leaves it. **Utilities > Welcome** opens it again.
+in to YouTube, NuvioDeck, Spotify, Steam and Epic, then your profile in Selene (name, picture, look). ○ twice leaves it. **Utilities > Welcome** opens it again.
 
 <table>
   <tr><td><img src="docs/welcome-start.jpg" alt="Welcome"></td><td><img src="docs/welcome-buttons.jpg" alt="The buttons"></td><td><img src="docs/welcome-signin.jpg" alt="Sign in"></td></tr>
@@ -115,7 +115,7 @@ Apps already on the PC are left as they are.
 
 ## Using it
 
-Playnite opens on Selene's profile screen, then a tab per row: Games, Media and Utilities. View opens the whole
+Playnite opens on Selene's profile screen, then a tab per row: Games, Media and Utilities. Create opens the whole
 library as a grid.
 
 **Games** fills itself: installed Steam, Epic and GOG games come in when Playnite starts, and Selene adds any folder
@@ -126,7 +126,7 @@ and Game Pass games need a sign-in once, in Playnite's desktop mode.
   <tr><td><img src="docs/playnite-profiles.jpg" alt="Selene's profile picker"></td><td><img src="docs/playnite-collection.jpg" alt="The library grid"></td></tr>
 </table>
 
-**Media** has YouTube, NuvioDeck, a Browser (Edge), Spotify, Kodi if you have it, and any tiles you add.
+**Media** has YouTube, NuvioDeck, a Browser (Edge, with the uBlock Origin Lite ad blocker; `"ublock": false` leaves it out), Spotify, Kodi if you have it, and any tiles you add.
 
 **Utilities** has the tools:
 
@@ -170,7 +170,7 @@ Without an Atmos device, or with plain ARC, setup only makes the TV the default 
 
 ### NuvioDeck patch
 
-NuvioDeck's player menus lost the controller whenever a mouse tool sent input to them, so A or X closed the audio
+NuvioDeck's player menus lost the controller whenever a mouse tool sent input to them, so ✕ or □ closed the audio
 and subtitle menus without picking anything. The patch fixes that, keeps the highlighted row in the audio list,
 shows PlayStation button icons with a PlayStation pad, and puts "HDR" in the window title during HDR video, so HDR
 tools can switch HDR on. It re-applies itself after NuvioDeck updates.
@@ -180,25 +180,25 @@ tools can switch HDR on. It re-applies itself after NuvioDeck updates.
 Each of these is asked during setup or set in `settings.json`:
 
 - A boot intro and your own boot logo (`intro`, `boot_logo`).
-- A screensaver that streams a shared Google Photos album (`album_link`). LB+RB hides a photo for good.
+- A screensaver that streams a shared Google Photos album (`album_link`). L1+R1 hides a photo for good.
 - Windows Update off (`block_windows_updates`).
 - RustDesk for remote access, or SSH for a separate key-only admin account (`rustdesk`, `ssh_key`).
 
 ## Controls
 
-Buttons are named the Xbox way. On a PlayStation pad, A is Cross, B is Circle, X is Square, Y is Triangle, Start is Options, View is Create, LB/RB are L1/R1 and LT/RT are L2/R2.
+Buttons are named the PlayStation way. On an Xbox pad, ✕ is A, ○ is B, □ is X, △ is Y, Options is Menu, Create is View, L1/R1 are LB/RB and L2/R2 are LT/RT.
 
 | Where | Controls |
 |---|---|
-| Playnite | X starts a tile, A opens its details, Y searches, B goes back. |
-| Any app | JoyXoff: left stick moves the pointer, A clicks, B goes back. |
-| Any app | L3+Start opens the on-screen keyboard (except in Kodi, which has its own). It types straight into the app's text box, so you can fix what's already there: A types, X is Backspace, Y adds a space, LB/RB move the cursor, LT is Shift (twice for Caps Lock), RT switches to symbols, Start presses Enter and closes it, B closes it. The bottom row also has Tab and Paste. R3 (or the voice key) closes it and starts voice typing: talk, then press R3 again and your words are typed into the box. It runs offline with [Handy](https://github.com/cjpais/Handy) and needs a microphone, such as the pad's. L3+X opens JoyXoff's keyboard, which also works on the sign-in screen. |
-| NuvioDeck | Y searches. In the player, X opens audio tracks and Y opens subtitles. |
+| Playnite | □ starts a tile, ✕ opens its details, △ searches, ○ goes back. |
+| Any app | JoyXoff: left stick moves the pointer, ✕ clicks, ○ goes back. |
+| Any app | L3+Options opens the on-screen keyboard (except in Kodi, which has its own). It types straight into the app's text box, so you can fix what's already there: ✕ types, □ is Backspace, △ adds a space, L1/R1 move the cursor, L2 is Shift (twice for Caps Lock), R2 switches to symbols, Options presses Enter and closes it, ○ closes it. The bottom row also has Tab and Paste. R3 (or the voice key) closes it and starts voice typing: talk, then press R3 again and your words are typed into the box. It runs offline with [Handy](https://github.com/cjpais/Handy) and needs a microphone, such as the pad's. L3+□ opens JoyXoff's keyboard, which also works on the sign-in screen. |
+| NuvioDeck | △ searches. In the player, □ opens audio tracks and △ opens subtitles. |
 | YouTube | VacuumTube reads the controller itself. Mute (Alt+F4) closes it. |
-| Kodi | A selects, B goes back. During a video, X opens the menu for audio and subtitles. |
-| Spotify | Left stick moves the pointer, A clicks, X plays or pauses, LB/RB skip, LT/RT change volume, Y searches. A card lists these; Start hides it. |
-| Power, Display, Bluetooth, Audio Lab | D-pad picks and changes, A selects, B closes. Restart, shut down and BIOS ask for a second press. |
-| PlayStation pad | Mute closes the app in front. PS shows your open apps: pick one with Left/Right or the left stick, then press PS again or Cross to switch (Circle cancels). Pressing PS twice goes back to the previous app. You can also hold PS, pick, and let go. Swiping the touchpad changes volume. Its mic works over Bluetooth, as "Headset Microphone". The pad turns off after 15 minutes idle; PS wakes it. Its light flashes red at 20% battery. |
+| Kodi | ✕ selects, ○ goes back. During a video, □ opens the menu for audio and subtitles. |
+| Spotify | Left stick moves the pointer, ✕ clicks, □ plays or pauses, L1/R1 skip, L2/R2 change volume, △ searches. A card lists these; Options hides it. |
+| Power, Display, Bluetooth, Audio Lab | D-pad picks and changes, ✕ selects, ○ closes. Restart, shut down and BIOS ask for a second press. |
+| PlayStation pad | Mute closes the app in front. PS shows your open apps: pick one with Left/Right or the left stick, then press PS again or ✕ to switch (○ cancels). Pressing PS twice goes back to the previous app. You can also hold PS, pick, and let go. Swiping the touchpad changes volume. Its mic works over Bluetooth, as "Headset Microphone". The pad turns off after 15 minutes idle; PS wakes it. Its light flashes red at 20% battery. |
 
 When a pad connects, drops or runs low on battery, a small card says so at the top right, without Windows' chime.
 

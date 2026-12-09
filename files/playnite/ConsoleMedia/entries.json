@@ -2,7 +2,7 @@
   { "name": "NuvioDeck", "sort": "02", "path": "C:\\Program Files\\NuvioDeck\\NuvioDeck.exe", "pad": true, "description": "Movies and shows (github.com/kllakm/NuvioDeck)." },
   { "name": "Youtube", "sort": "01", "path": "%LOCALAPPDATA%\\Programs\\VacuumTube\\VacuumTube.exe", "args": "--fullscreen", "pad": true, "description": "YouTube's TV interface (github.com/shy1132/VacuumTube)." },
   { "name": "Spotify", "path": "%APPDATA%\\Spotify\\Spotify.exe", "description": "Spotify music." },
-  { "name": "Browser", "path": "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe", "args": "--start-maximized --new-window", "description": "Microsoft Edge with its address bar, for any website. L3+Start opens the keyboard." },
+  { "name": "Browser", "path": "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe", "args": "--start-maximized --new-window", "description": "Microsoft Edge with its address bar, for any website, with ads blocked. L3+Options opens the keyboard." },
   { "name": "Kodi", "path": "C:\\Program Files\\Kodi\\kodi.exe", "args": "--start-fullscreen" },
   { "name": "Audio Lab", "row": "Utilities", "path": "C:\\ProgramData\\AudioLab\\AudioLab.exe", "pad": true, "description": "Speaker test, stereo upmix levels and lip-sync check." },
   { "name": "Bluetooth", "row": "Utilities", "path": "C:\\ProgramData\\Bluetooth\\Bluetooth.exe", "pad": true, "description": "Pair, connect and forget Bluetooth devices: headphones, speakers, pads, keyboards." },
