@@ -131,6 +131,7 @@ Step 'Voice typing (Handy)' {
         [IO.File]::WriteAllText($store, ($json | ConvertTo-Json -Depth 10)); Changed
     }
     Set-LogonTask 'Handy' $exe '--start-hidden' 15
+    if ($diff) { Start-ScheduledTask 'Handy' }
 }
 
 Step 'Remove Edge Game Assist' {
