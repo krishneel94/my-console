@@ -5,7 +5,7 @@
 #   setup.cmd -ForceSettings  restore the snapshot's profiles and library again
 # Your own settings.json and assets\ (intro.frames, bootlogo.png, media\) can live in a private folder or repo:
 # setup imports private\ next to this script, or the folder given with -Private.
-param([switch]$Configure, [switch]$Unattended, [string[]]$Only, [switch]$ForceSettings, [string]$Private = "$PSScriptRoot\private")
+param([switch]$Configure, [switch]$Unattended, [string[]]$Only, [switch]$ForceSettings, [string]$Private = "$PSScriptRoot\private", [switch]$Finish)
 . "$PSScriptRoot\lib\common.ps1"
 
 if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole('Administrators')) { throw 'Run setup.cmd (it needs admin rights).' }
@@ -17,6 +17,9 @@ if (-not (Test-Path $Data)) {
 Protect-Dir $Data
 New-Item -ItemType Directory "$Data\logs", "$Data\assets", $Cache -Force | Out-Null
 Start-Transcript "$Data\logs\setup-$(Get-Date -Format yyyyMMdd-HHmmss).log" | Out-Null
+$FinishTask = 'my-console finish setup'   # one run after the restart a new install asks for (-Finish)
+if ($Finish) { Unregister-ScheduledTask $FinishTask -Confirm:$false -ErrorAction SilentlyContinue }
+$Updating = (Test-Path "$Data\installed-version.txt") -and -not $Finish
 
 # Keep a copy of this release where updates and the Playnite tiles can find it.
 $Root = "$Data\app"
@@ -55,19 +58,26 @@ function Ask-Asset([string]$Key, [string]$File, [string]$Prompt) {
 if (-not $Unattended -and ($Configure -or -not $saved)) {
     Say "`nmy-console $Version - a few questions (Enter keeps the value in brackets, - clears it)" Cyan
     if (-not $Cfg.user) { $Cfg.user = $env:USERNAME }
+    if (-not $saved) {   # a PlayStation or Nintendo pad plugged in or paired: playstation; only an Xbox one: xbox
+        $ids = (Get-CimInstance Win32_PnPEntity -Filter "Present=TRUE" | Where-Object { $_.PNPClass -in 'HIDClass', 'XnaComposite', 'Bluetooth' }).DeviceID -join ' '
+        $Cfg.controller = if ($ids -match '054C|057E') { 'playstation' } elseif ($ids -match 'VID_045E') { 'xbox' } else { 'playstation' }
+    }
     Ask user 'Account that signs in at the TV'
-    do { Ask controller 'Controller: playstation (PS4/PS5/Switch) or xbox (any XInput pad)' } until ($Cfg.controller -in 'playstation', 'xbox')
-    Ask console_name 'Name on the Playnite profile, e.g. Living Room'
-    Ask album_link 'Google Photos shared album link for the screensaver'
-    Ask-Asset intro intro.frames 'Boot intro frames file (see files\apps\ConsoleIntro.cs)'
-    Ask-Asset boot_logo bootlogo.png 'Boot logo PNG'
+    if ($Configure) { do { Ask controller 'Controller: playstation (PS4/PS5/Switch) or xbox (any XInput pad)' } until ($Cfg.controller -in 'playstation', 'xbox') }
+    else { Say "Controller buttons: $($Cfg.controller) (setup.cmd -Configure changes it)" }
     Ask autologon 'Sign in automatically, no password? (anyone at the PC gets in; a blank password never works over the network)' -YesNo
     Ask console_admin 'Make it an administrator, so admin prompts can be approved from the couch?' -YesNo
     Ask block_windows_updates 'Turn off Windows Update (a console that never restarts itself)?' -YesNo
-    Ask rustdesk 'Install RustDesk for remote access?' -YesNo
-    Ask ssh_key 'SSH from another computer: paste a public key or its file path (blank = no SSH)'
-    if ($Cfg.ssh_key -and (Test-Path $Cfg.ssh_key)) { $Cfg.ssh_key = (Get-Content $Cfg.ssh_key -Raw).Trim() }
-    Ask snapshot 'Snapshot (captured.tgz) with your own Playnite library and profiles'
+    if ($Configure -or (Read-Host 'Set up extras: photo screensaver, boot logo, remote access, a snapshot from another PC? [y/N]') -match '^y') {
+        Ask console_name 'Name on the Playnite profile, e.g. Living Room'
+        Ask album_link 'Google Photos shared album link for the screensaver'
+        Ask-Asset intro intro.frames 'Boot intro frames file (see files\apps\ConsoleIntro.cs)'
+        Ask-Asset boot_logo bootlogo.png 'Boot logo PNG'
+        Ask rustdesk 'Install RustDesk for remote access?' -YesNo
+        Ask ssh_key 'SSH from another computer: paste a public key or its file path (blank = no SSH)'
+        if ($Cfg.ssh_key -and (Test-Path $Cfg.ssh_key)) { $Cfg.ssh_key = (Get-Content $Cfg.ssh_key -Raw).Trim() }
+        Ask snapshot 'Snapshot (captured.tgz) with your own Playnite library and profiles'
+    }
     $keep = 'user', 'controller', 'autologon', 'console_admin', 'console_name', 'album_link', 'intro', 'boot_logo', 'block_windows_updates', 'rustdesk', 'ssh_key', 'snapshot'
     $out = [ordered]@{}; if ($saved) { foreach ($p in $saved.PSObject.Properties) { $out[$p.Name] = $p.Value } }
     foreach ($k in $keep) { $out[$k] = $Cfg[$k] }
@@ -112,9 +122,22 @@ Say ''
 foreach ($n in $Run.Notes) { Say "* $n" Yellow }
 if ($failed) { Say "$($failed.Count) step(s) failed - fix what they say and run setup again (it picks up where it left off)." Red }
 else { Say 'Done.' Green }
+if (-not $Unattended -and -not $Only -and -not $failed) {   # pair a controller while someone is at the PC
+    $bt = 'C:\ProgramData\Bluetooth\Bluetooth.exe'
+    if ((Test-Path $bt) -and (& $bt --pair-pad 0 | Out-String) -notmatch 'already connected|no Bluetooth') {
+        if ((Read-Host "`nPair the controller now? Hold Create and PS (Xbox: the pair button) until the light flashes quickly, then press Enter. [Enter / s = skip]") -notmatch '^s') {
+            Say 'Looking for it (up to a minute)...'; Say (& $bt --pair-pad 60 | Out-String).Trim()
+        }
+    }
+}
 if ($Run.Reboot) {
-    Say 'A driver asked for a restart.' Yellow
-    if (-not $Unattended -and (Read-Host 'Restart now? [y/N]') -match '^y') { Restart-Computer -Force }
+    # the steps that waited for the restart run by themselves after it
+    $a = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$Root\setup.ps1`" -Unattended -Finish"
+    $t = New-ScheduledTaskTrigger -AtStartup; $t.Delay = 'PT1M'
+    Register-ScheduledTask $FinishTask -Action $a -Trigger $t -Principal (New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest) `
+        -Settings (New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Hours 1)) -Force | Out-Null
+    Say 'A driver asked for a restart. Setup finishes by itself after it.' Yellow
+    if (-not $Unattended -and (Read-Host 'Restart now? [Y/n]') -notmatch '^n') { Restart-Computer -Force }
 }
 Stop-Transcript | Out-Null
 if ($failed) { exit 1 }

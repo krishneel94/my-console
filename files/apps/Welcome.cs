@@ -1,0 +1,210 @@
+// Welcome: the first-start pages on the TV (connect a controller, the buttons, sign-ins). Shown once at the first
+// sign-in after setup, while Playnite is in front; Playnite > Utilities > Welcome opens it again.
+//   Welcome.exe --first-run   exit unless this is the first time (done.txt empty) and Playnite is in front
+// Right / A goes on, Left goes back, B twice leaves. The keyboard works too (arrows, Enter, Esc).
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Threading;
+using System.Windows.Forms;
+
+class Welcome : Form
+{
+    [StructLayout(LayoutKind.Sequential)] struct XGAMEPAD { public ushort Buttons; public byte LT, RT; public short LX, LY, RX, RY; }
+    [StructLayout(LayoutKind.Sequential)] struct XSTATE { public uint Packet; public XGAMEPAD Pad; }
+    [DllImport("xinput1_4.dll", EntryPoint = "XInputGetState")] static extern int XInputGetState(int i, out XSTATE s);
+    [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+    const int UP = 1, DOWN = 2, LEFT = 4, RIGHT = 8, A = 0x1000, B = 0x2000;
+
+    const string Dir = @"C:\ProgramData\Welcome", Done = Dir + @"\done.txt";
+    static readonly bool Xbox = File.Exists(@"C:\ProgramData\AudioLab\controller.txt") && File.ReadAllText(@"C:\ProgramData\AudioLab\controller.txt").Trim() == "xbox";
+    static readonly string KA = Xbox ? "A" : "✕", KB = Xbox ? "B" : "○", KY = Xbox ? "Y" : "△", Start = Xbox ? "Menu" : "Options";
+    static readonly Color bg = Color.FromArgb(18, 19, 21), card = Color.FromArgb(34, 37, 42), cardOn = Color.FromArgb(58, 62, 70),
+        ink = Color.FromArgb(242, 243, 245), mute = Color.FromArgb(140, 146, 156);
+
+    static string Local(string p) { return Environment.ExpandEnvironmentVariables(p); }
+    // Sign-ins: name, how it goes with only a controller, the app (shown only when installed)
+    static readonly string[][] Apps = {
+        new[] { "YouTube", "Sign in, and it shows a code. Enter it at yt.be/activate on your phone.", @"%LOCALAPPDATA%\Programs\VacuumTube\VacuumTube.exe", "--fullscreen" },
+        new[] { "NuvioDeck", "Sign in to your Nuvio account. L3 + " + Start + " opens the keyboard; R3 in it types what you say.", @"C:\Program Files\NuvioDeck\NuvioDeck.exe", "" },
+        new[] { "Spotify", "Log in with your email and ask for a code instead of a password.", @"%APPDATA%\Spotify\Spotify.exe", "" },
+    };
+    static readonly string[][] Buttons = Xbox ? new[] {
+        new[] { "A", "Start a tile, or click in apps" }, new[] { "B", "Back" }, new[] { "Y", "Search" },
+        new[] { "L3 + Menu", "On-screen keyboard. In it, R3 types what you say" }, new[] { "Left stick", "Mouse pointer in apps" },
+    } : new[] {
+        new[] { "✕", "Start a tile, or click in apps" }, new[] { "○", "Back" }, new[] { "△", "Search" },
+        new[] { "PS", "Switch apps. Press it twice for the last one" }, new[] { "Mute", "Close the app in front" },
+        new[] { "L3 + Options", "On-screen keyboard. In it, R3 types what you say" }, new[] { "Left stick", "Mouse pointer in apps" },
+        new[] { "Touchpad swipe", "Volume" },
+    };
+
+    readonly List<string[]> apps = new List<string[]>();
+    readonly List<int> pages = new List<int>();   // 0 controller, 1 buttons, 2 sign-ins, 3 done
+    int page, row; bool leaving; ushort last; int held; DateTime repeatAt = DateTime.MaxValue;
+    string padNote = "";
+    Process pairing;
+
+    static bool PadConnected() { XSTATE s; for (int i = 0; i < 4; i++) if (XInputGetState(i, out s) == 0) return true; return false; }
+
+    Welcome()
+    {
+        Text = "Welcome"; FormBorderStyle = FormBorderStyle.None; WindowState = FormWindowState.Maximized; BackColor = bg; DoubleBuffered = true; KeyPreview = true; TopMost = true;
+        foreach (var a in Apps) if (File.Exists(Local(a[2]))) apps.Add(a);
+        if (!PadConnected()) pages.Add(0);
+        pages.Add(1); if (apps.Count > 0) pages.Add(2); pages.Add(3);
+        var t = new System.Windows.Forms.Timer { Interval = 33 }; t.Tick += (s, e) => Poll(); t.Start();
+        KeyDown += (s, e) => Press(e.KeyCode == Keys.Up ? UP : e.KeyCode == Keys.Down ? DOWN : e.KeyCode == Keys.Left ? LEFT : e.KeyCode == Keys.Right ? RIGHT
+            : e.KeyCode == Keys.Enter || e.KeyCode == Keys.Space ? A : e.KeyCode == Keys.Escape ? B : 0);
+        FormClosed += (s, e) => StopPairing();
+        Shown += (s, e) => ShowPage();
+    }
+
+    int Page { get { return pages[page]; } }
+
+    void ShowPage()
+    {
+        row = 0;
+        if (Page == 0) StartPairing(); else StopPairing();
+        Invalidate();
+    }
+
+    // Pairs the first controller put in pairing mode while this page is up (Bluetooth.exe --pair-pad, 20 s at a time)
+    void StartPairing()
+    {
+        if (pairing != null && !pairing.HasExited) return;
+        var bt = @"C:\ProgramData\Bluetooth\Bluetooth.exe"; if (!File.Exists(bt)) return;
+        pairing = Process.Start(new ProcessStartInfo(bt, "--pair-pad 20") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true });
+    }
+    void StopPairing() { try { if (pairing != null && !pairing.HasExited) pairing.Kill(); } catch { } pairing = null; }
+
+    void Next() { if (page < pages.Count - 1) { page++; leaving = false; ShowPage(); } else Finish(); }
+    void Finish() { try { Directory.CreateDirectory(Dir); File.WriteAllText(Done, DateTime.Now.ToString("s")); } catch { } Close(); }
+
+    void Press(int b)
+    {
+        if (b == 0) return;
+        if ((b & B) != 0) { if (leaving || Page == 3) Finish(); else { leaving = true; Invalidate(); } return; }
+        leaving = false;
+        if ((b & LEFT) != 0 && page > 0) { page--; ShowPage(); return; }
+        if (Page == 2 && (b & (UP | DOWN)) != 0) { row = Math.Max(0, Math.Min(apps.Count - 1, row + ((b & DOWN) != 0 ? 1 : -1))); Invalidate(); return; }
+        if (Page == 2 && (b & A) != 0) { Open(apps[row]); return; }
+        if ((b & (A | RIGHT)) != 0) Next();
+        Invalidate();
+    }
+
+    // Opens an app and comes back on this page when it closes (Mute or the app's own exit)
+    void Open(string[] app)
+    {
+        Process p;
+        try { p = Process.Start(new ProcessStartInfo(Local(app[2]), app[3]) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(Local(app[2])) }); }
+        catch { return; }
+        Hide();
+        new Thread(() => { try { p.WaitForExit(); } catch { } BeginInvoke((Action)(() => { Show(); Activate(); })); }) { IsBackground = true }.Start();
+    }
+
+    void Poll()
+    {
+        if (Page == 0)
+        {
+            if (PadConnected()) { Next(); return; }
+            if (pairing != null && pairing.HasExited)
+            {
+                var o = pairing.StandardOutput.ReadToEnd().Trim();
+                padNote = pairing.ExitCode == 2 ? "This PC has no Bluetooth. Use the USB cable." : o.StartsWith("Paired") ? o : "";
+                pairing = null; if (padNote.Length == 0 || padNote.StartsWith("Paired")) StartPairing();
+                Invalidate();
+            }
+        }
+        if (!Visible) return;
+        XSTATE s; int b = 0;
+        for (int i = 0; i < 4; i++) if (XInputGetState(i, out s) == 0)
+        {
+            b |= s.Pad.Buttons & 0xF000; int d = s.Pad.Buttons & 15;
+            if (s.Pad.LX < -16000) d |= LEFT; if (s.Pad.LX > 16000) d |= RIGHT; if (s.Pad.LY > 16000) d |= UP; if (s.Pad.LY < -16000) d |= DOWN;
+            b |= d;
+        }
+        int pressed = b & ~last; last = (ushort)b;
+        int dir = b & 15;
+        if (dir != held) { held = dir; repeatAt = DateTime.Now.AddMilliseconds(450); }
+        else if (dir != 0 && DateTime.Now >= repeatAt) { repeatAt = DateTime.Now.AddMilliseconds(160); pressed |= dir; }
+        Press(pressed);
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias; g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+        float W = ClientSize.Width, H = ClientSize.Height, u = Math.Min(H / 1080f, W / 1920f), x = 260 * u, y = 190 * u;
+        using (var title = new Font("Segoe UI Semibold", 64 * u, GraphicsUnit.Pixel)) using (var big = new Font("Segoe UI Semibold", 34 * u, GraphicsUnit.Pixel))
+        using (var text = new Font("Segoe UI", 34 * u, GraphicsUnit.Pixel)) using (var small = new Font("Segoe UI", 26 * u, GraphicsUnit.Pixel))
+        using (var inkB = new SolidBrush(ink)) using (var muteB = new SolidBrush(mute))
+        {
+            string head, hint;
+            switch (Page)
+            {
+                case 0:
+                    head = "Connect a controller"; hint = "Enter  skip";
+                    g.DrawString("Plug it in with its USB cable,", text, inkB, x, y + 150 * u);
+                    g.DrawString(Xbox ? "or hold its pair button until the light flashes quickly." : "or hold Create and PS until the light flashes quickly.", text, inkB, x, y + 205 * u);
+                    g.DrawString(padNote.Length > 0 ? padNote : "Looking for it…", small, muteB, x, y + 300 * u);
+                    break;
+                case 1:
+                    head = "The buttons"; hint = KA + "  next        " + KB + "  leave";
+                    for (int i = 0; i < Buttons.Length; i++)
+                    {
+                        float ry = y + 140 * u + i * 66 * u;
+                        g.DrawString(Buttons[i][0], big, inkB, x, ry);
+                        g.DrawString(Buttons[i][1], text, muteB, x + 380 * u, ry);
+                    }
+                    break;
+                case 2:
+                    head = "Sign in"; hint = KA + "  open        ▶  next        " + KB + "  leave";
+                    for (int i = 0; i < apps.Count; i++)
+                    {
+                        float ry = y + 140 * u + i * 150 * u; bool on = i == row;
+                        using (var br = new SolidBrush(on ? cardOn : card)) g.FillRectangle(br, x - 30 * u, ry - 18 * u, W - 2 * x + 60 * u, 128 * u);
+                        if (on) using (var pen = new Pen(ink, 3 * u)) g.DrawRectangle(pen, x - 30 * u, ry - 18 * u, W - 2 * x + 60 * u, 128 * u);
+                        g.DrawString(apps[i][0], big, inkB, x, ry);
+                        g.DrawString(apps[i][1], small, on ? inkB : muteB, x, ry + 52 * u);
+                    }
+                    g.DrawString("Close an app with " + (Xbox ? "its own exit" : "Mute") + " to come back here.", small, muteB, x, y + 140 * u + apps.Count * 150 * u + 10 * u);
+                    break;
+                default:
+                    head = "That's it"; hint = KA + "  done";
+                    g.DrawString("Playnite > Utilities > Welcome shows this again.", text, inkB, x, y + 150 * u);
+                    g.DrawString("Sound, picture and Bluetooth have their own tiles there too.", text, muteB, x, y + 205 * u);
+                    break;
+            }
+            g.DrawString(head, title, inkB, x - 4 * u, y);
+            if (leaving) hint = "Press " + KB + " again to leave. Playnite > Utilities > Welcome brings it back.";
+            var hs = g.MeasureString(hint, small);
+            g.DrawString(hint, small, leaving ? inkB : muteB, (W - hs.Width) / 2, H - 120 * u);
+            float dot = 14 * u, dx = (W - pages.Count * dot * 2.4f) / 2;
+            for (int i = 0; i < pages.Count; i++) using (var br = new SolidBrush(i == page ? ink : card)) g.FillEllipse(br, dx + i * dot * 2.4f, H - 170 * u, dot, dot);
+        }
+    }
+
+    static bool PlayniteInFront()
+    {
+        uint pid; GetWindowThreadProcessId(GetForegroundWindow(), out pid);
+        try { return Process.GetProcessById((int)pid).ProcessName.StartsWith("Playnite"); } catch { return false; }
+    }
+
+    [STAThread]
+    static void Main(string[] args)
+    {
+        if (args.Length > 0 && args[0] == "--first-run")
+        {
+            if (File.Exists(Done) && new FileInfo(Done).Length > 0) return;
+            var end = DateTime.Now.AddMinutes(2);   // never over an app someone already opened; it tries again at the next sign-in
+            while (!PlayniteInFront()) { if (DateTime.Now > end) return; Thread.Sleep(2000); }
+        }
+        SetProcessDPIAware(); Application.EnableVisualStyles(); Application.Run(new Welcome());
+    }
+}

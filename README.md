@@ -49,8 +49,15 @@ It's early and has only run on a few PCs. If something breaks, please [open an i
 1. Sign in on the PC with the account that will use the TV.
 2. Right-click the Start button, open **Terminal (Admin)**, and paste the command above. It needs admin rights
    because it installs drivers and changes system settings.
-3. Answer the questions. Each has a default, and a blank answer skips things like the boot logo or screensaver.
-4. Restart, then do the one-time steps setup prints at the end (switching on Dolby Atmos, attaching Equalizer APO).
+3. Answer four questions: the account, signing in without a password, admin rights, and Windows Update. Setup
+   works out the controller type itself. Extras (photo screensaver, boot logo, remote access, a snapshot) are behind
+   one more question.
+4. At the end, setup offers to pair the controller if none is connected: hold Create and PS until the light flashes.
+5. Restart when it asks. If a driver needed the restart, setup finishes by itself afterwards.
+6. Do the one-time steps setup prints at the end (switching on Dolby Atmos, attaching Equalizer APO).
+
+On the first sign-in, **Welcome** opens on the TV once: connecting a controller (if none is), the buttons, and signing
+in to YouTube, NuvioDeck and Spotify. ○ twice leaves it. **Utilities > Welcome** opens it again.
 
 To read the script first, open [install.ps1](install.ps1). It downloads the latest release and runs `setup.cmd`.
 
@@ -123,7 +130,7 @@ library as a grid.
   seconds unless you keep it.
 - **Bluetooth**: pair, connect and forget headphones, speakers and pads.
 - **Power**: sleep, restart, shut down, turn the pads off, restart into the BIOS, and the sleep timer.
-- **NuvioDeck Patch** and **Update my-console**.
+- **NuvioDeck Patch**, **Update my-console** and **Welcome**.
 
 ![The Utilities tab](docs/playnite-utilities.jpg)
 
