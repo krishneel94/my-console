@@ -124,7 +124,9 @@ if ($failed) { Say "$($failed.Count) step(s) failed - fix what they say and run 
 else { Say 'Done.' Green }
 if (-not $Unattended -and -not $Only -and -not $failed) {   # pair a controller while someone is at the PC
     $bt = 'C:\ProgramData\Bluetooth\Bluetooth.exe'
-    if ((Test-Path $bt) -and (& $bt --pair-pad 0 | Out-String) -notmatch 'already connected|no Bluetooth') {
+    $probe = if (Test-Path $bt) { (& $bt --pair-pad 0 | Out-String).Trim() } else { 'no Bluetooth' }
+    if ($probe -match '^Press') { Say "`n$probe (waiting up to a minute)"; Say (& $bt --pair-pad 60 | Out-String).Trim() }   # paired before, just off
+    elseif ($probe -notmatch 'already connected|no Bluetooth') {
         if ((Read-Host "`nPair the controller now? Hold Create and PS (Xbox: the pair button) until the light flashes quickly, then press Enter. [Enter / s = skip]") -notmatch '^s') {
             Say 'Looking for it (up to a minute)...'; Say (& $bt --pair-pad 60 | Out-String).Trim()
         }

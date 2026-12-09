@@ -347,23 +347,26 @@ class Panel : Form
         }
     }
 
-    // Hands-off pairing for first-time setup: pairs the first controller found in pairing mode, for up to `seconds`.
-    // Exit 0 paired (or a pad already works), 1 none found, 2 no Bluetooth radio.
+    // Hands-off pairing for first-time setup, for up to `seconds`: a pad that's already paired only needs turning on, and
+    // the first new pad put in pairing mode is paired. Exit 0 when a pad works, 1 none came, 2 no Bluetooth radio.
     static int PairPad(int seconds)
     {
-        XSTATE s; for (int i = 0; i < 4; i++) if (XInputGetState(i, out s) == 0) { Console.WriteLine("A controller is already connected."); return 0; }
-        if (Bt.Devices(0).Any(d => d.Connected && d.Kind == "Controller")) { Console.WriteLine("A controller is already connected."); return 0; }
+        Func<bool> works = () => { XSTATE s; for (int i = 0; i < 4; i++) if (XInputGetState(i, out s) == 0) return true; return Bt.Devices(0).Any(d => d.Connected && d.Kind == "Controller"); };
+        if (works()) { Console.WriteLine("A controller is already connected."); return 0; }
         if (!Bt.HasRadio) { Console.WriteLine("This PC has no Bluetooth."); return 2; }
+        var paired = Bt.Devices(0).FirstOrDefault(d => d.Paired && d.Kind == "Controller");
+        if (paired != null) Console.WriteLine("Press PS (Xbox: the Xbox button) to turn on " + paired.Name + ", or pair another one.");
         var end = DateTime.Now.AddSeconds(seconds);
         while (DateTime.Now < end)
         {
-            var pad = Bt.Devices(4).FirstOrDefault(d => !d.Paired && d.Kind == "Controller");
+            var pad = Bt.Devices(3).FirstOrDefault(d => !d.Paired && d.Kind == "Controller");   // a ~4 s inquiry
+            if (works()) { Console.WriteLine("A controller is already connected."); return 0; }
             if (pad == null) continue;
             string err = Bt.Pair(pad, m => { });
             Console.WriteLine(err ?? "Paired " + pad.Name + ".");
             if (err == null) return 0;
         }
-        Console.WriteLine("No controller in pairing mode was found.");
+        if (paired == null) Console.WriteLine("No controller in pairing mode was found.");
         return 1;
     }
 

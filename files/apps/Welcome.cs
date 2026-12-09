@@ -117,8 +117,8 @@ class Welcome : Form
             if (pairing != null && pairing.HasExited)
             {
                 var o = pairing.StandardOutput.ReadToEnd().Trim();
-                padNote = pairing.ExitCode == 2 ? "This PC has no Bluetooth. Use the USB cable." : o.StartsWith("Paired") ? o : "";
-                pairing = null; if (padNote.Length == 0 || padNote.StartsWith("Paired")) StartPairing();
+                padNote = pairing.ExitCode == 2 ? "This PC has no Bluetooth. Use the USB cable." : o.StartsWith("Paired") || o.StartsWith("Press") ? o : "";
+                pairing = null; if (!padNote.StartsWith("This PC")) StartPairing();
                 Invalidate();
             }
         }
@@ -143,6 +143,7 @@ class Welcome : Form
         float W = ClientSize.Width, H = ClientSize.Height, u = Math.Min(H / 1080f, W / 1920f), x = 260 * u, y = 190 * u;
         using (var title = new Font("Segoe UI Semibold", 64 * u, GraphicsUnit.Pixel)) using (var big = new Font("Segoe UI Semibold", 34 * u, GraphicsUnit.Pixel))
         using (var text = new Font("Segoe UI", 34 * u, GraphicsUnit.Pixel)) using (var small = new Font("Segoe UI", 26 * u, GraphicsUnit.Pixel))
+        using (var sym = new Font("Segoe UI Symbol", 36 * u, GraphicsUnit.Pixel))
         using (var inkB = new SolidBrush(ink)) using (var muteB = new SolidBrush(mute))
         {
             string head, hint;
@@ -152,14 +153,15 @@ class Welcome : Form
                     head = "Connect a controller"; hint = "Enter  skip";
                     g.DrawString("Plug it in with its USB cable,", text, inkB, x, y + 150 * u);
                     g.DrawString(Xbox ? "or hold its pair button until the light flashes quickly." : "or hold Create and PS until the light flashes quickly.", text, inkB, x, y + 205 * u);
-                    g.DrawString(padNote.Length > 0 ? padNote : "Looking for it…", small, muteB, x, y + 300 * u);
+                    g.DrawString(Xbox ? "Already paired? Press the Xbox button." : "Already paired? Press PS.", text, inkB, x, y + 260 * u);
+                    g.DrawString(padNote.StartsWith("Paired") || padNote.StartsWith("This PC") ? padNote : "Looking for it…   No controller? Enter skips with the keyboard.", small, muteB, x, y + 340 * u);
                     break;
                 case 1:
                     head = "The buttons"; hint = KA + "  next        " + KB + "  leave";
                     for (int i = 0; i < Buttons.Length; i++)
                     {
                         float ry = y + 140 * u + i * 66 * u;
-                        g.DrawString(Buttons[i][0], big, inkB, x, ry);
+                        g.DrawString(Buttons[i][0], Buttons[i][0].Length == 1 && Buttons[i][0][0] > 0x2000 ? sym : big, inkB, x, ry);
                         g.DrawString(Buttons[i][1], text, muteB, x + 380 * u, ry);
                     }
                     break;
