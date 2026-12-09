@@ -26,6 +26,7 @@ Step 'Playnite' {
     Invoke-AsUser $setup '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' 600 | Out-Null   # per-user install
     if (-not (Test-Path $pnExe)) { throw "Playnite $($a.Version) did not install" }
     Stop-App Playnite.DesktopApp, Playnite.FullscreenApp
+    Remove-Item "$pnData\safestart.flag" -ErrorAction SilentlyContinue   # closed while starting: it would offer safe mode at the next start
     Changed; "installed $($a.Version)"
 }
 

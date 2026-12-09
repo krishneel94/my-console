@@ -53,8 +53,8 @@ Step 'DS4Windows' {
         "installed $($a.Version)"
     }
     # starter settings and the Default profile (Mute = Alt+F4, PS = F24 for ConsolePad's app switcher, touchpad swipes = volume), copied
-    # once so the first start doesn't ask where to keep them; DS4Windows owns them after that
-    foreach ($f in 'Profiles.xml', 'Actions.xml', 'Profiles\Default.xml') {
+    # once so the first start doesn't ask where to keep them (it looks for Auto Profiles.xml); DS4Windows owns them after that
+    foreach ($f in 'Profiles.xml', 'Actions.xml', 'Auto Profiles.xml', 'Profiles\Default.xml') {
         if (Test-Path "$Roaming\DS4Windows\$f") { continue }
         New-Item -ItemType Directory (Split-Path "$Roaming\DS4Windows\$f") -Force | Out-Null
         Copy-Item "$Root\files\ds4windows\$f" "$Roaming\DS4Windows\$f"
