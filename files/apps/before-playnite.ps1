@@ -14,14 +14,13 @@ if ((Test-Path "$pn\Themes\Fullscreen\$selene") -and (Test-Path $fs) -and -not (
 $dir = "$pn\ExtensionsData\cd424c29-97f4-4dd0-aa66-4d8e01cc8724"   # Selene Core's data
 if (-not (Test-Path "$pn\Extensions\SeleneCore_cd424c29-97f4-4dd0-aa66-4d8e01cc8724")) { return }
 New-Item -ItemType Directory $dir -Force | Out-Null
-# Selene starts straight on the home with the last profile: no logo intro and no Who's playing? (the boot already has
-# enough screens; both are in Selene's settings > Start-up, and a new console still gets its profile steps once).
+# no Selene logo intro: the boot already has its own screens before Playnite (Selene's settings > Start-up turns it back on).
 # A new setup also skips the "paste a SteamGridDB key" step (nothing to paste from on a TV; square art is in Look later).
 $c = if (Test-Path "$dir\config.json") { Get-Content "$dir\config.json" -Raw | ConvertFrom-Json } else { [pscustomobject]@{ Values = [pscustomobject]@{}; TurnedOff = @('squareart') } }
 $quiet = "$pn\my-console-quiet-start"; $save = -not $c.Values.filtertabs
 if (-not $c.Values.filtertabs) { $c.Values | Add-Member filtertabs 'playnite' -Force }
 if (-not (Test-Path $quiet)) {   # once: switched back on, they stay on
-    $c | Add-Member TurnedOff @(@($c.TurnedOff) + 'intro', 'login' | Where-Object { $_ } | Select-Object -Unique) -Force
+    $c | Add-Member TurnedOff @(@($c.TurnedOff) + 'intro' | Where-Object { $_ } | Select-Object -Unique) -Force
     [IO.File]::WriteAllText($quiet, ''); $save = $true
 }
 if ($save) { [IO.File]::WriteAllText("$dir\config.json", ($c | ConvertTo-Json -Depth 10), $utf8) }
