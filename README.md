@@ -86,7 +86,7 @@ Apps already on the PC are left as they are.
 - Setup asks before making the account an administrator, so admin prompts can be approved from the couch.
 - Playnite fullscreen replaces Explorer as that account's shell. Explorer still starts behind it, so Settings, Store
   apps and notifications work. Other accounts keep the normal desktop.
-- The taskbar auto-hides, the desktop is black, and Steam, OneDrive, Discord and other launchers no longer start at
+- The taskbar is hidden, the desktop is black, and Steam, OneDrive, Discord and other launchers no longer start at
   sign-in. Turn them back on in Task Manager > Startup apps.
 
 **Power**
@@ -123,6 +123,9 @@ library as a grid.
   seconds unless you keep it.
 - **Bluetooth**: pair, connect and forget headphones, speakers and pads.
 - **Power**: sleep, restart, shut down, turn the pads off, restart into the BIOS, and the sleep timer.
+- **Add game**: lists games in a Games folder on any drive, in Downloads and on the Desktop that Playnite doesn't
+  have yet, and adds the one you pick to Games, with art from Steam when the name matches. It shows when you close
+  the list.
 - **Drives**: each drive's health, life left, temperature, bad sectors and free space, from a check that runs at
   startup and every day (`C:\ProgramData\Drives\history.csv` keeps every reading). When a drive starts failing,
   wears out or fills up, a card says so the next time you're back in Playnite, once a day, never over a video.

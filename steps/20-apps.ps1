@@ -2,7 +2,7 @@
 $forms = 'System.Windows.Forms.dll', 'System.Drawing.dll'
 $wpf = @('PresentationFramework', 'PresentationCore', 'WindowsBase' | ForEach-Object { "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\WPF\$_.dll" }) + 'System.Xaml.dll'
 
-Step 'Helpers (pointer auto-hide, Audio Lab, Bluetooth, Power, Display, screensaver)' {
+Step 'Helpers (pointer auto-hide, Audio Lab, Bluetooth, Power, Add game, Display, screensaver)' {
     Protect-Dir 'C:\ProgramData\NuvioCursorHide'
     Protect-Dir 'C:\ProgramData\AudioLab' 'upmix.ini', 'selftest.txt'
     Protect-Dir 'C:\ProgramData\AlbumScreensaver' 'hidden.txt', 'last.log'
@@ -12,6 +12,10 @@ Step 'Helpers (pointer auto-hide, Audio Lab, Bluetooth, Power, Display, screensa
     Build-CSharp "$Root\files\apps\Bluetooth.cs" 'C:\ProgramData\Bluetooth\Bluetooth.exe' $forms
     Protect-Dir 'C:\ProgramData\Power'
     Build-CSharp "$Root\files\apps\Power.cs" 'C:\ProgramData\Power\Power.exe' $forms
+    Protect-Dir 'C:\ProgramData\AddGame'
+    Build-CSharp "$Root\files\apps\AddGame.cs" 'C:\ProgramData\AddGame\AddGame.exe' ($forms + 'System.Web.Extensions.dll')
+    $added = 'C:\ProgramData\my-console\added'   # the games the Add game tile finds, written from Playnite as the console account
+    if (-not (Test-Path $added)) { New-Item -ItemType Directory $added | Out-Null; & icacls $added /grant '*S-1-5-32-545:(OI)(CI)M' /C /Q | Out-Null; Changed }
     Copy-Changed "$Root\files\apps\restart-to-bios.ps1" 'C:\ProgramData\Power\restart-to-bios.ps1'
     Set-SystemTask 'Restart to BIOS' 'C:\ProgramData\Power\restart-to-bios.ps1' -Minutes 1
     Protect-Dir 'C:\ProgramData\Display'
