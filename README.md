@@ -123,6 +123,9 @@ library as a grid.
   seconds unless you keep it.
 - **Bluetooth**: pair, connect and forget headphones, speakers and pads.
 - **Power**: sleep, restart, shut down, turn the pads off, restart into the BIOS, and the sleep timer.
+- **Add game**: lists games in a Games folder on any drive, in Downloads and on the Desktop that Playnite doesn't
+  have yet, and adds the one you pick to Games, with art from Steam when the name matches. It shows when you close
+  the list.
 - **NuvioDeck Patch** and **Update my-console**.
 
 ![The Utilities tab](docs/playnite-utilities.jpg)
