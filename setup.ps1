@@ -133,7 +133,8 @@ if (-not $Unattended -and -not $Only -and -not $failed) {   # pair a controller 
     $probe = if (Test-Path $bt) { (& $bt --pair-pad 0 | Out-String).Trim() } else { 'no Bluetooth' }
     if ($probe -match '^Press') { Say "`n$probe (waiting up to a minute)"; Say (& $bt --pair-pad 60 | Out-String).Trim() }   # paired before, just off
     elseif ($probe -notmatch 'already connected|no Bluetooth') {
-        if ((Read-Host "`nPair the controller now? Hold Create and PS (Xbox: the pair button) until the light flashes quickly, then press Enter. [Enter / s = skip]") -notmatch '^s') {
+        $hold = if ($Cfg.controller -eq 'xbox') { 'the pair button' } else { 'Create and PS' }
+        if ((Read-Host "`nPair the controller now? Hold $hold until the light flashes quickly, then press Enter. [Enter / s = skip]") -notmatch '^s') {
             Say 'Looking for it (up to a minute)...'; Say (& $bt --pair-pad 60 | Out-String).Trim()
         }
     }

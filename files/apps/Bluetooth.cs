@@ -355,7 +355,7 @@ class Panel : Form
         if (works()) { Console.WriteLine("A controller is already connected."); return 0; }
         if (!Bt.HasRadio) { Console.WriteLine("This PC has no Bluetooth."); return 2; }
         var paired = Bt.Devices(0).FirstOrDefault(d => d.Paired && d.Kind == "Controller");
-        if (paired != null) Console.WriteLine("Press PS (Xbox: the Xbox button) to turn on " + paired.Name + ", or pair another one.");
+        if (paired != null) Console.WriteLine((Xbox ? "Press the Xbox button" : "Press PS") + " to turn on your controller, or pair another one.");
         var end = DateTime.Now.AddSeconds(seconds);
         while (DateTime.Now < end)
         {
