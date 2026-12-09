@@ -374,6 +374,8 @@ public static class ConsolePad
     [DllImport("xinput1_4.dll", EntryPoint = "XInputGetState")] static extern int XInputGetState(int i, out XSTATE s);
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string title);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
     [DllImport("user32.dll")] static extern uint SendInput(uint n, INPUT[] inputs, int size);
     [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
@@ -466,6 +468,15 @@ public static class ConsolePad
         AttachThreadInput(me, them, true); AttachThreadInput(me, to, true); SetForegroundWindow(h); AttachThreadInput(me, to, false); AttachThreadInput(me, them, false);
     }
 
+    // No taskbar on a console: even auto-hidden it slides up when the pointer (left stick) reaches the bottom or an app
+    // flashes, and leaves a strip. Explorer shows it again after a restart of its own, hence the regular check.
+    static void HideTaskbars()
+    {
+        foreach (var cls in new[] { "Shell_TrayWnd", "Shell_SecondaryTrayWnd" })
+            for (IntPtr h = FindWindowEx(IntPtr.Zero, IntPtr.Zero, cls, null); h != IntPtr.Zero; h = FindWindowEx(IntPtr.Zero, h, cls, null))
+                if (IsWindowVisible(h)) ShowWindow(h, 0);
+    }
+
     [STAThread]
     public static void Main(string[] args)
     {
@@ -488,6 +499,7 @@ public static class ConsolePad
             Thread.Sleep(16); Application.DoEvents();
             if (frame++ % 30 == 0)
             {
+                if (frame % 120 == 1) HideTaskbars();
                 if (kb.Visible && GetForegroundWindow() != kb.Handle) kb.Hide();   // another app came to the front
                 bool was = spotify; spotify = spotifyCard && InFront("Spotify");
                 if (spotify && !was) wantCard = true;
