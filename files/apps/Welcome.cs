@@ -1,7 +1,7 @@
 // Welcome: the first-start pages on the TV (a welcome, connect a controller, the buttons, sign-ins), handing over to
-// Selene's own profile steps on a new console. Shown once at the first
-// sign-in after setup, while Playnite is in front; Playnite > Utilities > Welcome opens it again.
-//   Welcome.exe --first-run   exit unless this is the first time (done.txt empty) and Playnite is in front
+// Selene's own profile steps on a new console. Shown once; Playnite > Utilities > Welcome opens it again.
+//   Welcome.exe --first-run         exit unless this is the first time (done.txt empty), then wait for Playnite in front
+//   Welcome.exe --first-run --now   the same, shown at once (ConsoleIntro starts it right after the boot intro)
 // Right / A goes on, Left goes back, B twice leaves. The keyboard works too (arrows, Enter, Esc).
 using System;
 using System.Collections.Generic;
@@ -29,7 +29,7 @@ class Welcome : Form
 
     const string Dir = @"C:\ProgramData\Welcome", Done = Dir + @"\done.txt";
     static readonly bool Xbox = File.Exists(@"C:\ProgramData\AudioLab\controller.txt") && File.ReadAllText(@"C:\ProgramData\AudioLab\controller.txt").Trim() == "xbox";
-    static readonly string KA = Xbox ? "A" : "✕", KB = Xbox ? "B" : "○", KY = Xbox ? "Y" : "△", Start = Xbox ? "Menu" : "Options";
+    static readonly string KA = Xbox ? "A" : "✕", KB = Xbox ? "B" : "○", Start = Xbox ? "Menu" : "Options";
     static readonly Color bg = Color.FromArgb(18, 19, 21), card = Color.FromArgb(34, 37, 42), cardOn = Color.FromArgb(58, 62, 70),
         ink = Color.FromArgb(242, 243, 245), mute = Color.FromArgb(140, 146, 156);
 
@@ -121,21 +121,17 @@ class Welcome : Form
         Process p;
         try { p = Process.Start(new ProcessStartInfo(Local(app[2]), app[3]) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(Local(app[2])) }); }
         catch { return; }
-        // hand the front to the app while Welcome still has it (Windows won't let a background start take it), then step aside
-        TopMost = false;
+        away = true; TopMost = false;
         var names = new List<string> { Path.GetFileNameWithoutExtension(Local(app[2])) }; if (app.Length > 4) names.Add(app[4]);   // and the process that draws its window
         Func<IntPtr> window = () => { foreach (var n in names) foreach (var q in Process.GetProcessesByName(n)) { q.Refresh(); if (q.MainWindowHandle != IntPtr.Zero) return q.MainWindowHandle; } return IntPtr.Zero; };
-        IntPtr win = IntPtr.Zero;
-        for (var end = DateTime.Now.AddSeconds(15); win == IntPtr.Zero && DateTime.Now < end; Thread.Sleep(250)) win = window();
-        away = true;
-        if (win != IntPtr.Zero) Front(win);
-        Hide();
-        // back when the app's window closes (Steam and Epic stay running in the tray), or when it exits
+        // the app gets the front while Welcome still has it (Windows won't let a background start take it), then Welcome steps
+        // aside; it's back when the app's window closes (Steam and Epic stay running in the tray)
         new Thread(() =>
         {
-            Func<bool> open = () => window() != IntPtr.Zero;
-            for (var wait = DateTime.Now.AddSeconds(30); !open() && DateTime.Now < wait; ) Thread.Sleep(500);   // still starting
-            while (open()) Thread.Sleep(1000);
+            IntPtr win = IntPtr.Zero;
+            for (var end = DateTime.Now.AddSeconds(30); win == IntPtr.Zero && DateTime.Now < end; Thread.Sleep(250)) win = window();
+            BeginInvoke((Action)(() => { if (win != IntPtr.Zero) Front(win); Hide(); }));
+            while (window() != IntPtr.Zero) Thread.Sleep(1000);
             BeginInvoke((Action)(() => { away = false; TopMost = true; Show(); Front(Handle); }));
         }) { IsBackground = true }.Start();
     }
@@ -153,14 +149,14 @@ class Welcome : Form
     DateTime refront = DateTime.MinValue;
     void Poll()
     {
-        if (Visible && !away && GetForegroundWindow() != Handle && DateTime.Now > refront) { refront = DateTime.Now.AddSeconds(1); Front(Handle); }
+        if (Visible && !away && DateTime.Now > refront && GetForegroundWindow() != Handle && PlayniteInFront()) { refront = DateTime.Now.AddSeconds(1); Front(Handle); }   // Playnite takes the front as it finishes loading
         if (Page == 0)
         {
             if (PadConnected()) { Next(); return; }
             if (pairing != null && pairing.HasExited)
             {
                 var o = pairing.StandardOutput.ReadToEnd().Trim();
-                padNote = pairing.ExitCode == 2 ? "This PC has no Bluetooth. Use the USB cable." : o.StartsWith("Paired") || o.StartsWith("Press") ? o : "";
+                padNote = pairing.ExitCode == 2 ? "This PC has no Bluetooth. Use the USB cable." : o.StartsWith("Paired") ? o : "";
                 pairing = null; if (!padNote.StartsWith("This PC")) StartPairing();
                 Invalidate();
             }
@@ -212,13 +208,13 @@ class Welcome : Form
                     head = "Sign in"; hint = KA + "  open        D-pad →  next        " + KB + "  do this later";
                     for (int i = 0; i < apps.Count; i++)
                     {
-                        float ry = y + 130 * u + i * 118 * u; bool on = i == row;
-                        using (var br = new SolidBrush(on ? cardOn : card)) g.FillRectangle(br, x - 30 * u, ry - 14 * u, W - 2 * x + 60 * u, 104 * u);
-                        if (on) using (var pen = new Pen(ink, 3 * u)) g.DrawRectangle(pen, x - 30 * u, ry - 14 * u, W - 2 * x + 60 * u, 104 * u);
+                        float ry = y + 112 * u + i * 100 * u; bool on = i == row;
+                        using (var br = new SolidBrush(on ? cardOn : card)) g.FillRectangle(br, x - 30 * u, ry - 12 * u, W - 2 * x + 60 * u, 88 * u);
+                        if (on) using (var pen = new Pen(ink, 3 * u)) g.DrawRectangle(pen, x - 30 * u, ry - 12 * u, W - 2 * x + 60 * u, 88 * u);
                         g.DrawString(apps[i][0], big, inkB, x, ry);
-                        g.DrawString(apps[i][1], small, on ? inkB : muteB, x, ry + 46 * u);
+                        g.DrawString(apps[i][1], small, on ? inkB : muteB, x, ry + 40 * u);
                     }
-                    g.DrawString("Close an app with " + (Xbox ? "its own exit" : "Mute") + " to come back here.", small, muteB, x, y + 130 * u + apps.Count * 118 * u + 6 * u);
+                    g.DrawString("Close an app with " + (Xbox ? "its own exit" : "Mute") + " to come back here.", small, muteB, x, y + 112 * u + apps.Count * 100 * u + 4 * u);
                     break;
                 case 4:
                     head = "Welcome!"; hint = KA + "  start        " + KB + "  do this later";

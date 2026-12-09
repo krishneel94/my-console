@@ -57,7 +57,7 @@ It's early and has only run on a few PCs. If something breaks, please [open an i
 6. Do the one-time steps setup prints at the end (switching on Dolby Atmos, attaching Equalizer APO).
 
 On the first sign-in, **Welcome** opens on the TV once: connecting a controller (if none is), the buttons, and signing
-in to YouTube, NuvioDeck and Spotify. ○ twice leaves it. **Utilities > Welcome** opens it again.
+in to YouTube, NuvioDeck and Spotify. The back button twice (○ or B) leaves it. **Utilities > Welcome** opens it again.
 
 To read the script first, open [install.ps1](install.ps1). It downloads the latest release and runs `setup.cmd`.
 

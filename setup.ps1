@@ -60,7 +60,7 @@ if (-not $Unattended -and ($Configure -or -not $saved)) {
     if (-not $Cfg.user) { $Cfg.user = $env:USERNAME }
     if (-not $saved) {   # a PlayStation or Nintendo pad plugged in or paired: playstation; only an Xbox one: xbox
         $ids = (Get-CimInstance Win32_PnPEntity -Filter "Present=TRUE" | Where-Object { $_.PNPClass -in 'HIDClass', 'XnaComposite', 'Bluetooth' }).DeviceID -join ' '
-        $Cfg.controller = if ($ids -match '054C|057E') { 'playstation' } elseif ($ids -match 'VID_045E') { 'xbox' } else { 'playstation' }
+        $Cfg.controller = if ($ids -match 'VID[_&](0002)?(054C|057E)') { 'playstation' } elseif ($ids -match 'VID[_&](0002)?045E') { 'xbox' } else { 'playstation' }   # USB or Bluetooth IDs
     }
     Ask user 'Account that signs in at the TV'
     if ($Configure) { do { Ask controller 'Controller: playstation (PS4/PS5/Switch) or xbox (any XInput pad)' } until ($Cfg.controller -in 'playstation', 'xbox') }
@@ -139,7 +139,7 @@ if (-not $Unattended -and -not $Only -and -not $failed) {   # pair a controller 
         }
     }
 }
-if ($Run.Reboot) {
+if ($Run.Reboot -and -not $Finish) {   # once: the run after the restart doesn't book another
     # the steps that waited for the restart run by themselves after it
     $a = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$Root\setup.ps1`" -Unattended -Finish"
     $t = New-ScheduledTaskTrigger -AtStartup; $t.Delay = 'PT1M'
@@ -150,7 +150,8 @@ if ($Run.Reboot) {
 # a new install starts the console (signing in by itself, Playnite, Welcome) at the next start; an update only when a driver asks
 if (-not $Unattended -and -not $Only -and -not $failed -and ($Run.Reboot -or -not $Updating)) {
     if (-not $Run.Reboot) { Say 'Restart to start the console.' Yellow }
-    if ((Read-Host 'Restart now? [Y/n]') -notmatch '^n') { Restart-Computer -Force }
+    if ($Updating) { if ((Read-Host 'Restart now? [y/N]') -match '^y') { Restart-Computer -Force } }   # an update: only when asked
+    elseif ((Read-Host 'Restart now? [Y/n]') -notmatch '^n') { Restart-Computer -Force }
 }
 Stop-Transcript | Out-Null
 if ($failed) { exit 1 }
