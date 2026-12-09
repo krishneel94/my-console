@@ -150,14 +150,14 @@ class Welcome : Form
             switch (Page)
             {
                 case 0:
-                    head = "Connect a controller"; hint = "Enter  skip";
+                    head = "Connect a controller"; hint = "No controller? Enter skips with the keyboard";
                     g.DrawString("Plug it in with its USB cable,", text, inkB, x, y + 150 * u);
                     g.DrawString(Xbox ? "or hold its pair button until the light flashes quickly." : "or hold Create and PS until the light flashes quickly.", text, inkB, x, y + 205 * u);
                     g.DrawString(Xbox ? "Already paired? Press the Xbox button." : "Already paired? Press PS.", text, inkB, x, y + 260 * u);
-                    g.DrawString(padNote.StartsWith("Paired") || padNote.StartsWith("This PC") ? padNote : "Looking for it…   No controller? Enter skips with the keyboard.", small, muteB, x, y + 340 * u);
+                    g.DrawString(padNote.StartsWith("Paired") || padNote.StartsWith("This PC") ? padNote : "Looking for it…", small, muteB, x, y + 340 * u);
                     break;
                 case 1:
-                    head = "The buttons"; hint = KA + "  next        " + KB + "  leave";
+                    head = "The buttons"; hint = KA + "  next        " + KB + "  do this later";
                     for (int i = 0; i < Buttons.Length; i++)
                     {
                         float ry = y + 140 * u + i * 66 * u;
@@ -166,7 +166,7 @@ class Welcome : Form
                     }
                     break;
                 case 2:
-                    head = "Sign in"; hint = KA + "  open        ▶  next        " + KB + "  leave";
+                    head = "Sign in"; hint = KA + "  open        D-pad →  next        " + KB + "  do this later";
                     for (int i = 0; i < apps.Count; i++)
                     {
                         float ry = y + 140 * u + i * 150 * u; bool on = i == row;
@@ -184,7 +184,7 @@ class Welcome : Form
                     break;
             }
             g.DrawString(head, title, inkB, x - 4 * u, y);
-            if (leaving) hint = "Press " + KB + " again to leave. Playnite > Utilities > Welcome brings it back.";
+            if (leaving) hint = "Press " + KB + " again to do this later: it's in Playnite > Utilities > Welcome.";
             var hs = g.MeasureString(hint, small);
             g.DrawString(hint, small, leaving ? inkB : muteB, (W - hs.Width) / 2, H - 120 * u);
             float dot = 14 * u, dx = (W - pages.Count * dot * 2.4f) / 2;
@@ -204,6 +204,10 @@ class Welcome : Form
         if (args.Length > 0 && args[0] == "--first-run")
         {
             if (File.Exists(Done) && new FileInfo(Done).Length > 0) return;
+            // after Selene's own first-run profile steps, not in the middle of them (its profile list appears when they're done)
+            var selene = Environment.ExpandEnvironmentVariables(@"%APPDATA%\Playnite\ExtensionsData\cd424c29-97f4-4dd0-aa66-4d8e01cc8724");
+            var wait = DateTime.Now.AddMinutes(20);
+            while (Directory.Exists(selene) && !File.Exists(Path.Combine(selene, "profiles.json"))) { if (DateTime.Now > wait) return; Thread.Sleep(3000); }
             var end = DateTime.Now.AddMinutes(2);   // never over an app someone already opened; it tries again at the next sign-in
             while (!PlayniteInFront()) { if (DateTime.Now > end) return; Thread.Sleep(2000); }
         }
