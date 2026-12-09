@@ -127,6 +127,7 @@ class Welcome : Form
         Func<IntPtr> window = () => { foreach (var n in names) foreach (var q in Process.GetProcessesByName(n)) { q.Refresh(); if (q.MainWindowHandle != IntPtr.Zero) return q.MainWindowHandle; } return IntPtr.Zero; };
         IntPtr win = IntPtr.Zero;
         for (var end = DateTime.Now.AddSeconds(15); win == IntPtr.Zero && DateTime.Now < end; Thread.Sleep(250)) win = window();
+        away = true;
         if (win != IntPtr.Zero) Front(win);
         Hide();
         // back when the app's window closes (Steam and Epic stay running in the tray), or when it exits
@@ -135,7 +136,7 @@ class Welcome : Form
             Func<bool> open = () => window() != IntPtr.Zero;
             for (var wait = DateTime.Now.AddSeconds(30); !open() && DateTime.Now < wait; ) Thread.Sleep(500);   // still starting
             while (open()) Thread.Sleep(1000);
-            BeginInvoke((Action)(() => { TopMost = true; Show(); Front(Handle); }));
+            BeginInvoke((Action)(() => { away = false; TopMost = true; Show(); Front(Handle); }));
         }) { IsBackground = true }.Start();
     }
 
@@ -148,8 +149,11 @@ class Welcome : Form
         AttachThreadInput(me, to, false); AttachThreadInput(me, them, false);
     }
 
+    bool away;   // an app Welcome opened is in front
+    DateTime refront = DateTime.MinValue;
     void Poll()
     {
+        if (Visible && !away && GetForegroundWindow() != Handle && DateTime.Now > refront) { refront = DateTime.Now.AddSeconds(1); Front(Handle); }
         if (Page == 0)
         {
             if (PadConnected()) { Next(); return; }
@@ -254,9 +258,15 @@ class Welcome : Form
     [STAThread]
     static void Main(string[] args)
     {
+        bool created; using (var one = new Mutex(true, "my-console-welcome", out created)) { if (!created) return; Run(args); }
+    }
+
+    static void Run(string[] args)
+    {
         if (args.Length > 0 && args[0] == "--first-run")
         {
             if (File.Exists(Done) && new FileInfo(Done).Length > 0) return;
+            if (Array.IndexOf(args, "--now") >= 0) { SetProcessDPIAware(); Application.EnableVisualStyles(); Application.Run(new Welcome()); return; }   // started by the boot (ConsoleIntro), right after the intro
             var end = DateTime.Now.AddMinutes(2);   // never over an app someone already opened; it tries again at the next sign-in
             while (!PlayniteInFront()) { if (DateTime.Now > end) return; Thread.Sleep(2000); }
         }
