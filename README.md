@@ -164,7 +164,7 @@ Each of these is asked during setup or set in `settings.json`:
 
 ## Controls
 
-Buttons are named the Xbox way. On a PlayStation pad, A is Cross, B is Circle, X is Square and Y is Triangle.
+Buttons are named the Xbox way. On a PlayStation pad, A is Cross, B is Circle, X is Square, Y is Triangle, Start is Options, View is Create, LB/RB are L1/R1 and LT/RT are L2/R2.
 
 | Where | Controls |
 |---|---|
