@@ -131,7 +131,7 @@ if (-not $Unattended -and -not $Only -and -not $failed) {   # pair a controller 
     if (Get-ScheduledTask 'DS4Windows' -ErrorAction SilentlyContinue) { Start-Sleep 8 }   # DS4Windows and VIIPER take a moment
     $bt = 'C:\ProgramData\Bluetooth\Bluetooth.exe'
     $probe = if (Test-Path $bt) { (& $bt --pair-pad 0 | Out-String).Trim() } else { 'no Bluetooth' }
-    if ($probe -match '^Press') { Say "`n$probe (waiting up to a minute)"; Say (& $bt --pair-pad 60 | Out-String).Trim() }   # paired before, just off
+    if ($probe -match '^Turn on') { Say "`n$probe (waiting up to a minute)"; Say (& $bt --pair-pad 60 | Out-String).Trim() }   # paired before, just off
     elseif ($probe -notmatch 'already connected|no Bluetooth') {
         $hold = if ($Cfg.controller -eq 'xbox') { 'the pair button' } else { 'Create and PS' }
         if ((Read-Host "`nPair the controller now? Hold $hold until the light flashes quickly, then press Enter. [Enter / s = skip]") -notmatch '^s') {
