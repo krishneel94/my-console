@@ -41,7 +41,7 @@ Step 'DS4Windows' {
         if ($Restore -and $M.ds4.hasAppData) { Copy-Changed "$Snap\DS4Windows\appdata" "$Roaming\DS4Windows" }
         return
     }
-    if (-not (Test-Path "$ds4Dir\VIIPER\viiper.exe")) {   # not installed, or an older DS4Windows without VIIPER
+    if (-not (Test-Installed "$ds4Dir\VIIPER\viiper.exe" (Get-PinSha $Cfg.ds4windows_repo))) {   # also an older DS4Windows without VIIPER
         $a = Get-GitHubAsset $Cfg.ds4windows_repo '^DS4Windows_[\d.]+_Setup_x64\.exe$'
         Stop-App DS4Windows
         Install-Exe (Get-Download $a.Url $a.Name $a.Sha256) '/quiet /norestart'   # also installs VIIPER's USB driver (usbip-win2)
@@ -49,6 +49,7 @@ Step 'DS4Windows' {
         # a VIIPER left running by the installer rejects DS4Windows' handshake
         foreach ($t in 'RunDS4Windows', 'RunVIIPER') { Disable-ScheduledTask $t -ErrorAction SilentlyContinue | Out-Null }
         Stop-App DS4Windows, viiper
+        Set-Installed "$ds4Dir\VIIPER\viiper.exe" $a.Sha256
         "installed $($a.Version)"
     }
     # starter settings and the Default profile (Mute = Alt+F4, PS = F24 for ConsolePad's app switcher, touchpad swipes = volume), copied
@@ -100,9 +101,10 @@ Step 'HidHide: allow DS4Windows, hide the controllers' {
 
 Step 'JoyXoff (controller to mouse and keyboard)' {
     if (-not $Cfg.joyxoff) { Skip 'off'; return }
-    if (-not (Test-Path $jxExe)) {
+    if (-not (Test-Installed $jxExe $Cfg.joyxoff_sha256)) {
         $msi = Get-Download "https://joyxoff.com/download.php?culture=en&version=$($Cfg.joyxoff_version)" "Joyxoff-$($Cfg.joyxoff_version).msi" $Cfg.joyxoff_sha256
         Install-Exe 'msiexec.exe' "/i `"$msi`" /qn /norestart"
+        Set-Installed $jxExe $Cfg.joyxoff_sha256
     }
     if ($Restore -and $M.joyxoff) {   # per-app rules and anything else from the snapshot
         Stop-Service JoyXoffSvc -Force -ErrorAction SilentlyContinue; Stop-App Joyxoff

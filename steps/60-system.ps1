@@ -3,12 +3,14 @@
 Step 'RustDesk remote access' {
     if (-not $Cfg.rustdesk) { Skip 'off'; return }
     $exe = 'C:\Program Files\RustDesk\rustdesk.exe'
-    if (-not (Test-Path $exe)) {
+    if (-not (Test-Installed $exe (Get-PinSha $Cfg.rustdesk_repo))) {
         $a = Get-GitHubAsset $Cfg.rustdesk_repo '(?i)x86_64\.exe$'
+        $fresh = -not (Test-Path $exe)
         Install-Exe (Get-Download $a.Url $a.Name $a.Sha256) '--silent-install'
         $t = 0; while (-not (Get-Service RustDesk -ErrorAction SilentlyContinue) -and $t -lt 60) { Start-Sleep 2; $t += 2 }
         if (-not (Get-Service RustDesk -ErrorAction SilentlyContinue)) { throw 'the RustDesk service did not appear' }
-        if (-not $Unattended) {
+        Set-Installed $exe $a.Sha256
+        if ($fresh -and -not $Unattended) {
             $pw = Read-Host 'RustDesk permanent password (Enter = one-time passwords only; not saved anywhere)' -AsSecureString
             $plain = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($pw))
             if ($plain) { & $exe --password $plain | Out-Null; Start-Sleep 2 }
