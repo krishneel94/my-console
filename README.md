@@ -107,6 +107,10 @@ Apps already on the PC are left as they are.
 Playnite opens on Selene's profile screen, then a tab per row: Games, Media and Utilities. View opens the whole
 library as a grid.
 
+**Games** fills itself: installed Steam, Epic and GOG games come in when Playnite starts, and Selene adds any folder
+with a program in it from `Games` at the root of each drive (switch that off in Selene's settings > Advanced). Xbox
+and Game Pass games need a sign-in once, in Playnite's desktop mode.
+
 <table>
   <tr><td><img src="docs/playnite-profiles.jpg" alt="Selene's profile picker"></td><td><img src="docs/playnite-collection.jpg" alt="The library grid"></td></tr>
 </table>
@@ -195,7 +199,8 @@ there too, for example `"sleep_minutes": 60` or `"spotify": false`.
   [entries.json](files/playnite/ConsoleMedia/entries.json). Add `"sort": "03"` to move a tile forward,
   `"row": "Utilities"` to put it there, and `"pad": true` if the app reads the controller itself.
 - **A private repo** with `settings.json`, `media.json` and an `assets` folder, cloned as `private` next to
-  `setup.ps1`, keeps your setup in git.
+  `setup.ps1`, keeps your setup in git. On a new install, `assets\audiolab` (`upmix.ini`, `custom.txt`, `room.txt`
+  from `C:\ProgramData\AudioLab`) brings back your sound tuning, and `assets\screensaver\hidden.txt` the photos you hid.
 - **Moving from another PC:** run `tools\capture.ps1` there in an admin PowerShell and give setup the `.tgz` it
   writes. That file holds your sign-ins, so keep it private.
 

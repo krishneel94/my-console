@@ -29,6 +29,8 @@ Step 'Helpers (pointer auto-hide, Audio Lab, Bluetooth, Power, Add game, Display
 Step 'Photo screensaver (Google Photos album)' {
     $d = 'C:\ProgramData\AlbumScreensaver'
     if ($Restore -and (Test-Path "$Snap\AlbumScreensaver\config.ini")) { Copy-Changed "$Snap\AlbumScreensaver" $d }
+    # photos you hid, from the private folder (assets\screensaver\hidden.txt), on a new install only
+    if ((Test-Path "$Data\assets\screensaver\hidden.txt") -and -not (Get-Content "$d\hidden.txt" -ErrorAction SilentlyContinue)) { Copy-Item "$Data\assets\screensaver\hidden.txt" "$d\hidden.txt" -Force; Changed }
     if ($Cfg.album_link) {
         $lines = if (Test-Path "$d\config.ini") { @(Get-Content "$d\config.ini" | Where-Object { $_ -notmatch '^album=' }) } else { @('hidealbum=', 'seconds=10') }
         $want = @("album=$($Cfg.album_link)") + $lines
