@@ -48,22 +48,45 @@ function Get-Download([string]$Url, [string]$Name, [string]$Sha256 = '', [string
 # Only admins and SYSTEM may change it (setup runs what's inside as admin); users may read, and write the files named.
 function Protect-Dir([string]$Path, [string[]]$UserFiles = @()) {
     New-Item -ItemType Directory $Path -Force | Out-Null
+    & icacls $Path /setowner '*S-1-5-32-544' /T /C /Q | Out-Null   # a user who made the folder first could rewrite its rules
     & icacls $Path /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' /C /Q | Out-Null
     & icacls "$Path\*" /reset /T /C /Q 2>&1 | Out-Null
     foreach ($f in $UserFiles) {
         if (-not (Test-Path "$Path\$f")) { New-Item "$Path\$f" -ItemType File | Out-Null }
         & icacls "$Path\$f" /grant '*S-1-5-32-545:M' /C /Q | Out-Null
     }
+    Add-Undo @{ dir = $Path }
 }
 
 # GitHub release asset matching a regex: the release pinned in settings (tag, sha256), else the latest with GitHub's digest.
 function Get-GitHubAsset([string]$Repo, [string]$Pattern) {
     $pin = $Cfg.pinned.$Repo
-    $r = Invoke-RestMethod "https://api.github.com/repos/$Repo/releases/$(if ($pin) { "tags/$($pin[0])" } else { 'latest' })" -Headers @{ 'User-Agent' = 'my-console'; Accept = 'application/vnd.github+json' }
+    $h = @{ 'User-Agent' = 'my-console'; Accept = 'application/vnd.github+json' }
+    if ($env:GITHUB_TOKEN) { $h.Authorization = "Bearer $env:GITHUB_TOKEN" }   # CI runners share an IP and hit the anonymous limit
+    $r = Invoke-RestMethod "https://api.github.com/repos/$Repo/releases/$(if ($pin) { "tags/$($pin[0])" } else { 'latest' })" -Headers $h
     $a = @($r.assets | Where-Object { $_.name -match $Pattern }) | Select-Object -First 1
     if (-not $a) { throw "no asset matching $Pattern in $Repo $($r.tag_name)" }
     $sha = if ($pin) { $pin[1] } else { "$($a.digest)" -replace '^sha256:', '' }
     [pscustomobject]@{ Url = $a.browser_download_url; Name = $a.name; Sha256 = $sha; Version = $r.tag_name }
+}
+
+# Exit codes don't stop a script on their own.
+function Exec { & $args[0] @($args | Select-Object -Skip 1); if ($LASTEXITCODE) { throw "$(Split-Path $args[0] -Leaf) exited with $LASTEXITCODE" } }
+
+# Which pinned installer (sha256) each app came from, so a new pin installs over the old version.
+# An app installed before this was recorded, or one that isn't pinned, counts as current.
+function Test-Installed([string]$Path, [string]$Sha256) {
+    if (-not (Test-Path $Path)) { return $false }
+    if (-not $Sha256) { return $true }
+    $have = (Get-Installed).$Path
+    if (-not $have) { Set-Installed $Path $Sha256; return $true }
+    $have -eq $Sha256
+}
+function Get-PinSha([string]$Repo) { $p = $Cfg.pinned.$Repo; if ($p) { $p[1] } }
+function Get-Installed { $f = "$Data\installed.json"; if (Test-Path $f) { Get-Content $f -Raw | ConvertFrom-Json } else { [pscustomobject]@{} } }
+function Set-Installed([string]$Path, [string]$Sha256) {
+    $m = Get-Installed; $m | Add-Member $Path $Sha256 -Force
+    $m | ConvertTo-Json | Set-Content "$Data\installed.json"
 }
 
 function Install-Exe([string]$Path, [string]$Arguments) {
@@ -98,10 +121,20 @@ function Use-UserHive([scriptblock]$HiveBody) {
     try { & $HiveBody "Registry::$hive" } finally { if (-not $loaded) { [gc]::Collect(); & reg.exe unload $hive 2>&1 | Out-Null } }
 }
 
+# What setup changed, oldest first, for tools\undo.ps1 to put back in reverse.
+function Add-Undo([hashtable]$Entry) {
+    $line = $Entry | ConvertTo-Json -Compress
+    $f = "$Data\undo.jsonl"
+    if (-not ((Test-Path $f) -and (Select-String -Path $f -Pattern $line -SimpleMatch -Quiet))) { Add-Content $f $line }
+}
+
 function Set-Reg([string]$Path, [string]$Name, $Value, [string]$Type = 'DWord') {
     if (-not (Test-Path $Path)) { New-Item $Path -Force | Out-Null }
     $cur = (Get-ItemProperty $Path -Name $Name -ErrorAction SilentlyContinue).$Name
-    if ($null -eq $cur -or "$cur" -ne "$Value") { Set-ItemProperty $Path -Name $Name -Value $Value -Type $Type; Changed }
+    if ($null -ne $cur -and "$cur" -eq "$Value") { return }
+    $kind = if ($null -ne $cur) { "$((Get-Item $Path).GetValueKind($Name))" }
+    Add-Undo @{ reg = $Path -replace '^Registry::HKEY_USERS\\my-console', "Registry::HKEY_USERS\$($User.Sid)"; name = $Name; old = $cur; type = $kind }
+    Set-ItemProperty $Path -Name $Name -Value $Value -Type $Type; Changed
 }
 
 # Copy a file or folder; marks the step changed only when something differed.
@@ -131,28 +164,37 @@ function Build-CSharp([string]$Src, [string]$Out, [string[]]$Refs = @(), [string
     Set-Content $stamp $h; Changed
 }
 
-# A task that starts at the user's sign-in; re-registered when its command changes.
+# A task's description holds a hash of its definition, so any change to it (delay, triggers, limits) re-registers it.
+function Get-TaskHash($Task) {
+    $b = [Text.Encoding]::UTF8.GetBytes(($Task | Export-ScheduledTask))
+    -join ([Security.Cryptography.SHA256]::Create().ComputeHash($b)[0..7] | ForEach-Object { $_.ToString('x2') })
+}
+
+# A task that starts at the user's sign-in.
 function Set-LogonTask([string]$Name, [string]$Exe, [string]$Arguments = '', [int]$DelaySec = 0, [switch]$Highest, [string]$WorkDir = '') {
-    $cur = Get-ScheduledTask -TaskName $Name -ErrorAction SilentlyContinue
-    if ($cur -and $cur.Actions[0].Execute -eq $Exe -and "$($cur.Actions[0].Arguments)" -eq $Arguments) { return }
     $a = New-ScheduledTaskAction -Execute $Exe -Argument ($(if ($Arguments) { $Arguments } else { ' ' })) -WorkingDirectory ($(if ($WorkDir) { $WorkDir } else { Split-Path $Exe }))
     $t = New-ScheduledTaskTrigger -AtLogOn -User $User.Account
     if ($DelaySec) { $t.Delay = "PT$($DelaySec)S" }
     $p = New-ScheduledTaskPrincipal -UserId $User.Account -LogonType Interactive -RunLevel ($(if ($Highest) { 'Highest' } else { 'Limited' }))
     $s = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
-    Register-ScheduledTask -TaskName $Name -Action $a -Trigger $t -Principal $p -Settings $s -Force | Out-Null
+    $task = New-ScheduledTask -Action $a -Trigger $t -Principal $p -Settings $s
+    $h = Get-TaskHash $task
+    if ((Get-ScheduledTask -TaskName $Name -ErrorAction SilentlyContinue).Description -eq $h) { return }
+    $task.Description = $h; Add-Undo @{ task = $Name }
+    Register-ScheduledTask -TaskName $Name -InputObject $task -Force | Out-Null
     Changed
 }
 
 # A SYSTEM task that signed-in users may start (not change), for things launched from Playnite.
 function Set-SystemTask([string]$Name, [string]$Script, [object[]]$Triggers = @(), [int]$Minutes = 10) {
     $arg = "-NoProfile -ExecutionPolicy Bypass -File `"$Script`""
-    $cur = Get-ScheduledTask -TaskName $Name -ErrorAction SilentlyContinue
-    if ($cur -and "$($cur.Actions[0].Arguments)" -eq $arg) { return }
     $a = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $arg -WorkingDirectory (Split-Path $Script)
     $p = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
     $s = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes $Minutes) -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
     $task = if ($Triggers) { New-ScheduledTask -Action $a -Trigger $Triggers -Principal $p -Settings $s } else { New-ScheduledTask -Action $a -Principal $p -Settings $s }
+    $h = Get-TaskHash $task
+    if ((Get-ScheduledTask -TaskName $Name -ErrorAction SilentlyContinue).Description -eq $h) { return }
+    $task.Description = $h; Add-Undo @{ task = $Name }
     $svc = New-Object -ComObject Schedule.Service; $svc.Connect()
     $svc.GetFolder('\').RegisterTask($Name, ($task | Export-ScheduledTask), 6, 'SYSTEM', $null, 5, 'D:(A;;FA;;;SY)(A;;FA;;;BA)(A;;GRGX;;;AU)') | Out-Null
     Changed

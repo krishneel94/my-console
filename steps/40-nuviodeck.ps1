@@ -8,9 +8,11 @@ $patchDir = 'C:\ProgramData\NuvioDeckPatch'
 
 Step 'NuvioDeck' {
     if (-not $Cfg.nuviodeck) { Skip 'off'; return }
-    if (-not (Test-Path "$ndDir\NuvioDeck.exe")) {
+    if (-not (Test-Installed "$ndDir\NuvioDeck.exe" (Get-PinSha $Cfg.nuviodeck_repo))) {
         $a = Get-GitHubAsset $Cfg.nuviodeck_repo '(?i)windows.*\.msi$'
+        Stop-App NuvioDeck
         Install-Exe 'msiexec.exe' "/i `"$(Get-Download $a.Url $a.Name $a.Sha256)`" /qn /norestart"
+        Set-Installed "$ndDir\NuvioDeck.exe" $a.Sha256
         "installed $($a.Version)"
     }
     if ($Restore -and $M.nuviodeck -and $M.nuviodeck.hasAppData) { Copy-Changed "$Snap\NuvioDeck\appdata" "$Roaming\NuvioDeck" }
@@ -40,7 +42,7 @@ Step 'NuvioDeck audio passthrough' {
 Step 'NuvioDeck patch (controller menus, PlayStation icons)' {
     if (-not ($Cfg.nuviodeck -and $Cfg.nuviodeck_patch)) { Skip 'off'; return }
     Copy-Changed "$Root\files\nuviodeck" $patchDir
-    Build-CSharp "$patchDir\keyboard.cs" "$patchDir\keyboard.exe"   # its search boxes open this keyboard
+    Remove-Item "$patchDir\keyboard*" -Recurse -Force -ErrorAction SilentlyContinue   # no longer used
     Protect-Dir $patchDir
     New-Item -ItemType Directory "$patchDir\requests" -Force | Out-Null
     if ($Cfg.controller -eq 'xbox') { if (-not (Test-Path "$patchDir\xbox")) { Set-Content "$patchDir\xbox" '' } } else { Remove-Item "$patchDir\xbox" -ErrorAction SilentlyContinue }

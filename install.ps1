@@ -1,10 +1,11 @@
 # One-line install, in an admin PowerShell:
 #   irm https://raw.githubusercontent.com/krishneel94/my-console/main/install.ps1 | iex
-# Downloads the latest release (or main, before the first release) and runs its setup.
+# Downloads the newest release, checks its signature and runs its setup.
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $repo = 'krishneel94/my-console'
+$key = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKiyqe7k7WddRnYEycaPNECbR87U3djiX6qjPXwUL510'   # same as release_key in defaults.psd1
 $url = "https://raw.githubusercontent.com/$repo/main/install.ps1"
 if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole('Administrators')) {
     Start-Process powershell -Verb RunAs -ArgumentList "-NoProfile -ExecutionPolicy Bypass -NoExit -Command `"irm $url | iex`""
@@ -12,13 +13,18 @@ if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdenti
 }
 $dir = 'C:\ProgramData\my-console\cache'
 New-Item -ItemType Directory $dir -Force | Out-Null
-$r = try { (Invoke-RestMethod "https://api.github.com/repos/$repo/releases?per_page=1" -Headers @{ 'User-Agent' = 'my-console' })[0] } catch { $null }   # newest, pre-releases included
-$a = if ($r) { $r.assets | Where-Object name -like 'my-console-*.zip' | Select-Object -First 1 }
-if ($a) { $zipUrl = $a.browser_download_url; Write-Host "my-console $($r.tag_name)" -ForegroundColor Cyan }
-else { $zipUrl = "https://github.com/$repo/archive/refs/heads/main.zip"; Write-Host 'my-console (main branch, no release yet)' -ForegroundColor Cyan }
+$r = (Invoke-RestMethod "https://api.github.com/repos/$repo/releases?per_page=1" -Headers @{ 'User-Agent' = 'my-console' })[0]   # newest, pre-releases included
+$a = $r.assets | Where-Object name -like 'my-console-*.zip' | Select-Object -First 1
+$s = $r.assets | Where-Object name -eq "$($a.name).sig"
+if (-not ($a -and $s)) { throw "release $($r.tag_name) has no signed zip" }
+Write-Host "my-console $($r.tag_name)" -ForegroundColor Cyan
 $zip = "$dir\install.zip"
-Invoke-WebRequest $zipUrl -OutFile $zip -UseBasicParsing
-if ($a -and $a.digest -and "sha256:$((Get-FileHash $zip -Algorithm SHA256).Hash.ToLower())" -ne $a.digest) { throw 'download checksum mismatch' }
+Invoke-WebRequest $a.browser_download_url -OutFile $zip -UseBasicParsing
+Invoke-WebRequest $s.browser_download_url -OutFile "$zip.sig" -UseBasicParsing
+Set-Content "$dir\signers" "my-console $key" -Encoding Ascii
+Set-Content "$dir\sha" (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower() -NoNewline -Encoding Ascii
+cmd /c "`"$env:WINDIR\System32\OpenSSH\ssh-keygen.exe`" -Y verify -f `"$dir\signers`" -I my-console -n my-console -s `"$zip.sig`" < `"$dir\sha`"" | Out-Null
+if ($LASTEXITCODE) { throw 'the release zip is not signed with the my-console key' }
 Remove-Item "$dir\install" -Recurse -Force -ErrorAction SilentlyContinue
 Expand-Archive $zip "$dir\install" -Force
 $setup = Get-ChildItem "$dir\install" -Recurse -Filter setup.ps1 | Select-Object -First 1

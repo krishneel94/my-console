@@ -28,7 +28,7 @@ Step 'Sign in automatically, no password' {
     Set-Reg 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\PasswordLess\Device' DevicePasswordLessBuildVersion 0
     # no sign-in screen after sleep either: waking goes straight back to Playnite
     if ((powercfg /qh SCHEME_CURRENT SUB_NONE CONSOLELOCK | Select-String 'Current AC') -notmatch '0x00000000$') {
-        powercfg /setacvalueindex SCHEME_CURRENT SUB_NONE CONSOLELOCK 0; powercfg /setactive SCHEME_CURRENT; Changed
+        Exec powercfg /setacvalueindex SCHEME_CURRENT SUB_NONE CONSOLELOCK 0; Exec powercfg /setactive SCHEME_CURRENT; Changed
     }
 }
 
@@ -108,6 +108,9 @@ Step 'Console desktop and startup apps' {
         Set-Reg "$U\Control Panel\Colors" Background '0 0 0' String
         Set-Reg "$U\Control Panel\Desktop" Wallpaper '' String
         Set-Reg "$U\Software\Microsoft\Windows\CurrentVersion\Explorer\Wallpapers" BackgroundType 1
+        foreach ($e in 'DeviceConnect', 'DeviceDisconnect', 'DeviceFail') {   # no Windows chime each time a controller connects or drops
+            Set-Reg "$U\AppEvents\Schemes\Apps\.Default\$e\.Current" '(default)' '' String
+        }
     }
     foreach ($n in $Cfg.startup_disable_common) { & $disable 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder' $n }
     foreach ($pat in $Cfg.startup_disable_tasks) {

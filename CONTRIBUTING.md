@@ -16,8 +16,10 @@ an admin PowerShell to write it back.
 
 ## Releases
 
-Bump `VERSION`, commit and push, then run `GITHUB_TOKEN=... tools/release.sh` from Linux or WSL. It also builds the
-DLLs for NuvioDeck's keyboard fix with Zig. Releases are published as pre-releases until 1.0.
+Bump `VERSION` in a PR. Once it's on main, run `GITHUB_TOKEN=... tools/release.sh` from Linux or WSL. It tags main;
+the Release workflow builds the zip (with the NuvioDeck DLLs, from `tools/build-dlls.sh`) and an attestation, and
+leaves a draft. The script checks the zip matches the tag, signs it with the maintainer's release key and publishes it
+as a pre-release. Installs and updates refuse a zip without a valid signature.
 
 `tools/build-nuviodeck-ps.sh [hintbar|hdrtitle]` rebuilds the NuvioDeck class patches with Kotlin and a JDK from
 Adoptium when a NuvioDeck release changes the files they replace.
