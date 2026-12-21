@@ -56,7 +56,7 @@ It's early and has only run on a few PCs. If something breaks, please [open an i
    one more question.
 4. At the end, setup offers to pair the controller if none is connected: hold Create and PS until the light flashes.
 5. Restart when it asks. If a driver needed the restart, setup finishes by itself afterwards.
-6. Do the one-time steps setup prints at the end (switching on Dolby Atmos, attaching Equalizer APO).
+6. Do the one-time steps setup prints at the end (switching on Dolby Atmos).
 
 On the first sign-in, **Welcome** opens on the TV once: connecting a controller (if none is), the buttons, and signing
 in to YouTube, NuvioDeck, Spotify, Steam and Epic, then your profile in Selene (name, picture, look). ○ twice leaves it. **Utilities > Welcome** opens it again.
@@ -160,7 +160,8 @@ and Game Pass games need a sign-in once, in Playnite's desktop mode.
 
 All of the PC's sound goes out as Dolby Atmos through Windows' "Dolby Atmos for Home Theater", which eARC carries
 to the soundbar. Equalizer APO spreads stereo to the centre, surrounds and sub, so YouTube and Spotify fill the room.
-It stays out of anything that already has its own surround mix.
+It stays out of anything that already has its own surround mix. Some driver updates make Windows re-create the TV's
+output, which drops Equalizer APO; setup, a startup task and the sound watcher attach it again (Equalizer APO attach).
 
 Out of the box the sound favours dialogue. For neutral sound, pick Balanced and Flat in Audio Lab. To send films'
 own Dolby or DTS tracks to the soundbar untouched (Kodi and NuvioDeck), set `"passthrough": true`.

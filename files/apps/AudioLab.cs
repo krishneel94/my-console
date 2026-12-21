@@ -316,7 +316,25 @@ static class Setup
     }
     // ---- stereo upmix (Equalizer APO)
     public static bool EapoInstalled() { return File.Exists(EapoConfig); }
-    public static bool EapoAttached() { using (var k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\EqualizerAPO\Child APOs")) return k != null && k.GetSubKeyNames().Length > 0; }
+    public static bool EapoAttached() { return EapoOnTv() != 0; }
+    // 1: Equalizer APO is on the TV output, 0: the output is there without it (Windows re-created it), -1: no TV output
+    public static int EapoOnTv()
+    {
+        string match; try { match = File.ReadAllText(Path.Combine(Dir, "output.txt")).Trim(); } catch { return -1; }
+        int found = -1;
+        using (var r = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Render"))
+            foreach (var id in r.GetSubKeyNames())
+                using (var k = r.OpenSubKey(id))
+                using (var p = k.OpenSubKey("Properties"))
+                using (var f = k.OpenSubKey("FxProperties"))
+                {
+                    var name = p == null ? null : p.GetValue("{a45c254e-df1c-4efd-8020-67d146a850e0},2") as string;
+                    if (!(k.GetValue("DeviceState") is int) || (int)k.GetValue("DeviceState") != 1 || f == null || name == null || match == "" || name.IndexOf(match, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                    if (!string.Equals(f.GetValue("{d04e05a6-594b-4fb6-a80d-01af5eed7d1d},5") as string, "{EACD2258-FCAC-4FF4-B36D-419E924A6D79}", StringComparison.OrdinalIgnoreCase)) return 0;
+                    found = 1;
+                }
+        return found;
+    }
     public static readonly string[] PresetNames = { "Off", "Balanced", "Clear voices", "Wide" };
     static readonly double[][] Presets = { null, new[] { 0.0, 0, 0 }, new[] { 3.0, -3, -2 }, new[] { -2.0, 3, 0 } };   // centre, surround, sub (dB)
     static readonly string[] Levels = { "center", "surround", "sub" };
@@ -875,11 +893,21 @@ class Lab : Form
     // scene doesn't flip it), and puts the right config back if Audio Lab rewrote it meanwhile.
     static void Watch()
     {
-        var cfg = new FileInfo(@"C:\Program Files\EqualizerAPO\config\config.txt"); DateTime lastSurround = DateTime.MinValue, written = DateTime.MinValue;
+        var cfg = new FileInfo(@"C:\Program Files\EqualizerAPO\config\config.txt"); DateTime lastSurround = DateTime.MinValue, written = DateTime.MinValue, checkedEapo = DateTime.MinValue, attached = DateTime.MinValue;
         while (true)
         {
             try   // the TV's HDMI output comes and goes (TV off at boot, sleep): keep watching through it
             {
+                // a new TV output ID loses Equalizer APO: the SYSTEM task puts it back (at most every 10 minutes)
+                if ((DateTime.Now - checkedEapo).TotalSeconds > 60 && File.Exists(@"C:\Program Files\EqualizerAPO\EqualizerAPO.dll"))
+                {
+                    checkedEapo = DateTime.Now;
+                    if (Setup.EapoOnTv() == 0 && (DateTime.Now - attached).TotalMinutes > 10)
+                    {
+                        attached = DateTime.Now;
+                        Process.Start(new ProcessStartInfo("schtasks.exe", "/run /tn \"Equalizer APO attach\"") { CreateNoWindow = true, UseShellExecute = false });
+                    }
+                }
                 if (Audio.SurroundPlaying()) lastSurround = DateTime.Now;
                 bool surround = (DateTime.Now - lastSurround).TotalSeconds < 30;
                 cfg.Refresh();
