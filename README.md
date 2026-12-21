@@ -194,18 +194,19 @@ Each of these is asked during setup or set in `settings.json`:
 With `game_streaming` on, setup installs Sunshine, which streams the PC's screen to Moonlight on another device. Your
 controller plugged into that device works as a pad on the PC.
 
-1. On the PC, open `https://localhost:47990` once (the browser warns about the certificate; that's expected) and pick a
-   Sunshine username and password.
-2. Install Moonlight on the laptop or phone. At home it finds the PC by itself; pick it and type the PIN it shows into
-   Sunshine's PIN page.
+1. Setup asks for a username and password for Sunshine's web page (or pick them later at `https://localhost:47990`).
+2. Install Moonlight on the laptop or phone. At home it finds the PC by itself. Pick it, then on the same device open
+   `https://<the PC's name or IP>:47990` (the browser warns about the certificate; that's expected), sign in, and type
+   the PIN Moonlight shows on the PIN page.
 3. In Moonlight, **Desktop** streams whatever the TV shows, Playnite included.
 
 Away from home, `tailscale` adds [Tailscale](https://tailscale.com), a private link between your own devices with
-nothing opened on the router. Sign in on the PC (tray icon > Log in) and in the Tailscale app on the laptop with the
-same account, then add the PC in Moonlight by its Tailscale name. If `tailscale ping <pc>` says "via DERP", the link is
+nothing opened on the router. Setup prints a sign-in link for the PC: open it on any device. Sign in to the Tailscale
+app on the laptop with the same account, then add the PC in Moonlight by its Tailscale name. If `tailscale ping <pc>` says "via DERP", the link is
 relayed and slower; turning on UPnP on the home router usually fixes that.
 
-The PC has to be awake. Wake-on-LAN only works from your home network, so for trips set `"sleep": false`, or wake it
+Sunshine streams the TV's screen, so the PC must stay plugged into the TV; a TV in standby is fine. The PC has to be
+awake. Wake-on-LAN only works from your home network, so for trips set `"sleep": false`, or wake it
 from something at home that's always on. Your home upload speed sets the quality: about 20 Mbps is good for 1080p60.
 
 ## Controls

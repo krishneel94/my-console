@@ -31,7 +31,16 @@ Step 'Game streaming (Sunshine, for Moonlight)' {
         Install-Exe 'msiexec.exe' "/i `"$(Get-Download $a.Url $a.Name $a.Sha256)`" /qn /norestart"   # adds its service and firewall rules
         if (-not (Test-Path $exe)) { throw 'Sunshine did not install' }
         Set-Installed $exe $a.Sha256
-        Note 'Game streaming: on this PC open https://localhost:47990 once to pick a Sunshine username and password, then pair Moonlight with the PIN it shows.'
+    }
+    $state = 'C:\Program Files\Sunshine\config\sunshine_state.json'
+    if ((Get-Content $state -Raw -ErrorAction SilentlyContinue) -notmatch '"username"') {   # its web page, where Moonlight pairs
+        $u = if ($Unattended) { '' } else { Read-Host 'Sunshine username for its web page (Enter = pick it later at https://localhost:47990)' }
+        if ($u) {
+            $pw = Read-Host 'Sunshine password (not saved by my-console)' -AsSecureString
+            $plain = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($pw))
+            if ($plain) { & $exe --creds $u $plain | Out-Null; Restart-Service SunshineService -ErrorAction SilentlyContinue; Changed }
+        }
+        else { Note 'Sunshine: open https://localhost:47990 on this PC once to pick its username and password.' }
     }
     if (-not (Get-Service ViGEmBus -ErrorAction SilentlyContinue)) {   # the virtual pad Moonlight's controller drives
         Install-Exe (Get-Download $Cfg.vigembus_url 'ViGEmBus_x64.exe' $Cfg.vigembus_sha256 -Signer 'Nefarius') '/quiet /norestart'
@@ -48,7 +57,10 @@ Step 'Game streaming (Sunshine, for Moonlight)' {
         Install-Exe 'msiexec.exe' "/i `"$msi`" /qn /norestart TS_UNATTENDEDMODE=always TS_NOLAUNCH=1"
         Set-Installed $ts $Cfg.tailscale_sha256
     }
-    if ((& $ts status 2>&1 | Out-String) -match 'Logged out|NeedsLogin') { Note 'Tailscale: sign in once (tray icon > Log in), with the same account as the Tailscale app on your laptop.' }
+    if ((& $ts status 2>&1 | Out-String) -match 'Logged out|NeedsLogin') {   # keeps running with nobody signed in at the PC
+        $url = [regex]::Match((& $ts up --unattended --timeout 10s 2>&1 | Out-String), 'https://login\.tailscale\.com/\S+').Value
+        Note "Tailscale: open $(if ($url) { $url } else { 'the tray icon > Log in' }) on any device and sign in with the account your laptop's Tailscale uses."
+    }
 }
 
 Step 'SSH access (key only)' {
