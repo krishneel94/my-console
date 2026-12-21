@@ -130,9 +130,15 @@ and Game Pass games need a sign-in once, in Playnite's desktop mode.
 
 **Media** has YouTube, NuvioDeck, a Browser (Edge, with the uBlock Origin Lite ad blocker; `"ublock": false` leaves it out), Spotify, Kodi if you have it, and any tiles you add.
 
-In the Browser, a link to a video file (One Pace's episodes, Pixeldrain, `.mkv` or `.mp4`) plays full screen in
-[mpv](https://mpv.io) instead. ✕ pauses, ○ closes it and remembers where you were, □ and △ switch subtitles and
-audio, and the D-pad seeks. The link still counts as visited, so sites that mark watched episodes keep doing so.
+In the Browser, a click on a link to a video file (`.mkv`, `.mp4`, `.webm`, a Pixeldrain file or list) plays it full
+screen in [mpv](https://mpv.io) instead, which also handles files Edge can't play, like `.mkv`. Videos inside web
+pages (YouTube, streaming sites) stay in the browser, and a link that needs a sign-in or doesn't answer as a video
+opens in the browser as before. Ctrl-click or right-click > Save link still downloads.
+
+In mpv, ✕ pauses, ○ closes it and remembers where you were, □ switches subtitles, Create the audio track, and the
+D-pad seeks. A list of videos (a Pixeldrain list, or a link to a whole season or arc) starts at the first one you
+haven't finished; L1/R1 skip between them and △ shows the list. The link still counts as visited, so sites that mark
+watched episodes keep doing so. Pixeldrain's free tier allows about 6 GB a day, in mpv or the browser.
 `"video_links": false` turns this off.
 
 **Utilities** has the tools:

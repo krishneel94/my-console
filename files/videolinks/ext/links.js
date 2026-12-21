@@ -1,7 +1,8 @@
-// A click on a video link (One Pace's episode links, Pixeldrain files, .mkv/.mp4/...) goes to mpv instead of the page.
+// A click on a video link (.mkv/.mp4/..., Pixeldrain files and lists, One Pace's /go/ links) goes to mpv instead of
+// the page. The helper checks the link first and hands it back if it doesn't play, so then the page opens as usual.
 const isVideo = u => u.protocol === 'https:' && (
   (u.hostname === 'onepace.net' && u.pathname.startsWith('/go/')) ||
-  (/^pixeldrain\.(net|com)$/.test(u.hostname) && /^\/(u|api\/file)\/\w+/.test(u.pathname)) ||
+  (/^pixeldrain\.(net|com)$/.test(u.hostname) && /^\/(u|l|api\/file)\/\w+/.test(u.pathname)) ||
   /\.(mkv|mp4|webm|m4v|mov|avi)$/i.test(u.pathname));
 document.addEventListener('click', e => {
   if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.shiftKey || e.altKey || e.metaKey) return;

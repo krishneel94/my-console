@@ -154,7 +154,7 @@ Step 'Voice typing (Handy)' {
 }
 
 Step 'Video links play in mpv' {
-    # The Browser's extension (files\videolinks) sends One Pace episodes, Pixeldrain files and .mkv/.mp4 links to mpv
+    # The Browser's extension (files\videolinks) sends video file links (.mkv/.mp4, Pixeldrain) to mpv
     if (-not $Cfg.video_links) { Skip 'off'; return }
     $mpv = 'C:\ProgramData\mpv'
     if (-not (Test-Installed "$mpv\mpv.exe" (Get-PinSha $Cfg.mpv_repo))) {
@@ -170,10 +170,10 @@ Step 'Video links play in mpv' {
     & icacls "$mpv\watch_later" /grant '*S-1-5-32-545:(OI)(CI)M' /C /Q | Out-Null
     $d = 'C:\ProgramData\VideoLinks'
     Copy-Changed "$Root\files\videolinks\ext" "$d\ext"
-    Build-CSharp "$Root\files\apps\VideoLinks.cs" "$d\VideoLinks.exe" -Target exe
+    Build-CSharp "$Root\files\apps\VideoLinks.cs" "$d\VideoLinks.exe" @('System.Web.Extensions.dll') -Target exe
     $host_ = "$d\host.json"
     $json = [ordered]@{ name = 'com.my_console.video'; description = 'Plays video links in mpv'; path = 'VideoLinks.exe'; type = 'stdio'
-        allowed_origins = @('chrome-extension://bmjcpomefaecfnibfjhlelblbgnhemng/') } | ConvertTo-Json
+        allowed_origins = @('chrome-extension://dcljilcbfgaoneihdnipmlgjglmfdbbk/') } | ConvertTo-Json
     if ((Get-Content $host_ -Raw -ErrorAction SilentlyContinue) -ne $json) { Set-Content $host_ $json -NoNewline; Changed }
     Protect-Dir $d
     Set-Reg 'HKLM:\SOFTWARE\Microsoft\Edge\NativeMessagingHosts\com.my_console.video' '(default)' $host_ String
