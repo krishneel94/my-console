@@ -186,6 +186,27 @@ Each of these is asked during setup or set in `settings.json`:
 - A screensaver that streams a shared Google Photos album (`album_link`). L1+R1 hides a photo for good.
 - Windows Update off (`block_windows_updates`).
 - RustDesk for remote access, or SSH for a separate key-only admin account (`rustdesk`, `ssh_key`).
+- Game streaming to a laptop, phone or handheld with [Moonlight](https://moonlight-stream.org), through
+  [Sunshine](https://github.com/LizardByte/Sunshine) (`game_streaming`). See [Playing away from the TV](#playing-away-from-the-tv).
+
+### Playing away from the TV
+
+With `game_streaming` on, setup installs Sunshine, which streams the PC's screen to Moonlight on another device. Your
+controller plugged into that device works as a pad on the PC.
+
+1. On the PC, open `https://localhost:47990` once (the browser warns about the certificate; that's expected) and pick a
+   Sunshine username and password.
+2. Install Moonlight on the laptop or phone. At home it finds the PC by itself; pick it and type the PIN it shows into
+   Sunshine's PIN page.
+3. In Moonlight, **Desktop** streams whatever the TV shows, Playnite included.
+
+Away from home, `tailscale` adds [Tailscale](https://tailscale.com), a private link between your own devices with
+nothing opened on the router. Sign in on the PC (tray icon > Log in) and in the Tailscale app on the laptop with the
+same account, then add the PC in Moonlight by its Tailscale name. If `tailscale ping <pc>` says "via DERP", the link is
+relayed and slower; turning on UPnP on the home router usually fixes that.
+
+The PC has to be awake. Wake-on-LAN only works from your home network, so for trips set `"sleep": false`, or wake it
+from something at home that's always on. Your home upload speed sets the quality: about 20 Mbps is good for 1080p60.
 
 ## Controls
 
@@ -285,6 +306,8 @@ my-console installs and builds on these projects:
 - [Equalizer APO](https://sourceforge.net/projects/equalizerapo/) by Jonas Thedering
 - [HackBGRT](https://github.com/Metabolix/HackBGRT) by Metabolix, [ViVeTool](https://github.com/thebookisclosed/ViVe)
   by thebookisclosed, and Windows Update Blocker by [Sordum](https://www.sordum.org)
+- [Sunshine](https://github.com/LizardByte/Sunshine) and [Moonlight](https://moonlight-stream.org) by LizardByte and the Moonlight team, with
+  [ViGEmBus](https://github.com/nefarius/ViGEmBus) by Nefarius, and [Tailscale](https://tailscale.com)
 - [RustDesk](https://github.com/rustdesk/rustdesk), [Kodi](https://kodi.tv) and Spotify
 
 Building and releasing are covered in [CONTRIBUTING.md](CONTRIBUTING.md).
