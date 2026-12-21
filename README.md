@@ -130,6 +130,11 @@ and Game Pass games need a sign-in once, in Playnite's desktop mode.
 
 **Media** has YouTube, NuvioDeck, a Browser (Edge, with the uBlock Origin Lite ad blocker; `"ublock": false` leaves it out), Spotify, Kodi if you have it, and any tiles you add.
 
+In the Browser, a link to a video file (One Pace's episodes, Pixeldrain, `.mkv` or `.mp4`) plays full screen in
+[mpv](https://mpv.io) instead. ✕ pauses, ○ closes it and remembers where you were, □ and △ switch subtitles and
+audio, and the D-pad seeks. The link still counts as visited, so sites that mark watched episodes keep doing so.
+`"video_links": false` turns this off.
+
 **Utilities** has the tools:
 
 - **Audio Lab**: a test sound per speaker, a live map of what each app is sending, upmix presets and an equalizer.
@@ -276,7 +281,8 @@ my-console installs and builds on these projects:
 
 - [Playnite](https://github.com/JosefNemec/Playnite) by Josef Nemec, with [Selene](https://github.com/mattxslv/Selene)
   by mattxslv and darklinkpower's [Playnite extensions](https://github.com/darklinkpower/PlayniteExtensionsCollection)
-- [NuvioDeck](https://github.com/kllakm/NuvioDeck) by kllakm, and [mpv](https://mpv.io), its video player
+- [NuvioDeck](https://github.com/kllakm/NuvioDeck) by kllakm, and [mpv](https://mpv.io), its video player and the Browser's
+  (Windows builds by [shinchiro](https://github.com/shinchiro/mpv-winbuild-cmake))
 - [JoyXoff](https://joyxoff.com) by Diego Ferracini
 - [DS4Windows](https://github.com/hbashton/DS4Windows) (hbashton's version 5, with VIIPER), and
   [HidHide](https://github.com/nefarius/HidHide) by Nefarius

@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "my-console video links",
+  "description": "Plays video file links (One Pace, Pixeldrain, .mkv/.mp4) full screen in mpv.",
+  "version": "1.0",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAx/nqWWzrYqcOx8vFd4Qhl33JszOJdkorQhvFo0+EO7ntUuT0Hpy/fhEdP44U3n/0JZtpzcHnixLDd7zmJgvcxu/4tyxwgWbR6ycYUZU8M/ZgQmvjuxQm/iswvfTUr1qN58BVknMfr3U2lsPDABCTSbbutDHJsjRX+P60Tn+2ODpkBZG61dqyXjwJSHf1hnfU+Xd9XtAQH2Qc77qDX8pSHnu09LvfgTBB/5rIJxrvJdJvImGF/oe2WvBDr3ovvmF9gL9fV2viKuqnMEnuhSJ8ewPFRdAmb3xro3yFTL6dv3dtG/1U0ZEvYJdHt07lsRH7sybpTiWi2soV3TsF5IddgwIDAQAB",
+  "permissions": ["nativeMessaging", "history"],
+  "background": { "service_worker": "bg.js" },
+  "content_scripts": [{ "matches": ["https://*/*"], "js": ["links.js"], "run_at": "document_start" }]
+}

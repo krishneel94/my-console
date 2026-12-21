@@ -153,6 +153,32 @@ Step 'Voice typing (Handy)' {
     if ($diff -or $new) { Start-ScheduledTask 'Handy' }
 }
 
+Step 'Video links play in mpv' {
+    # The Browser's extension (files\videolinks) sends One Pace episodes, Pixeldrain files and .mkv/.mp4 links to mpv
+    if (-not $Cfg.video_links) { Skip 'off'; return }
+    $mpv = 'C:\ProgramData\mpv'
+    if (-not (Test-Installed "$mpv\mpv.exe" (Get-PinSha $Cfg.mpv_repo))) {
+        $a = Get-GitHubAsset $Cfg.mpv_repo '^mpv-x86_64-\d{8}-git-[0-9a-f]+\.7z$'
+        Stop-App mpv; New-Item -ItemType Directory $mpv -Force | Out-Null
+        Exec tar -xf (Get-Download $a.Url $a.Name $a.Sha256) -C $mpv
+        if (-not (Test-Path "$mpv\mpv.exe")) { throw 'mpv did not unpack' }
+        Set-Installed "$mpv\mpv.exe" $a.Sha256; Changed
+    }
+    Copy-Changed "$Root\files\mpv" "$mpv\portable_config"
+    Protect-Dir $mpv
+    New-Item -ItemType Directory "$mpv\watch_later" -Force | Out-Null   # where each video stopped, written by mpv as the user
+    & icacls "$mpv\watch_later" /grant '*S-1-5-32-545:(OI)(CI)M' /C /Q | Out-Null
+    $d = 'C:\ProgramData\VideoLinks'
+    Copy-Changed "$Root\files\videolinks\ext" "$d\ext"
+    Build-CSharp "$Root\files\apps\VideoLinks.cs" "$d\VideoLinks.exe" -Target exe
+    $host_ = "$d\host.json"
+    $json = [ordered]@{ name = 'com.my_console.video'; description = 'Plays video links in mpv'; path = 'VideoLinks.exe'; type = 'stdio'
+        allowed_origins = @('chrome-extension://bmjcpomefaecfnibfjhlelblbgnhemng/') } | ConvertTo-Json
+    if ((Get-Content $host_ -Raw -ErrorAction SilentlyContinue) -ne $json) { Set-Content $host_ $json -NoNewline; Changed }
+    Protect-Dir $d
+    Set-Reg 'HKLM:\SOFTWARE\Microsoft\Edge\NativeMessagingHosts\com.my_console.video' '(default)' $host_ String
+}
+
 Step 'Remove Edge Game Assist' {
     # It keeps Edge running in the background, so the YouTube tile's full-screen Edge opens as a normal window behind Playnite
     if (-not $Cfg.remove_edge_game_assist) { Skip 'off'; return }

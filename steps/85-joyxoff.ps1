@@ -13,6 +13,7 @@ Step 'JoyXoff profiles' {
     foreach ($list in "$Root\files\playnite\ConsoleMedia\entries.json", "$Data\media.json") {
         if (Test-Path $list) { foreach ($e in (Get-Content $list -Raw | ConvertFrom-Json) | Where-Object pad) { $profiles["tile $($e.name)"] = @('target process', "path $($e.path)", "name $($e.name)") + $padApp } }
     }
+    if ($Cfg.video_links) { $profiles['mpv'] = @('target process', 'path C:\ProgramData\mpv\mpv.exe', 'name mpv') + $padApp }   # video links read the pad
     $tmp = "$env:TEMP\my-console-joyx"; New-Item -ItemType Directory $tmp -Force | Out-Null
     $jx = { param([string[]]$a) Start-Process $jxExe -ArgumentList $a -Wait -WindowStyle Hidden }
     foreach ($name in $profiles.Keys | Sort-Object) {

@@ -25,6 +25,7 @@
     youtube         = $true       # YouTube's TV interface (VacuumTube), with its own controller support
     spotify_card    = $true       # Spotify: card listing the buttons, and Y / View open the keyboard in its search box
     ublock          = $true       # uBlock Origin Lite in the Browser tile (Edge), from the Edge Add-ons store
+    video_links     = $true       # video file links in the Browser (One Pace, Pixeldrain, .mkv/.mp4) play full screen in mpv
     remove_edge_game_assist = $true   # it keeps Edge running in the background, so YouTube opens behind Playnite
     sound           = $true       # Dolby Atmos for Home Theater + Equalizer APO stereo upmix + Audio Lab
     stereo_upmix    = $true
@@ -69,6 +70,7 @@
     handy_repo       = 'cjpais/Handy'
     handy_model      = 'handy-computer/parakeet-unified-en-0.6b-gguf', 'parakeet-unified-en-0.6b-Q8_0.gguf', '7e948f21b7bdbac698d3318db9d350f1096f3b6c', '4b50b6dd862bf6e346929aaf4f5eaacec003bfa3f56462d6c874b41ef2f38795'   # Hugging Face repo, file, revision, sha256
     rustdesk_repo    = 'rustdesk/rustdesk'
+    mpv_repo         = 'shinchiro/mpv-winbuild-cmake'
     # GitHub release tag and sha256 of the file setup installs. A repo not listed (e.g. your own fork) gets its latest release.
     pinned = @{
         'JosefNemec/Playnite'  = '10.65', '99959aabf2feae11c71b8a4dbd4286f01071ed2a865b02f3c069974acf8244f1'
@@ -78,6 +80,7 @@
         'kllakm/NuvioDeck'     = 'v0.1.38', '70d4aff1ac6189efd2fc38144dc5dceb4a042d6cccf42af28e9de87b4a4b9137'
         'shy1132/VacuumTube'   = 'v2.1.1', 'bb9299b7712a2d1d32c02e1165e3a6776cfa2e80dfa05e098049892decac7b1d'
         'cjpais/Handy'         = 'v0.10.2', '2ba683434110fbda3ea68e244fe2ae2d49fa639b8a2d46790bec67e57c6e280c'
+        'shinchiro/mpv-winbuild-cmake' = '20261208', 'fec0497e6baadcfbda036a3934d40de9b9d1647371e71227102d218ebd3f7c41'
         'rustdesk/rustdesk'    = '1.4.9', 'eaedeb0088e687bf46f7c46a9c6ea5493ce51f3134dfd6acbedb47b5b9136274'
     }
     playnite_addons  = @(   # Selene 1.5.8 (theme + Selene Core), Extra Metadata Loader 1.87, Extra Metadata Tools 2.17
