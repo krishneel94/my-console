@@ -73,9 +73,9 @@ Step 'Equalizer APO stereo upmix' {
     $mine = @('upmix.ini', 'custom.txt', 'room.txt' | Where-Object { (Test-Path "$Data\assets\audiolab\$_") -and -not (Get-Content "C:\ProgramData\AudioLab\$_" -ErrorAction SilentlyContinue) })
     foreach ($f in $mine) { Copy-Item "$Data\assets\audiolab\$f" "C:\ProgramData\AudioLab\$f" -Force; Changed }
     if ($mine) { Start-Process 'C:\ProgramData\AudioLab\AudioLab.exe' '--write-config' -Wait; "your Audio Lab tuning: $($mine -join ', ')" }
-    if (-not (Get-ChildItem 'HKLM:\SOFTWARE\EqualizerAPO\Child APOs' -ErrorAction SilentlyContinue)) {
-        Note "Attach Equalizer APO once: run $eapo\DeviceSelector.exe, tick $($tv.Name), OK, restart."
-    }
+    # Windows re-creates the TV output under a new ID after some driver updates: attach to it again, now and at startup
+    $r = & "$Root\files\apps\eapo-attach.ps1"; if ($r) { Changed; $r }
+    Set-SystemTask 'Equalizer APO attach' "$Root\files\apps\eapo-attach.ps1" @(New-ScheduledTaskTrigger -AtStartup) 5
 }
 
 Step 'Spatial sound' {
