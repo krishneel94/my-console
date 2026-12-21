@@ -22,6 +22,47 @@ Step 'RustDesk remote access' {
     "ID $id"
 }
 
+Step 'Game streaming (Sunshine, for Moonlight)' {
+    # Play from a laptop, phone or handheld with Moonlight; the Desktop app streams whatever is on screen (Playnite)
+    if (-not $Cfg.game_streaming) { Skip 'off'; return }
+    $exe = 'C:\Program Files\Sunshine\sunshine.exe'
+    if (-not (Test-Installed $exe (Get-PinSha $Cfg.sunshine_repo))) {
+        $a = Get-GitHubAsset $Cfg.sunshine_repo '^Sunshine-Windows-AMD64-installer\.msi$'
+        Install-Exe 'msiexec.exe' "/i `"$(Get-Download $a.Url $a.Name $a.Sha256)`" /qn /norestart"   # adds its service and firewall rules
+        if (-not (Test-Path $exe)) { throw 'Sunshine did not install' }
+        Set-Installed $exe $a.Sha256
+    }
+    $state = 'C:\Program Files\Sunshine\config\sunshine_state.json'
+    if ((Get-Content $state -Raw -ErrorAction SilentlyContinue) -notmatch '"username"') {   # its web page, where Moonlight pairs
+        $u = if ($Unattended) { '' } else { Read-Host 'Sunshine username for its web page (Enter = pick it later at https://localhost:47990)' }
+        if ($u) {
+            $pw = Read-Host 'Sunshine password (not saved by my-console)' -AsSecureString
+            $plain = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($pw))
+            if ($plain) { & $exe --creds $u $plain | Out-Null; Restart-Service SunshineService -ErrorAction SilentlyContinue; Changed }
+        }
+        else { Note 'Sunshine: open https://localhost:47990 on this PC once to pick its username and password.' }
+    }
+    if (-not (Get-Service ViGEmBus -ErrorAction SilentlyContinue)) {   # the virtual pad Moonlight's controller drives
+        Install-Exe (Get-Download $Cfg.vigembus_url 'ViGEmBus_x64.exe' $Cfg.vigembus_sha256 -Signer 'Nefarius') '/quiet /norestart'
+        $Run.Reboot = $true
+    }
+    $conf = 'C:\Program Files\Sunshine\config\sunshine.conf'
+    $lines = @(Get-Content $conf -ErrorAction SilentlyContinue | Where-Object { $_ -notmatch '^\s*gamepad_driver\s*=' }) + 'gamepad_driver = vigembus'
+    if ((Get-Content $conf -Raw -ErrorAction SilentlyContinue) -notmatch '(?m)^gamepad_driver = vigembus\s*$') { Set-Content $conf $lines; Restart-Service SunshineService -ErrorAction SilentlyContinue; Changed }
+    if (-not $Cfg.tailscale) { return }
+    # away from home: a private link between your devices, no ports opened on the router
+    $ts = 'C:\Program Files\Tailscale\tailscale.exe'
+    if (-not (Test-Installed $ts $Cfg.tailscale_sha256)) {
+        $msi = Get-Download $Cfg.tailscale_url (Split-Path $Cfg.tailscale_url -Leaf) $Cfg.tailscale_sha256 -Signer 'Tailscale Inc'
+        Install-Exe 'msiexec.exe' "/i `"$msi`" /qn /norestart TS_UNATTENDEDMODE=always TS_NOLAUNCH=1"
+        Set-Installed $ts $Cfg.tailscale_sha256
+    }
+    if ((& $ts status 2>&1 | Out-String) -match 'Logged out|NeedsLogin') {   # keeps running with nobody signed in at the PC
+        $url = [regex]::Match((& $ts up --unattended --timeout 10s 2>&1 | Out-String), 'https://login\.tailscale\.com/\S+').Value
+        Note "Tailscale: open $(if ($url) { $url } else { 'the tray icon > Log in' }) on any device and sign in with the account your laptop's Tailscale uses."
+    }
+}
+
 Step 'SSH access (key only)' {
     if (-not $Cfg.ssh_key) { Skip 'off'; return }
     if ((Get-WindowsCapability -Online -Name 'OpenSSH.Server*').State -ne 'Installed') { Add-WindowsCapability -Online -Name 'OpenSSH.Server~~~~0.0.1.0' | Out-Null; Changed }
