@@ -153,6 +153,61 @@ Step 'Voice typing (Handy)' {
     if ($diff -or $new) { Start-ScheduledTask 'Handy' }
 }
 
+Step 'Firefox (the Browser)' {
+    # Firefox ESR: open source, policies work on any PC, and it can run our own extension without a Mozilla account
+    if (-not $Cfg.firefox) { Skip 'off'; return }
+    $dir = 'C:\Program Files\Mozilla Firefox'
+    if (-not (Test-Path "$dir\firefox.exe")) {   # it updates itself after this
+        $msi = Get-Download 'https://download.mozilla.org/?product=firefox-esr-msi-latest-ssl&os=win64&lang=en-US' 'FirefoxESR.msi' -Signer 'Mozilla Corporation'
+        Install-Exe 'msiexec.exe' "/i `"$msi`" /qn /norestart DESKTOP_SHORTCUT=false TASKBAR_SHORTCUT=false REGISTER_DEFAULT_AGENT=false"   # the agent hung the install once
+    }
+    if ((Get-Content "$dir\defaults\pref\channel-prefs.js" -Raw -ErrorAction SilentlyContinue) -notmatch '"esr"') { Note 'Firefox here is not ESR, so the video links extension will not load. Uninstall Firefox and run setup again for ESR.' }
+    # ESR honors this pref (release Firefox does not): our extension installs without Mozilla signing it
+    $prefs = @{ "$dir\defaults\pref\autoconfig.js" = "pref(`"general.config.filename`", `"my-console.cfg`");`npref(`"general.config.obscure_value`", 0);`n"
+              "$dir\my-console.cfg" = "// my-console`nlockPref(`"xpinstall.signatures.required`", false);`n" }
+    foreach ($f in $prefs.Keys) { if ((Get-Content $f -Raw -ErrorAction SilentlyContinue) -ne $prefs[$f]) { Set-Content $f $prefs[$f] -NoNewline; Changed } }
+    $ext = [ordered]@{}
+    if ($Cfg.ublock) { $ext['uBlock0@raymondhill.net'] = [ordered]@{ installation_mode = 'normal_installed'; install_url = 'https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi' } }
+    if ($Cfg.video_links) { $ext['video-links@my-console'] = [ordered]@{ installation_mode = 'force_installed'; install_url = 'file:///C:/ProgramData/VideoLinks/video-links.xpi' } }
+    $pol = [ordered]@{ policies = [ordered]@{
+        DontCheckDefaultBrowser = $true; DisableDefaultBrowserAgent = $true; DisableTelemetry = $true; SkipTermsOfUse = $true; OverrideFirstRunPage = ''; OverridePostUpdatePage = ''
+        UserMessaging = [ordered]@{ SkipOnboarding = $true; MoreFromMozilla = $false; ExtensionRecommendations = $false; FeatureRecommendations = $false }
+        ExtensionSettings = $ext } } | ConvertTo-Json -Depth 5
+    $f = "$dir\distribution\policies.json"
+    if ((Get-Content $f -Raw -ErrorAction SilentlyContinue) -ne $pol) { New-Item -ItemType Directory (Split-Path $f) -Force | Out-Null; Set-Content $f $pol -NoNewline; Changed }
+}
+
+Step 'Video links play in mpv' {
+    # The Browser's extension (files\videolinks) sends video file links (.mkv/.mp4, Pixeldrain) to mpv
+    if (-not ($Cfg.video_links -and $Cfg.firefox)) { Skip 'off'; return }
+    $mpv = 'C:\ProgramData\mpv'
+    if (-not (Test-Installed "$mpv\mpv.exe" (Get-PinSha $Cfg.mpv_repo))) {
+        $a = Get-GitHubAsset $Cfg.mpv_repo '^mpv-x86_64-\d{8}-git-[0-9a-f]+\.7z$'
+        Stop-App mpv; New-Item -ItemType Directory $mpv -Force | Out-Null
+        Exec tar -xf (Get-Download $a.Url $a.Name $a.Sha256) -C $mpv
+        if (-not (Test-Path "$mpv\mpv.exe")) { throw 'mpv did not unpack' }
+        Set-Installed "$mpv\mpv.exe" $a.Sha256; Changed
+    }
+    Copy-Changed "$Root\files\mpv" "$mpv\portable_config"
+    Protect-Dir $mpv
+    New-Item -ItemType Directory "$mpv\watch_later" -Force | Out-Null   # where each video stopped, written by mpv as the user
+    & icacls "$mpv\watch_later" /grant '*S-1-5-32-545:(OI)(CI)M' /C /Q | Out-Null
+    $d = 'C:\ProgramData\VideoLinks'
+    Build-CSharp "$Root\files\apps\VideoLinks.cs" "$d\VideoLinks.exe" @('System.Web.Extensions.dll') -Target exe
+    $host_ = "$d\host.json"   # Firefox's native messaging host: only our extension may start VideoLinks.exe
+    $json = [ordered]@{ name = 'com.my_console.video'; description = 'Plays video links in mpv'; path = "$d\VideoLinks.exe"; type = 'stdio'
+        allowed_extensions = @('video-links@my-console') } | ConvertTo-Json
+    if ((Get-Content $host_ -Raw -ErrorAction SilentlyContinue) -ne $json) { Set-Content $host_ $json -NoNewline; Changed }
+    $xpi = "$d\video-links.xpi"; $src = "$Root\files\videolinks\ext"   # Firefox installs it by policy; bump "version" in the manifest after a change
+    $h = (Get-ChildItem $src -File | Sort-Object Name | ForEach-Object { Get-Sha256 $_.FullName }) -join ''
+    if (-not (Test-Path $xpi) -or (Get-Content "$xpi.sha256" -Raw -ErrorAction SilentlyContinue) -ne $h) {
+        Remove-Item $xpi -Force -ErrorAction SilentlyContinue; Add-Type -AssemblyName System.IO.Compression.FileSystem
+        [IO.Compression.ZipFile]::CreateFromDirectory($src, $xpi); Set-Content "$xpi.sha256" $h -NoNewline; Changed
+    }
+    Protect-Dir $d
+    Set-Reg 'HKLM:\SOFTWARE\Mozilla\NativeMessagingHosts\com.my_console.video' '(default)' $host_ String
+}
+
 Step 'Remove Edge Game Assist' {
     # It keeps Edge running in the background, so the YouTube tile's full-screen Edge opens as a normal window behind Playnite
     if (-not $Cfg.remove_edge_game_assist) { Skip 'off'; return }

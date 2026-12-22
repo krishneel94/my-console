@@ -1,0 +1,37 @@
+{
+  "manifest_version": 2,
+  "name": "my-console video links",
+  "description": "Plays video file links (.mkv/.mp4, Pixeldrain) full screen in mpv.",
+  "version": "1.1",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "video-links@my-console",
+      "strict_min_version": "128.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
+    }
+  },
+  "permissions": [
+    "nativeMessaging",
+    "history"
+  ],
+  "background": {
+    "scripts": [
+      "bg.js"
+    ]
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*/*"
+      ],
+      "js": [
+        "links.js"
+      ],
+      "run_at": "document_start"
+    }
+  ]
+}

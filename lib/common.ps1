@@ -142,7 +142,7 @@ function Copy-Changed([string]$Src, [string]$Dest) {
     if (Test-Path $Src -PathType Container) {
         & robocopy $Src $Dest /E /R:1 /W:1 /NP /NJH /NJS /NFL /NDL | Out-Null
         if ($LASTEXITCODE -ge 8) { throw "copy $Src failed ($LASTEXITCODE)" }
-        if ($LASTEXITCODE -band 3) { Changed }
+        if ($LASTEXITCODE -band 1) { Changed }   # 2 only means the copy has files of its own
         return
     }
     if (-not (Test-Path $Dest) -or (Get-Sha256 $Src) -ne (Get-Sha256 $Dest)) {
