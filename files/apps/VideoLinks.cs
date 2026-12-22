@@ -5,7 +5,6 @@
 // extension opens the link in the browser as usual.
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Net;
 using System.Runtime.InteropServices;
@@ -19,6 +18,12 @@ static class VideoLinks
     const string Watched = @"C:\ProgramData\mpv\watch_later\watched.txt";   // written by portable_config\scripts\watched.lua
 
     [DllImport("user32.dll")] static extern bool AllowSetForegroundWindow(int pid);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern bool CreateProcess(string app, StringBuilder cmd, IntPtr pa, IntPtr ta, bool inherit, uint flags, IntPtr env, string dir, ref StartupInfo si, out ProcessInfo pi);
+    [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    struct StartupInfo { public int cb; public string reserved, desktop, title; public int x, y, w, h, xChars, yChars, fill, flags; public short show, reserved2; public IntPtr reserved3, stdIn, stdOut, stdErr; }
+    struct ProcessInfo { public IntPtr process, thread; public int pid, tid; }
 
     static int Main()
     {
@@ -109,10 +114,15 @@ static class VideoLinks
         catch { return false; }
     }
 
+    // Firefox ends everything in the helper's job when it answers, so mpv breaks away from that job
     static bool Start(string args)
     {
         AllowSetForegroundWindow(-1);   // mpv comes to the front over the browser
-        Process.Start(new ProcessStartInfo(Mpv, args) { UseShellExecute = false });
+        var si = new StartupInfo { cb = Marshal.SizeOf(typeof(StartupInfo)) }; ProcessInfo pi;
+        if (!CreateProcess(Mpv, new StringBuilder("\"" + Mpv + "\" " + args), IntPtr.Zero, IntPtr.Zero, false, 0x01000000, IntPtr.Zero, null, ref si, out pi)
+            && !CreateProcess(Mpv, new StringBuilder("\"" + Mpv + "\" " + args), IntPtr.Zero, IntPtr.Zero, false, 0, IntPtr.Zero, null, ref si, out pi))   // a job that allows no breakaway
+            return false;
+        CloseHandle(pi.process); CloseHandle(pi.thread);
         return true;
     }
 

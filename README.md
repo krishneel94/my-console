@@ -128,7 +128,7 @@ and Game Pass games need a sign-in once, in Playnite's desktop mode.
   <tr><td><img src="docs/playnite-profiles.jpg" alt="Selene's profile picker"></td><td><img src="docs/playnite-collection.jpg" alt="The library grid"></td></tr>
 </table>
 
-**Media** has YouTube, NuvioDeck, a Browser ([Firefox](https://www.firefox.com), with the [uBlock Origin](https://github.com/gorhill/uBlock) ad blocker; `"ublock": false` leaves it out, `"firefox": false` skips the Browser tile), Spotify, Kodi if you have it, and any tiles you add.
+**Media** has YouTube, NuvioDeck, a Browser ([Firefox ESR](https://www.firefox.com/browsers/enterprise/), the long-support Firefox, with the [uBlock Origin](https://github.com/gorhill/uBlock) ad blocker; `"ublock": false` leaves it out, `"firefox": false` skips the Browser tile), Spotify, Kodi if you have it, and any tiles you add.
 
 In the Browser, a click on a link to a video file (`.mkv`, `.mp4`, `.webm`, a Pixeldrain file or list) plays it full
 screen in [mpv](https://mpv.io) instead, which also plays files browsers can't, like `.mkv`. Videos inside web
