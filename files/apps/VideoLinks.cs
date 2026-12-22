@@ -1,4 +1,4 @@
-// VideoLinks: Edge's native messaging host for the "my-console video links" extension. It gets one video link and
+// VideoLinks: Firefox's native messaging host for the "my-console video links" extension. It gets one video link and
 // starts mpv full screen on it. Pixeldrain pages resolve to the file, a Pixeldrain list opens as a playlist at the
 // first video not yet watched, and One Pace's /go/ links resolve to the Pixeldrain file or list they point at.
 // Only https links that answer as video without the browser's cookies; anything else answers ok=false and the
@@ -111,7 +111,7 @@ static class VideoLinks
 
     static bool Start(string args)
     {
-        AllowSetForegroundWindow(-1);   // mpv comes to the front over Edge
+        AllowSetForegroundWindow(-1);   // mpv comes to the front over the browser
         Process.Start(new ProcessStartInfo(Mpv, args) { UseShellExecute = false });
         return true;
     }

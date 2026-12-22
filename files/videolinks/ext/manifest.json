@@ -1,10 +1,37 @@
 {
-  "manifest_version": 3,
+  "manifest_version": 2,
   "name": "my-console video links",
-  "description": "Plays video file links (One Pace, Pixeldrain, .mkv/.mp4) full screen in mpv.",
-  "version": "1.0",
-  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAr6YuIN7rLrwISIOx8WVFm3cPt3qYQkJKFgHkgs/VVw7rFfBgIfCxLkpsckD983KH6dMQP63CJpH9dU3+bWIKb5Ucz7FtcTJQJEhCLj9gc5VS+yBOSjlHvshr/q2ZszdCALH4bRFACEBnY2q+K1vhU4jN0NadOZ08/SNrfejfg1Qw+dR6xGWaXkSloC6DFnua1ze8NN4XQyHL17v5Mo0VGPqnkfZGs9BjXa+vzvXd3cHnltKgLBGOI1n/6z5/YjdEXIRJPnQ2zxE6hyEF0euDNlT8MN5ScozNeHltKrtq/fnbhK722NGtauuNcY+CK6R9B33F9MxrsZkAY6WSMpPstQIDAQAB",
-  "permissions": ["nativeMessaging", "history"],
-  "background": { "service_worker": "bg.js" },
-  "content_scripts": [{ "matches": ["https://*/*"], "js": ["links.js"], "run_at": "document_start" }]
+  "description": "Plays video file links (.mkv/.mp4, Pixeldrain) full screen in mpv.",
+  "version": "1.1",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "video-links@my-console",
+      "strict_min_version": "128.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
+    }
+  },
+  "permissions": [
+    "nativeMessaging",
+    "history"
+  ],
+  "background": {
+    "scripts": [
+      "bg.js"
+    ]
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*/*"
+      ],
+      "js": [
+        "links.js"
+      ],
+      "run_at": "document_start"
+    }
+  ]
 }

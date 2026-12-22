@@ -153,9 +153,28 @@ Step 'Voice typing (Handy)' {
     if ($diff -or $new) { Start-ScheduledTask 'Handy' }
 }
 
+Step 'Firefox (the Browser)' {
+    # Open source, and its policies work on any PC: uBlock Origin and the video links extension install without developer mode
+    if (-not $Cfg.firefox) { Skip 'off'; return }
+    $dir = 'C:\Program Files\Mozilla Firefox'
+    if (-not (Test-Path "$dir\firefox.exe")) {   # it updates itself after this
+        $msi = Get-Download 'https://download.mozilla.org/?product=firefox-msi-latest-ssl&os=win64&lang=en-US' 'Firefox.msi' -Signer 'Mozilla Corporation'
+        Install-Exe 'msiexec.exe' "/i `"$msi`" /qn /norestart DESKTOP_SHORTCUT=false TASKBAR_SHORTCUT=false"
+    }
+    $ext = [ordered]@{}
+    if ($Cfg.ublock) { $ext['uBlock0@raymondhill.net'] = [ordered]@{ installation_mode = 'normal_installed'; install_url = 'https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi' } }
+    if ($Cfg.video_links) { $ext['video-links@my-console'] = [ordered]@{ installation_mode = 'force_installed'; install_url = 'file:///C:/ProgramData/VideoLinks/video-links.xpi' } }
+    $pol = [ordered]@{ policies = [ordered]@{
+        DontCheckDefaultBrowser = $true; DisableTelemetry = $true; OverrideFirstRunPage = ''; OverridePostUpdatePage = ''
+        UserMessaging = [ordered]@{ SkipOnboarding = $true; MoreFromMozilla = $false; ExtensionRecommendations = $false; FeatureRecommendations = $false }
+        ExtensionSettings = $ext } } | ConvertTo-Json -Depth 5
+    $f = "$dir\distribution\policies.json"
+    if ((Get-Content $f -Raw -ErrorAction SilentlyContinue) -ne $pol) { New-Item -ItemType Directory (Split-Path $f) -Force | Out-Null; Set-Content $f $pol -NoNewline; Changed }
+}
+
 Step 'Video links play in mpv' {
     # The Browser's extension (files\videolinks) sends video file links (.mkv/.mp4, Pixeldrain) to mpv
-    if (-not $Cfg.video_links) { Skip 'off'; return }
+    if (-not ($Cfg.video_links -and $Cfg.firefox)) { Skip 'off'; return }
     $mpv = 'C:\ProgramData\mpv'
     if (-not (Test-Installed "$mpv\mpv.exe" (Get-PinSha $Cfg.mpv_repo))) {
         $a = Get-GitHubAsset $Cfg.mpv_repo '^mpv-x86_64-\d{8}-git-[0-9a-f]+\.7z$'
@@ -169,14 +188,14 @@ Step 'Video links play in mpv' {
     New-Item -ItemType Directory "$mpv\watch_later" -Force | Out-Null   # where each video stopped, written by mpv as the user
     & icacls "$mpv\watch_later" /grant '*S-1-5-32-545:(OI)(CI)M' /C /Q | Out-Null
     $d = 'C:\ProgramData\VideoLinks'
-    Copy-Changed "$Root\files\videolinks\ext" "$d\ext"
     Build-CSharp "$Root\files\apps\VideoLinks.cs" "$d\VideoLinks.exe" @('System.Web.Extensions.dll') -Target exe
-    $host_ = "$d\host.json"
-    $json = [ordered]@{ name = 'com.my_console.video'; description = 'Plays video links in mpv'; path = 'VideoLinks.exe'; type = 'stdio'
-        allowed_origins = @('chrome-extension://dcljilcbfgaoneihdnipmlgjglmfdbbk/') } | ConvertTo-Json
+    $host_ = "$d\host.json"   # Firefox's native messaging host: only our extension may start VideoLinks.exe
+    $json = [ordered]@{ name = 'com.my_console.video'; description = 'Plays video links in mpv'; path = "$d\VideoLinks.exe"; type = 'stdio'
+        allowed_extensions = @('video-links@my-console') } | ConvertTo-Json
     if ((Get-Content $host_ -Raw -ErrorAction SilentlyContinue) -ne $json) { Set-Content $host_ $json -NoNewline; Changed }
+    Copy-Changed "$Root\files\videolinks\video-links.xpi" "$d\video-links.xpi"   # signed by Mozilla (tools\sign-ext.sh); Firefox installs it by policy
     Protect-Dir $d
-    Set-Reg 'HKLM:\SOFTWARE\Microsoft\Edge\NativeMessagingHosts\com.my_console.video' '(default)' $host_ String
+    Set-Reg 'HKLM:\SOFTWARE\Mozilla\NativeMessagingHosts\com.my_console.video' '(default)' $host_ String
 }
 
 Step 'Remove Edge Game Assist' {

@@ -128,10 +128,10 @@ and Game Pass games need a sign-in once, in Playnite's desktop mode.
   <tr><td><img src="docs/playnite-profiles.jpg" alt="Selene's profile picker"></td><td><img src="docs/playnite-collection.jpg" alt="The library grid"></td></tr>
 </table>
 
-**Media** has YouTube, NuvioDeck, a Browser (Edge, with the uBlock Origin Lite ad blocker; `"ublock": false` leaves it out), Spotify, Kodi if you have it, and any tiles you add.
+**Media** has YouTube, NuvioDeck, a Browser ([Firefox](https://www.firefox.com), with the [uBlock Origin](https://github.com/gorhill/uBlock) ad blocker; `"ublock": false` leaves it out, `"firefox": false` skips the Browser tile), Spotify, Kodi if you have it, and any tiles you add.
 
 In the Browser, a click on a link to a video file (`.mkv`, `.mp4`, `.webm`, a Pixeldrain file or list) plays it full
-screen in [mpv](https://mpv.io) instead, which also handles files Edge can't play, like `.mkv`. Videos inside web
+screen in [mpv](https://mpv.io) instead, which also plays files browsers can't, like `.mkv`. Videos inside web
 pages (YouTube, streaming sites) stay in the browser, and a link that needs a sign-in or doesn't answer as a video
 opens in the browser as before. Ctrl-click or right-click > Save link still downloads.
 
@@ -287,6 +287,7 @@ my-console installs and builds on these projects:
 
 - [Playnite](https://github.com/JosefNemec/Playnite) by Josef Nemec, with [Selene](https://github.com/mattxslv/Selene)
   by mattxslv and darklinkpower's [Playnite extensions](https://github.com/darklinkpower/PlayniteExtensionsCollection)
+- [Firefox](https://www.firefox.com) by Mozilla and [uBlock Origin](https://github.com/gorhill/uBlock) by Raymond Hill
 - [NuvioDeck](https://github.com/kllakm/NuvioDeck) by kllakm, and [mpv](https://mpv.io), its video player and the Browser's
   (Windows builds by [shinchiro](https://github.com/shinchiro/mpv-winbuild-cmake))
 - [JoyXoff](https://joyxoff.com) by Diego Ferracini

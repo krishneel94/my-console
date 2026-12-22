@@ -24,8 +24,9 @@
     voice_typing    = $true       # Handy: offline speech to text for the on-screen keyboard's voice key (R3)
     youtube         = $true       # YouTube's TV interface (VacuumTube), with its own controller support
     spotify_card    = $true       # Spotify: card listing the buttons, and Y / View open the keyboard in its search box
-    ublock          = $true       # uBlock Origin Lite in the Browser tile (Edge), from the Edge Add-ons store
-    video_links     = $true       # video file links in the Browser (.mkv/.mp4, Pixeldrain) play full screen in mpv
+    firefox         = $true       # Firefox is the Browser tile (open source; Edge stays for tiles that ask for it)
+    ublock          = $true       # uBlock Origin in Firefox, uBlock Origin Lite in Edge
+    video_links     = $true       # video file links in the Browser (.mkv/.mp4, Pixeldrain) play full screen in mpv (needs firefox)
     remove_edge_game_assist = $true   # it keeps Edge running in the background, so YouTube opens behind Playnite
     sound           = $true       # Dolby Atmos for Home Theater + Equalizer APO stereo upmix + Audio Lab
     stereo_upmix    = $true
