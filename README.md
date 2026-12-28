@@ -106,6 +106,9 @@ Apps already on the PC are left as they are.
 
 - The PC sleeps after 30 minutes without use and wakes with Wake-on-LAN. A film playing or a download keeps it awake,
   and the 30 minutes count from when that ends.
+- With `"tv_mac"` set to the TV's MAC address, the PC turns the TV on whenever it starts or wakes (not when a timer
+  wakes it for updates). The TV needs its network power-on setting: Samsung "Power On with Mobile", LG "Turn on via
+  Wi-Fi", Sony "Remote start". The MAC is in the TV's network status screen or your router's device list.
 
 **Files and tasks**
 
