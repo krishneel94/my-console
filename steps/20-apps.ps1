@@ -164,7 +164,7 @@ Step 'Firefox (the Browser)' {
     if ((Get-Content "$dir\defaults\pref\channel-prefs.js" -Raw -ErrorAction SilentlyContinue) -notmatch '"esr"') { Note 'Firefox here is not ESR, so the video links extension will not load. Uninstall Firefox and run setup again for ESR.' }
     # ESR honors this pref (release Firefox does not): our extension installs without Mozilla signing it
     $prefs = @{ "$dir\defaults\pref\autoconfig.js" = "pref(`"general.config.filename`", `"my-console.cfg`");`npref(`"general.config.obscure_value`", 0);`n"
-              "$dir\my-console.cfg" = "// my-console`nlockPref(`"xpinstall.signatures.required`", false);`n" }
+              "$dir\my-console.cfg" = "// my-console`nlockPref(`"xpinstall.signatures.required`", false);`nlockPref(`"browser.launcherProcess.enabled`", false);`n" }   # no launcher, so Playnite tracks the window it started
     foreach ($f in $prefs.Keys) { if ((Get-Content $f -Raw -ErrorAction SilentlyContinue) -ne $prefs[$f]) { Set-Content $f $prefs[$f] -NoNewline; Changed } }
     $ext = [ordered]@{}
     if ($Cfg.ublock) { $ext['uBlock0@raymondhill.net'] = [ordered]@{ installation_mode = 'normal_installed'; install_url = 'https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi' } }
