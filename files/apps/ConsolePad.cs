@@ -10,7 +10,7 @@ using System.Drawing;
 using System.Threading;
 using System.Windows.Forms;
 
-// On-screen keyboard for the controller, in any app: L3+Start opens it over the app in front (JoyXoff's own keyboard
+// On-screen keyboard for the controller, in any app: L3+Start opens it over the app in front (Start alone in a browser) (JoyXoff's own keyboard
 // stays on L3+X, for the sign-in screen and admin prompts this one can't reach). It types into the app's own box like
 // a real keyboard. The keyboard holds focus, so JoyXoff switches to its empty profile (files\joyxoff\console-keyboard.txt)
 // and leaves the pad to it, and it hands focus back to the app for each key press.
@@ -50,6 +50,12 @@ class Keyboard : Form
         BackColor = Color.FromArgb(24, 24, 24); StartPosition = FormStartPosition.Manual;
         var sc = Screen.PrimaryScreen.Bounds; Width = sc.Width * 55 / 100; Height = Width * 28 / 100;
         Location = new Point(sc.X + (sc.Width - Width) / 2, sc.Bottom - Height - sc.Height / 20);
+    }
+    // at the bottom, or at the top when the text box (at height y) would be under it
+    public void Place(int y)
+    {
+        var sc = Screen.PrimaryScreen.Bounds; int bottom = sc.Bottom - Height - sc.Height / 20;
+        Top = y > bottom - sc.Height / 20 ? sc.Top + sc.Height / 20 : bottom;
     }
     protected override CreateParams CreateParams { get { var p = base.CreateParams; p.ExStyle |= 0x80 | 0x8; return p; } }   // tool window, topmost
     public int Cols(int row) { return row < Rows.Length ? Rows[row].Length : Specials.Length; }
@@ -392,6 +398,20 @@ public static class ConsolePad
     [DllImport("user32.dll")] static extern IntPtr CallNextHookEx(IntPtr h, int code, IntPtr w, IntPtr l);
     [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
     [DllImport("kernel32.dll")] static extern IntPtr GetModuleHandle(string name);
+    [DllImport("user32.dll")] static extern bool UnhookWindowsHookEx(IntPtr h);
+    [StructLayout(LayoutKind.Sequential)] struct GUITHREADINFO { public int cb, flags; public IntPtr active, focus, capture, menu, move, caret; public RECT rc; }
+    [DllImport("user32.dll")] static extern bool GetGUIThreadInfo(uint thread, ref GUITHREADINFO info);
+    [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr h, ref Point p);
+    // where the text box is: the app's text cursor if Windows knows it, else the pointer, which just clicked the box
+    static int TextY(IntPtr w)
+    {
+        uint pid; var g = new GUITHREADINFO { cb = Marshal.SizeOf(typeof(GUITHREADINFO)) };
+        if (GetGUIThreadInfo(GetWindowThreadProcessId(w, out pid), ref g) && g.caret != IntPtr.Zero)
+        {
+            var p = new Point(0, g.rc.Bottom); if (ClientToScreen(g.caret, ref p)) return p.Y;
+        }
+        return Cursor.Position.Y;
+    }
 
     // Apps that swallow Alt+F4 (VacuumTube's TV interface takes every key) but close when asked:
     // the controller's close button (Alt+F4) still closes them.
@@ -484,7 +504,7 @@ public static class ConsolePad
         bool spotifyCard = Array.IndexOf(args, "--spotify") >= 0, wantCard = false, spotify = false;
         var kb = new Keyboard();
         var card = new Card(); card.CreateControl(); var badge = new BatteryBadge(); badge.CreateControl(); bool playnite = false; DateTime nextAsk = DateTime.MinValue, badgeUntil = DateTime.MinValue;
-        altF4Hook = OnKey; SetWindowsHookEx(13, altF4Hook, GetModuleHandle(null), 0);   // WH_KEYBOARD_LL
+        altF4Hook = OnKey; IntPtr hook = SetWindowsHookEx(13, altF4Hook, GetModuleHandle(null), 0);   // WH_KEYBOARD_LL
         IntPtr target = IntPtr.Zero; var pending = new List<KeyValuePair<Action, bool>>(); ushort last = 0, held = 0; DateTime repeat = DateTime.MaxValue, nextPoke = DateTime.MinValue; int frame = 0;
         DateTime listenUntil = DateTime.MinValue;   // Handy listening (it doesn't stop by itself)
         var toast = new Toast(); toast.CreateControl(); int pads = -1, toastSlot = -1; DateTime toastUntil = DateTime.MinValue, nextDriveSay = DateTime.MinValue; var lowSaid = new HashSet<int>();
@@ -500,6 +520,8 @@ public static class ConsolePad
             if (frame++ % 30 == 0)
             {
                 if (frame % 120 == 1) HideTaskbars();
+                // Windows drops a keyboard hook that once answered too slowly (the PC busy), without a word, and PS goes dead
+                if (frame % 3600 == 1 && !psHeld) { UnhookWindowsHookEx(hook); hook = SetWindowsHookEx(13, altF4Hook, GetModuleHandle(null), 0); }
                 if (kb.Visible && GetForegroundWindow() != kb.Handle) kb.Hide();   // another app came to the front
                 bool was = spotify; spotify = spotifyCard && InFront("Spotify");
                 if (spotify && !was) wantCard = true;
@@ -562,7 +584,8 @@ public static class ConsolePad
             guideWas = guide;
             if (!kb.Visible)
             {
-                bool open = (down & START) != 0 && (b & L3) != 0;
+                // Start alone in a browser too: its JoyXoff profile leaves Start free, and Enter is on the keyboard
+                bool open = (down & START) != 0 && ((b & L3) != 0 || InFront("msedge") || InFront("firefox"));
                 bool r3 = (down & R3) != 0 && (b & L3) == 0;
                 if (listenUntil > DateTime.MinValue && (r3 || DateTime.Now > listenUntil)) { Voice(); listenUntil = DateTime.MinValue; }
                 else if (r3 && InFront("NuvioDeck") && Voice()) listenUntil = DateTime.Now.AddSeconds(60);   // its own keyboard has no voice key
@@ -574,7 +597,7 @@ public static class ConsolePad
                 if (open && InFront("kodi")) open = false;   // Kodi has its own keyboard and reads the pad itself
                 if (open)
                 {
-                    target = GetForegroundWindow(); kb.Reset(); held = 0; pending.Clear();
+                    target = GetForegroundWindow(); kb.Reset(); kb.Place(TextY(target)); held = 0; pending.Clear();
                     kb.Show(); Front(kb.Handle); spotify = false;
                 }
                 continue;

@@ -208,8 +208,8 @@ Buttons are named the PlayStation way. On an Xbox pad, ✕ is A, ○ is B, □ i
 | Where | Controls |
 |---|---|
 | Playnite | □ starts a tile, ✕ opens its details, △ searches, ○ goes back. |
-| Any app | JoyXoff: left stick moves the pointer, ✕ clicks, ○ goes back. |
-| Any app | L3+Options opens the on-screen keyboard (except in Kodi, which has its own). It types straight into the app's text box, so you can fix what's already there: ✕ types, □ is Backspace, △ adds a space, L1/R1 move the cursor, L2 is Shift (twice for Caps Lock), R2 switches to symbols, Options presses Enter and closes it, ○ closes it. The bottom row also has Tab and Paste. R3 (or the voice key) closes it and starts voice typing: talk, then press R3 again and your words are typed into the box. It runs offline with [Handy](https://github.com/cjpais/Handy) and needs a microphone, such as the pad's. L3+□ opens JoyXoff's keyboard, which also works on the sign-in screen. |
+| Any app | JoyXoff: left stick moves the pointer, ✕ clicks, □ right-clicks, the right stick scrolls, ○ goes back. |
+| Any app | L3+Options opens the on-screen keyboard (except in Kodi, which has its own); in the browser Options alone does. It opens at the top when the text box is low on the screen. It types straight into the app's text box, so you can fix what's already there: ✕ types, □ is Backspace, △ adds a space, L1/R1 move the cursor, L2 is Shift (twice for Caps Lock), R2 switches to symbols, Options presses Enter and closes it, ○ closes it. The bottom row also has Tab and Paste. R3 (or the voice key) closes it and starts voice typing: talk, then press R3 again and your words are typed into the box. It runs offline with [Handy](https://github.com/cjpais/Handy) and needs a microphone, such as the pad's. L3+□ opens JoyXoff's keyboard, which also works on the sign-in screen. |
 | NuvioDeck | △ searches. In the player, □ opens audio tracks and △ opens subtitles. |
 | YouTube | VacuumTube reads the controller itself. Mute (Alt+F4) closes it. |
 | Kodi | ✕ selects, ○ goes back. During a video, □ opens the menu for audio and subtitles. |
