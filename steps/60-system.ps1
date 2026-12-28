@@ -69,6 +69,11 @@ Step 'Sleep and Wake-on-LAN' {
     if ($macs) { "Wake-on-LAN: $($macs -join ', ')" }
 }
 
+Step 'SmartScreen for downloaded apps' {
+    if ($Cfg.smartscreen) { Skip 'on (Windows default)'; return }
+    Set-Reg 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer' SmartScreenEnabled 'Off' 'String'   # still a switch in Windows Security
+}
+
 Step 'TV turns on with the PC' {
     if (-not $Cfg.tv_mac) { Skip 'no tv_mac'; return }
     if ($Cfg.tv_mac -notmatch '^([0-9A-Fa-f]{2}[:-]?){5}[0-9A-Fa-f]{2}$') { throw "tv_mac '$($Cfg.tv_mac)' is not a MAC address" }

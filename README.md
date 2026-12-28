@@ -199,6 +199,7 @@ Each of these is asked during setup or set in `settings.json`:
 - A boot intro and your own boot logo (`intro`, `boot_logo`).
 - A screensaver that streams a shared Google Photos album (`album_link`). L1+R1 hides a photo for good.
 - Windows Update off (`block_windows_updates`).
+- No "Windows protected your PC" screen before unsigned downloads run (`"smartscreen": false`). Defender still scans them.
 - RustDesk for remote access, or SSH for a separate key-only admin account (`rustdesk`, `ssh_key`).
 
 ## Controls
