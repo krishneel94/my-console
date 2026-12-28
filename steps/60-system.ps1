@@ -69,6 +69,19 @@ Step 'Sleep and Wake-on-LAN' {
     if ($macs) { "Wake-on-LAN: $($macs -join ', ')" }
 }
 
+Step 'TV turns on with the PC' {
+    if (-not $Cfg.tv_mac) { Skip 'no tv_mac'; return }
+    if ($Cfg.tv_mac -notmatch '^([0-9A-Fa-f]{2}[:-]?){5}[0-9A-Fa-f]{2}$') { throw "tv_mac '$($Cfg.tv_mac)' is not a MAC address" }
+    $d = 'C:\ProgramData\TvWake'
+    Protect-Dir $d
+    Copy-Changed "$Root\files\apps\tv-wake.ps1" "$d\tv-wake.ps1"
+    if ((Get-Content "$d\tv-mac.txt" -Raw -ErrorAction SilentlyContinue) -ne $Cfg.tv_mac) { Set-Content "$d\tv-mac.txt" $Cfg.tv_mac -NoNewline; Changed }
+    $resume = New-CimInstance -CimClass (Get-CimClass -Namespace Root/Microsoft/Windows/TaskScheduler -ClassName MSFT_TaskEventTrigger) -ClientOnly
+    $resume.Enabled = $true
+    $resume.Subscription = '<QueryList><Query Id="0" Path="System"><Select Path="System">*[System[Provider[@Name=''Microsoft-Windows-Power-Troubleshooter''] and EventID=1]]</Select></Query></QueryList>'
+    Set-SystemTask 'TV Wake' "$d\tv-wake.ps1" @((New-ScheduledTaskTrigger -AtStartup), $resume) 2
+}
+
 Step 'Boot logo (HackBGRT)' {
     if (-not ($Cfg.boot_logo -and (Test-Path "$Data\assets\bootlogo.png"))) { Skip 'no boot logo'; return }
     $d = 'C:\ProgramData\HackBGRT'
