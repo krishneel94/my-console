@@ -39,6 +39,7 @@
     sleep           = $true
     sleep_minutes   = 30
     display_off_minutes = 0       # 0 = never; Windows stops the photo screensaver when the display turns off
+    smartscreen     = $true       # $false: no "Windows protected your PC" screen before unsigned downloads run (Defender still scans them)
     tv_mac          = ''          # the TV's MAC address: the PC turns the TV on when it starts or wakes (see README)
     block_windows_updates = $false  # asked on the first run
     xbox_mode       = $true       # Windows' Xbox mode via ViVeTool (build 26200.8457+)

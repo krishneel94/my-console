@@ -3,7 +3,7 @@ path C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe
 name Microsoft Edge
 Back = raw 35
 mod+Back = nothing (repeat)
-Start = key Return
+Start = nothing (repeat)
 mod+Start = nothing (repeat)
 A = click
 B = key BrowserBack (tap)
