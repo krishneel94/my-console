@@ -160,6 +160,7 @@ watched episodes keep doing so. Pixeldrain's free tier allows about 6 GB a day, 
 - **Drives**: each drive's health, life left, temperature, bad sectors and free space, from a check that runs at
   startup and every day (`C:\ProgramData\Drives\history.csv` keeps every reading). When a drive starts failing,
   wears out or fills up, a card says so the next time you're back in Playnite, once a day, never over a video.
+- **Task Manager** and **PowerShell**, a command prompt.
 - **NuvioDeck Patch**, **Update my-console** and **Welcome**.
 
 ![The Utilities tab](docs/playnite-utilities.jpg)

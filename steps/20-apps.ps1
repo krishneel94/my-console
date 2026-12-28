@@ -22,6 +22,8 @@ Step 'Helpers (pointer auto-hide, Audio Lab, Bluetooth, Power, Add game, Display
     Build-CSharp "$Root\files\apps\Display.cs" 'C:\ProgramData\Display\Display.exe' $wpf
     $c = 'C:\ProgramData\AudioLab\controller.txt'   # Audio Lab names the buttons as printed on this pad
     if ((Get-Content $c -ErrorAction SilentlyContinue) -ne $Cfg.controller) { Set-Content $c $Cfg.controller; Changed }
+    Protect-Dir 'C:\ProgramData\Front'   # starts Task Manager and PowerShell for their tiles, in front
+    Build-CSharp "$Root\files\apps\Front.cs" 'C:\ProgramData\Front\Front.exe'
     Build-CSharp "$Root\files\apps\AlbumScreensaver.cs" 'C:\ProgramData\AlbumScreensaver\AlbumScreensaver.scr' ($forms + 'System.Web.Extensions.dll')
     Set-LogonTask 'Nuvio Cursor Hide' 'C:\ProgramData\NuvioCursorHide\NuvioCursorHide.exe' '3000'
 }
