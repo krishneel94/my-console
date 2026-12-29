@@ -81,8 +81,8 @@ function Sync-Console()
             $need = if ($e.requires) { [Environment]::ExpandEnvironmentVariables($e.requires) } else { $exe }
             if (-not (Test-Path $need)) { continue }
             $game = $db.Games | Where-Object { $_.Name -eq $e.name } | Select-Object -First 1
-            if (-not $game -and $e.row -eq 'Games') {   # renamed in games.json: the game that starts the same program takes the new name
-                $game = $db.Games | Where-Object { @($_.GameActions | Where-Object { $_.IsPlayAction -and $_.Path -eq $exe }).Count } | Select-Object -First 1
+            if (-not $game) {   # renamed: the tile that starts the same program (and, outside Games, with the same arguments) takes the new name
+                $game = $db.Games | Where-Object { -not $byName.Contains($_.Name) -and @($_.GameActions | Where-Object { $_.IsPlayAction -and $_.Path -eq $exe -and ($e.row -eq 'Games' -or "$($_.Arguments)" -eq $args_) }).Count } | Select-Object -First 1
                 if ($game) { $__logger.Info("ConsoleMedia: '$($game.Name)' is now '$($e.name)'"); $game.Name = $e.name; $game.SortingName = $null; $db.Games.Update($game) }
             }
             if (-not $game) {
