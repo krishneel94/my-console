@@ -444,8 +444,8 @@ static class Volume
             var v = Get(); var none = Guid.Empty; float now; v.GetMasterVolumeLevelScalar(out now);
             var a = how.Split(' '); int step = n ?? (a.Length > 1 ? int.Parse(a[1]) : 10), pct = (int)Math.Round(now * 100);
             if (a[0] == "mute" || a[0] == "unmute") { v.SetMute(a[0] == "mute", ref none); return a[0] == "mute" ? 0 : pct; }
-            step = Math.Min(Math.Abs(step), 20);   // "a lot" stays bearable
-            pct = a[0] == "set" ? (n ?? pct) : a[0] == "up" ? pct + step : pct - step; pct = Math.Max(0, Math.Min(100, pct));
+            step = Math.Min(Math.Abs(step), 20);   // "a lot" stays bearable; "set" goes no higher than 80
+            pct = a[0] == "set" ? Math.Min(n ?? pct, Math.Max(pct, 80)) : a[0] == "up" ? pct + step : pct - step; pct = Math.Max(0, Math.Min(100, pct));
             v.SetMasterVolumeLevelScalar(pct / 100f, ref none); v.SetMute(false, ref none); return pct;
         }
         catch { return -1; }
