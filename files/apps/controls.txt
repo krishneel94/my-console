@@ -13,6 +13,14 @@ Y | Search (subtitles in the player)
 X | Audio tracks (in the player)
 B | Back
 
+[NuvioCodeineXO] Nuvio
+A | Select
+B | Back
+L3 Start | Keyboard (for search)
+X | Play / pause (in the player)
+LB RB | Back / forward 10 s (in the player)
+Start | Menu
+
 [mpv] Video
 A | Pause
 D-pad | Seek (left/right 10 s, up/down 1 min)
