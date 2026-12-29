@@ -12,6 +12,7 @@ Step 'Sound tools' {
     Protect-Dir (Split-Path $surround)
     Build-CSharp "$Root\files\apps\Surround.cs" $surround -Target exe -Extra '/platform:x64'
     Copy-Changed "$Root\files\apps\synctest.mp4" 'C:\ProgramData\AudioLab\synctest.mp4'
+    Copy-Changed "$Root\files\apps\spatial-sound.ps1" 'C:\ProgramData\AudioLab\spatial-sound.ps1'   # Audio Lab: Dolby Atmos back on a re-created TV output
 }
 
 Step 'TV / soundbar output' {

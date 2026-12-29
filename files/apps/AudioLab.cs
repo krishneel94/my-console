@@ -315,6 +315,18 @@ static class Setup
         }
         catch (Exception e) { return "could not set the output: " + e.Message; }
     }
+    // Puts back the TV output's spatial sound, layout, format and default role when Windows has re-created it (Surround.exe
+    // keep). The stored spatial value alone doesn't start the Dolby encoder: Settings has to pick it, so spatial-sound.ps1
+    // does that (Settings shows for a few seconds). True when something was put back.
+    public static bool KeepTv()
+    {
+        var p = Process.Start(new ProcessStartInfo(Path.Combine(Keeper, "Surround.exe"), "keep \"" + TvMatch() + "\"") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true });
+        var o = p.StandardOutput.ReadToEnd(); p.WaitForExit(15000);
+        if (o.IndexOf("put back", StringComparison.Ordinal) < 0) return false;
+        int at = o.IndexOf("spatial: ", StringComparison.Ordinal);
+        if (at >= 0) Process.Start(new ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File \"" + Path.Combine(Dir, "spatial-sound.ps1") + "\" \"" + o.Substring(at + 9).Trim() + "\"") { UseShellExecute = false, CreateNoWindow = true }).WaitForExit(60000);
+        return true;
+    }
     // ---- stereo upmix (Equalizer APO)
     public static bool EapoInstalled() { return File.Exists(EapoConfig); }
     public static bool EapoAttached() { return EapoOnTv() != 0; }
@@ -899,10 +911,13 @@ class Lab : Form
         {
             try   // the TV's HDMI output comes and goes (TV off at boot, sleep): keep watching through it
             {
-                // a new TV output ID loses Equalizer APO: the SYSTEM task puts it back (at most every 10 minutes)
-                if ((DateTime.Now - checkedEapo).TotalSeconds > 60 && File.Exists(@"C:\Program Files\EqualizerAPO\EqualizerAPO.dll"))
+                // a new TV output ID loses its spatial sound, layout and format (Surround.exe keep puts them back) and
+                // Equalizer APO (the SYSTEM task puts it back, at most every 10 minutes)
+                if ((DateTime.Now - checkedEapo).TotalSeconds > 60)
                 {
                     checkedEapo = DateTime.Now;
+                    try { if (Setup.KeepTv()) written = DateTime.MinValue; } catch { }   // rewrite the config so Equalizer APO loads it for the new layout
+                    if (File.Exists(@"C:\Program Files\EqualizerAPO\EqualizerAPO.dll"))
                     if (Setup.EapoOnTv() == 0 && (DateTime.Now - attached).TotalMinutes > 10)
                     {
                         attached = DateTime.Now;
