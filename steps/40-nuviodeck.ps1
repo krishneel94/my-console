@@ -52,3 +52,17 @@ Step 'NuvioDeck patch (controller menus, PlayStation icons)' {
     if ($o -notmatch 'already patched') { Changed }
     $o
 }
+
+# NuvioCodeineXO isn't installed by setup (a Nuvio Desktop fork some prefer); when it's there, the same kind of patch
+Step 'NuvioCodeineXO patch (player buttons, PlayStation icons)' {
+    $dir = 'C:\ProgramData\CodeinePatch'
+    if (-not ($Cfg.codeine_patch -and (Test-Path "$Local\Programs\NuvioCodeineXO\app"))) { Skip 'off or not installed'; return }
+    Copy-Changed "$Root\files\codeine" $dir
+    Protect-Dir $dir
+    New-Item -ItemType Directory "$dir\requests" -Force | Out-Null
+    if ($Cfg.controller -eq 'xbox') { if (-not (Test-Path "$dir\xbox")) { Set-Content "$dir\xbox" '' } } else { Remove-Item "$dir\xbox" -ErrorAction SilentlyContinue }
+    Set-SystemTask 'Nuvio Patch' "$dir\patch.ps1" @((New-ScheduledTaskTrigger -AtStartup), (New-ScheduledTaskTrigger -Daily -At 4am))
+    $o = (& powershell -NoProfile -ExecutionPolicy Bypass -File "$dir\patch.ps1") -join ' '
+    if ($o -notmatch 'already patched') { Changed }
+    $o
+}

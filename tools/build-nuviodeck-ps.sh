@@ -4,8 +4,10 @@
 # HDR Manager, NativePlayerController.kt) or files/nuviodeck/focus/ (D-pad focus when a screen's remembered item is gone,
 # ControllerFocusEngine.kt). Rerun when a NuvioDeck release changes that file; bump
 # ND_TAG/ND_COMMIT/ND_JAR_SHA256/KOTLIN_* first.
+# The codeine-* names build the same kind of patch for NuvioCodeineXO into files/codeine/ (files/codeine/patch.ps1):
+# codeine-pad (player buttons, DesktopGamepadRemoteBridge.kt) and codeine-hintbar (PlayStation glyphs).
 #
-#   tools/build-nuviodeck-ps.sh [hintbar|hdrtitle|focus]   # default hintbar; base jars from NUVIODECK_HOST
+#   tools/build-nuviodeck-ps.sh [hintbar|hdrtitle|focus|codeine-pad|codeine-hintbar]   # default hintbar; base jars from NUVIODECK_HOST
 #   NUVIODECK_HOST=admin@192.168.1.80 ./build-nuviodeck-ps.sh
 #   NUVIODECK_APP_DIR=/path/to/NuvioDeck/app ./build-nuviodeck-ps.sh   # a local copy of the app\ folder
 #
@@ -29,15 +31,27 @@ ND_JAR_SHA256=84f78828a6240f8dd3e0f04a32d67e869f277e4343a2fa579b9bf1c01978a05b  
 KOTLIN_VERSION=2.4.10
 KOTLIN_SHA256=473dd66c7a3ef4b182065b3da670466c1bf2773a9dbb0ed8b33a39fe9d4f876d
 NAME=${1:-hintbar}
+APP=nuviodeck; GIT_URL=https://github.com/kllakm/NuvioDeck.git
+APP_DIR_WIN='C:\Program Files\NuvioDeck\app'; ORIGINAL_WIN='C:\ProgramData\ControllerSetup\nuviodeck-original'
+if [ "${NAME#codeine-}" != "$NAME" ]; then
+  APP=codeine; GIT_URL=https://github.com/codeineXO/NuvioCodeineXO.git
+  ND_TAG=v6.2.3
+  ND_COMMIT=0e78f2c55c9391d5830f56792c428d9a8c2e0737
+  ND_JAR_SHA256=6d2a7b274fa6e0cc9d8d0e552d21e855db617aa7d7a470db82b13d62ff0e2c1c   # composeApp-desktop jar in the v6.2.3 installer
+  APP_DIR_WIN='%LOCALAPPDATA%\Programs\NuvioCodeineXO\app'; ORIGINAL_WIN='C:\ProgramData\CodeinePatch\backup'
+fi
 case $NAME in
   hintbar)  SRC_FILE=composeApp/src/commonMain/kotlin/com/nuvio/app/controller/ControllerHintToolbar.kt ;;
   hdrtitle) SRC_FILE=composeApp/src/desktopMain/kotlin/com/nuvio/app/features/player/desktop/NativePlayerController.kt ;;
   focus)    SRC_FILE=composeApp/src/commonMain/kotlin/com/nuvio/app/controller/ControllerFocusEngine.kt ;;
-  *) echo "usage: $0 [hintbar|hdrtitle|focus]" >&2; exit 1 ;;
+  codeine-pad)     SRC_FILE=composeApp/src/desktopMain/kotlin/com/nuvio/app/controller/DesktopGamepadRemoteBridge.kt ;;
+  codeine-hintbar) SRC_FILE=composeApp/src/commonMain/kotlin/com/nuvio/app/controller/ControllerHintToolbar.kt ;;
+  *) echo "usage: $0 [hintbar|hdrtitle|focus|codeine-pad|codeine-hintbar]" >&2; exit 1 ;;
 esac
-PATCH=$repo/files/nuviodeck/$NAME.patch
+OUT_NAME=${NAME#codeine-}
+PATCH=$repo/files/$APP/$OUT_NAME.patch
 OUT_DIR=$repo/files/build
-WORK=$OUT_DIR/nuviodeck-ps-work
+WORK=$OUT_DIR/$APP-ps-work
 mkdir -p "$WORK"
 
 say() { echo "==> $*"; }
@@ -73,8 +87,8 @@ fi
 # ---- NuvioDeck source at the tag (sparse: just the file we patch + the Compose stability config)
 SRC=$WORK/src
 if [ ! -d "$SRC/.git" ]; then
-  say "Fetching NuvioDeck $ND_TAG source"
-  git clone -q --filter=blob:none --no-checkout --depth 1 --branch "$ND_TAG" https://github.com/kllakm/NuvioDeck.git "$SRC"
+  say "Fetching $APP $ND_TAG source"
+  git clone -q --filter=blob:none --no-checkout --depth 1 --branch "$ND_TAG" "$GIT_URL" "$SRC"
 fi
 git -C "$SRC" sparse-checkout set --no-cone "/$SRC_FILE" /composeApp/compose_stability_config.conf
 git -C "$SRC" checkout -q -f "$ND_TAG"
@@ -90,12 +104,12 @@ elif [ ! -f "$BASE/.complete" ]; then
   [ -n "$host" ] || die "set NUVIODECK_HOST=user@pc (a PC with NuvioDeck $ND_TAG) or NUVIODECK_APP_DIR"
   say "Copying NuvioDeck $ND_TAG jars from $host"
   rm -rf "$BASE"; mkdir -p "$BASE"
-  ssh -o BatchMode=yes "$host" 'cd /d "C:\Program Files\NuvioDeck\app" && tar -cf - *.jar' | tar -xf - -C "$BASE"
+  ssh -o BatchMode=yes "$host" "cd /d \"$APP_DIR_WIN\" && tar -cf - *.jar" | tar -xf - -C "$BASE"
   # If that PC already runs the patched jar, use the untouched original it backed up.
   appjar=$(cd "$BASE" && ls composeApp-desktop-*.jar)
   if ! echo "$ND_JAR_SHA256  $BASE/$appjar" | sha256sum -c --quiet 2>/dev/null; then
-    say "Installed $appjar is not the stock one; using the backup in nuviodeck-original"
-    ssh -o BatchMode=yes "$host" "cd /d C:\\ProgramData\\ControllerSetup\\nuviodeck-original && tar -cf - $appjar" | tar -xf - -C "$BASE"
+    say "Installed $appjar is not the stock one; using the backup in $ORIGINAL_WIN"
+    ssh -o BatchMode=yes "$host" "cd /d $ORIGINAL_WIN && tar -cf - $appjar" | tar -xf - -C "$BASE"
   fi
   touch "$BASE/.complete"
 fi
@@ -148,8 +162,8 @@ git -C "$SRC" apply "$PATCH"
 compile "$WORK/classes-ps"
 git -C "$SRC" checkout -q -f "$ND_TAG"
 
-say "Writing files/nuviodeck/$NAME"
-python3 -I - "$WORK/classes-stock" "$WORK/classes-ps" "$repo/files/nuviodeck" "$NAME" "$BASE/$appjar" <<'EOF'
+say "Writing files/$APP/$OUT_NAME"
+python3 -I - "$WORK/classes-stock" "$WORK/classes-ps" "$repo/files/$APP" "$OUT_NAME" "$BASE/$appjar" <<'EOF'
 import hashlib, os, shutil, sys, zipfile
 stock, new, dest, name, jar = sys.argv[1:6]
 z = zipfile.ZipFile(jar)
