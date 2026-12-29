@@ -503,14 +503,14 @@ static class Listener
 // The command in what was heard, only right after "hey console" (the TV talks too): "controls", "hide", "open\t<tile>" or null
 static class Intent
 {
-    static readonly string[] Wake = { "console", "consul", "counsel", "consoles" }, Before = { "hey", "hi", "ok", "okay", "a", "the" };
+    static readonly string[] Wake = { "console", "consul", "counsel", "consoles", "council", "councils", "cancel", "consol" }, Before = { "hey", "hi", "ok", "okay", "a", "the", "so", "yo" };
     static readonly string[] OpenVerbs = { "open", "launch", "start", "play", "run", "put" };
     static readonly string[] Controls = { "controls", "control", "buttons", "button", "controller", "help" };
     public static string Parse(string text, IEnumerable<string> tiles)
     {
         var w = text.ToLowerInvariant().Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).ToList();
         int at = -1;
-        for (int i = 0; i < Math.Min(3, w.Count) && at < 0; i++) if (Wake.Contains(w[i]) && (i == 0 || Before.Contains(w[i - 1]))) at = i;
+        for (int i = 0; i < Math.Min(3, w.Count) && at < 0; i++) if ((Wake.Contains(w[i]) || Sound(Squash(w[i])) == "knsl") && (i == 0 || Before.Contains(w[i - 1]))) at = i;   // "council", "cancel": what the model often hears
         if (at < 0) return null;
         var cmd = w.Skip(at + 1).ToList();
         if (cmd.Count == 0) return null;
