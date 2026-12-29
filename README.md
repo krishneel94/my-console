@@ -255,15 +255,34 @@ Buttons are named the PlayStation way. On an Xbox pad, ✕ is A, ○ is B, □ i
 
 When a pad connects, drops or runs low on battery, a small card says so at the top right, without Windows' chime.
 
-Forgot what a button does? Turn on voice commands (asked in setup's extras, or `"voice_commands": true`), then say
-**"hey console, show me the controls"** (or "what do the buttons do", "how do I use this") and a card lists the
-buttons for the app in front; any button or "hey console, hide the controls" closes it. **"Hey console, open
-YouTube"** starts a tile by its name. **"Hey console, close this"** closes the app in front, like the close button. It
-listens on the pad's mic for the word "console" with [Vosk](https://alphacephei.com/vosk/) (small and cheap enough to
-run all the time, about 120 MB), then Parakeet, the same model as voice typing, writes down the phrase. It acts only
-when the phrase starts with "hey console"; everything runs on this PC and nothing is saved or sent anywhere. The pad's
-mic stays on while it listens, so the battery runs down a little faster; it's off unless you turn it on. The card's
-text is in [controls.txt](files/apps/controls.txt).
+### Voice commands
+
+Turn on voice commands (asked in setup's extras, or `"voice_commands": true`) and talk to the pad: **"hey console,
+pause"**, "turn it up", "volume 30", "skip forward 30 seconds", "next episode", "subtitles", "open YouTube", "switch
+to Spotify", "close YouTube", "go home", "search for The Office", "what time is it", "battery". **"Hey console, what
+can I say"** shows the commands that work in the app in front, and **"show me the controls"** shows its buttons; any
+button or "hide" closes the card. Each command shows a line at the top right with what it heard and did, or "didn't
+catch that". For 8 seconds after a command you can say the next one without "hey console".
+
+- **Typing by voice:** "hey console, type hello there" types those words into the box that has focus. "Hey console,
+  start typing" (or "dictate") starts voice typing, like R3, and it stops when you stop talking.
+- **Volume** is Windows' own, so it works in every app; it moves 10 at a time, 20 for "a lot".
+- **Sleep** waits 5 seconds, so "cancel" or any button stops it. **Shut down** and **restart** always ask first:
+  press ✕ or say "console, yes" within 10 seconds, otherwise nothing happens.
+- **The TV's own remote** ("turn off the TV") isn't set up yet: it needs pairing at the TV once.
+- A few Hindi and Hinglish phrases ("awaaz kam karo", "YouTube kholo", "band karo") are in too. The speech model only
+  writes English, so they work when it hears them as those words.
+
+It listens on the pad's mic for the word "console" with [Vosk](https://alphacephei.com/vosk/) (small and cheap enough
+to run all the time, about 120 MB), then Parakeet, the same model as voice typing, writes down the phrase. It acts
+only when the phrase starts with "hey console" and matches a command; everything runs on this PC and nothing is saved
+or sent anywhere. The pad's mic stays on while it listens, so the battery runs down a little faster; it's off unless
+you turn it on.
+
+The commands are in [commands.txt](files/apps/commands.txt): what people say, and what that does in each app (keys,
+media keys, volume, opening a tile, and so on). The format is explained at the top. To add your own or change one, put
+lines in the same format in `C:\ProgramData\my-console\commands.txt`; they win over the shipped ones and count right
+away. The controls card's text is in [controls.txt](files/apps/controls.txt).
 
 With an Xbox pad (`"controller": "xbox"`), setup skips DS4Windows and HidHide. Everything else works through XInput,
 except the PlayStation row above and the battery badge.

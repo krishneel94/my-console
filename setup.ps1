@@ -76,7 +76,7 @@ if (-not $Unattended -and ($Configure -or -not $saved)) {
         Ask rustdesk 'Install RustDesk for remote access?' -YesNo
         Ask game_streaming 'Stream games to a laptop or phone with Moonlight (Sunshine)?' -YesNo
         if ($Cfg.game_streaming) { Ask tailscale 'Also away from home, through Tailscale (free account)?' -YesNo }
-        Ask voice_commands 'Voice commands ("hey console, show me the controls")? The pad''s mic stays on, offline only' -YesNo
+        Ask voice_commands 'Voice commands ("hey console, pause", "open YouTube", "what can I say")? The pad''s mic stays on, offline only' -YesNo
         Ask ssh_key 'SSH from another computer: paste a public key or its file path (blank = no SSH)'
         if ($Cfg.ssh_key -and (Test-Path $Cfg.ssh_key)) { $Cfg.ssh_key = (Get-Content $Cfg.ssh_key -Raw).Trim() }
         Ask snapshot 'Snapshot (captured.tgz) with your own Playnite library and profiles'

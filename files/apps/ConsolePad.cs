@@ -21,8 +21,9 @@ using System.Windows.Forms;
 // With --spotify it also shows Spotify's button card, and Y or View in Spotify opens the keyboard in its search box.
 // PS (DS4Windows sends it as F24, a key nothing else uses, so Windows' own Guide handling stays out of it) shows the open apps: Left/Right (D-pad or
 // stick) pick one, PS again or A switches, B cancels. Holding PS, picking and letting go also switches.
-// With --listen it hears "hey console, ..." on the pad's mic: "show me the controls" shows what the buttons do in the app in
-// front, "open <tile>" starts a Playnite tile, "close" closes the app in front.
+// With --listen it hears "hey console, ..." on the pad's mic and does what commands.txt next to it says (and your own
+// lines in my-console\commands.txt): pause, volume, open a tile, close, type, what can I say, and so on. For 8 s after
+// a command the next one works without "hey console".
 class Keyboard : Form
 {
     static readonly string[] Letters = { "1234567890", "qwertyuiop", "asdfghjkl'", "zxcvbnm,.-" };
@@ -264,7 +265,7 @@ class Switcher : Overlay
     [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool QueryFullProcessImageName(IntPtr p, int flags, StringBuilder s, ref int n);
     protected override CreateParams CreateParams { get { var p = base.CreateParams; p.ExStyle &= ~0x08000000; return p; } }   // unlike the other overlays, it can take focus
-    public class App { public IntPtr Window; public string Title; public Bitmap Icon; public bool Top; }
+    public class App { public IntPtr Window; public string Title, Name = ""; public Bitmap Icon; public bool Top; }
     public List<App> Apps = new List<App>(); public int Sel;
     public Switcher() { var sc = Screen.PrimaryScreen.Bounds; Width = sc.Width * 84 / 100; Height = sc.Height * 30 / 100; Location = new Point(sc.Left + (sc.Width - Width) / 2, sc.Top + (sc.Height - Height) / 2); }
     // Top-level windows a person would switch to, in Windows' front-to-back order
@@ -279,9 +280,9 @@ class Switcher : Overlay
             if (DwmGetWindowAttribute(h, 14, out cloaked, 4) == 0 && cloaked != 0) return true;   // hidden by Windows (other desktops, suspended apps)
             GetWindowText(h, t, 256); GetWindowThreadProcessId(h, out pid);
             if (t.Length == 0 || pid == me || t.ToString() == "Program Manager") return true;
-            Bitmap icon = null; var path = new StringBuilder(1024); int n = path.Capacity; IntPtr p = OpenProcess(0x1000, false, pid);
-            if (p != IntPtr.Zero) { if (QueryFullProcessImageName(p, 0, path, ref n)) try { using (var i = System.Drawing.Icon.ExtractAssociatedIcon(path.ToString())) icon = i.ToBitmap(); } catch { } CloseHandle(p); }
-            Apps.Add(new App { Window = h, Title = t.ToString(), Icon = icon, Top = (ex & 0x8) != 0 });
+            Bitmap icon = null; var path = new StringBuilder(1024); int n = path.Capacity; IntPtr p = OpenProcess(0x1000, false, pid); string name = "";
+            if (p != IntPtr.Zero) { if (QueryFullProcessImageName(p, 0, path, ref n)) try { name = Path.GetFileNameWithoutExtension(path.ToString()); using (var i = System.Drawing.Icon.ExtractAssociatedIcon(path.ToString())) icon = i.ToBitmap(); } catch { } CloseHandle(p); }
+            Apps.Add(new App { Window = h, Title = t.ToString(), Name = name, Icon = icon, Top = (ex & 0x8) != 0 });
             return true;
         }, IntPtr.Zero);
         // the app in front first, always-on-top windows (a remote-desktop panel, say) last, so a tap goes back to a real app
@@ -386,6 +387,71 @@ class Controls : Overlay
     }
 }
 
+// "What can I say": the voice commands for the app in front, from commands.txt, in two columns
+class Help : Overlay
+{
+    List<string> lines = new List<string>(); string title = ""; float lh;
+    public void For(string app)
+    {
+        var rules = Intent.For(app).Where(kv => kv.Key.Verb != "none" && kv.Value.Count > 0).ToList();
+        var own = rules.FirstOrDefault(kv => !kv.Key.Apps.Contains("*")).Key;
+        title = "Say \u201chey console, \u2026\u201d" + (own != null && own.Title.Length > 0 ? " in " + own.Title : "");
+        lines = rules.Select(kv => System.Text.RegularExpressions.Regex.Replace(kv.Value[0], "<[a-z]+>", "\u2026")).Distinct().ToList();
+        var sc = Screen.PrimaryScreen.Bounds; lh = sc.Height * 0.034f; Width = sc.Width * 46 / 100;
+        Height = (int)(lh * ((lines.Count + 1) / 2 + 2.2f));
+        Location = new Point(sc.Left + (sc.Width - Width) / 2, sc.Top + (sc.Height - Height) / 2);
+    }
+    protected override void Draw(Graphics g)
+    {
+        float r = Width / 40f, pad = lh * 0.8f;
+        using (var path = Pad.Round(new RectangleF(0, 0, Width - 1, Height - 1), r)) using (var bg = new SolidBrush(Color.FromArgb(225, 12, 12, 12))) g.FillPath(bg, path);
+        using (var t = new Font("Segoe UI Semibold", lh * 0.62f, GraphicsUnit.Pixel)) using (var f = new Font("Segoe UI", lh * 0.55f, GraphicsUnit.Pixel))
+        using (var green = new SolidBrush(Color.FromArgb(30, 215, 96))) using (var grey = new SolidBrush(Color.FromArgb(225, 225, 225)))
+        {
+            g.DrawString(title, t, green, pad, lh * 0.4f);
+            int half = (lines.Count + 1) / 2;
+            for (int i = 0; i < lines.Count; i++) g.DrawString(lines[i], f, grey, pad + (i < half ? 0 : Width / 2f), lh * (1.7f + i % half));
+        }
+    }
+}
+
+// Windows' volume for the speakers in use (the default output), 0 to 1
+[ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IMMDeviceEnumerator { int EnumAudioEndpoints(int f, int m, out IntPtr c); int GetDefaultAudioEndpoint(int flow, int role, out IMMDevice d); }
+[ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IMMDevice { int Activate(ref Guid iid, int ctx, IntPtr p, [MarshalAs(UnmanagedType.IUnknown)] out object o); }
+[ComImport, Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IAudioEndpointVolume
+{
+    int RegisterControlChangeNotify(IntPtr n); int UnregisterControlChangeNotify(IntPtr n); int GetChannelCount(out int n);
+    int SetMasterVolumeLevel(float db, ref Guid ctx); int SetMasterVolumeLevelScalar(float v, ref Guid ctx); int GetMasterVolumeLevel(out float db); int GetMasterVolumeLevelScalar(out float v);
+    int SetChannelVolumeLevel(int c, float db, ref Guid ctx); int SetChannelVolumeLevelScalar(int c, float v, ref Guid ctx); int GetChannelVolumeLevel(int c, out float db); int GetChannelVolumeLevelScalar(int c, out float v);
+    int SetMute([MarshalAs(UnmanagedType.Bool)] bool m, ref Guid ctx); int GetMute([MarshalAs(UnmanagedType.Bool)] out bool m);
+}
+static class Volume
+{
+    static IAudioEndpointVolume Get()
+    {
+        var en = (IMMDeviceEnumerator)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")));
+        IMMDevice d; en.GetDefaultAudioEndpoint(0, 1, out d); object o; var iid = typeof(IAudioEndpointVolume).GUID;
+        d.Activate(ref iid, 23, IntPtr.Zero, out o); return (IAudioEndpointVolume)o;
+    }
+    // "up 20", "down", "set 30", "mute", "unmute": the level after, in percent, or -1
+    public static int Do(string how, int? n)
+    {
+        try
+        {
+            var v = Get(); var none = Guid.Empty; float now; v.GetMasterVolumeLevelScalar(out now);
+            var a = how.Split(' '); int step = n ?? (a.Length > 1 ? int.Parse(a[1]) : 10), pct = (int)Math.Round(now * 100);
+            if (a[0] == "mute" || a[0] == "unmute") { v.SetMute(a[0] == "mute", ref none); return a[0] == "mute" ? 0 : pct; }
+            step = Math.Min(Math.Abs(step), 20);   // "a lot" stays bearable; "set" goes no higher than 80
+            pct = a[0] == "set" ? Math.Min(n ?? pct, Math.Max(pct, 80)) : a[0] == "up" ? pct + step : pct - step; pct = Math.Max(0, Math.Min(100, pct));
+            v.SetMasterVolumeLevelScalar(pct / 100f, ref none); v.SetMute(false, ref none); return pct;
+        }
+        catch { return -1; }
+    }
+}
+
 // Parakeet (NVIDIA's offline speech to text, through sherpa-onnx's C API) in parakeet\ next to this program: it writes
 // down what's said after "hey console" and what voice typing hears. The structs mirror sherpa-onnx 2.0.4's c-api.h.
 static class Parakeet
@@ -464,10 +530,14 @@ static class Parakeet
 // other wordings work too) and voice typing (Parakeet), both offline.
 static class Listener
 {
-    public static volatile string Heard;   // the command heard ("controls", "hide", "close" or "open\t<tile>"), for the main loop
+    public static volatile Command Heard;   // the command heard, for the main loop
     public static volatile string Typed;   // what voice typing heard, for the main loop to type
-    public static volatile bool Dictating, Woken;   // voice typing records; "console" was just heard (a "Listening" card)
-    static volatile bool stop, always;   // always: listen for "hey console" (the mic stays on), else only while voice typing
+    public static volatile bool Dictating, Woken, Confirming;   // voice typing records; "console" was just heard (a "Listening" card); a "yes" is wanted
+    static volatile bool stop, always, auto;   // always: listen for "hey console" (the mic stays on), else only while voice typing; auto: typing stops when you do
+    static long follow, prompt;
+    // until when a command works without "hey console" (just after one), and when the last question was asked
+    public static DateTime FollowUntil { get { return new DateTime(Interlocked.Read(ref follow)); } set { Interlocked.Exchange(ref follow, value.Ticks); } }
+    public static DateTime PromptAt { get { return new DateTime(Interlocked.Read(ref prompt)); } set { Interlocked.Exchange(ref prompt, value.Ticks); } }
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool SetDllDirectory(string path);
     [DllImport("libvosk.dll")] static extern void vosk_set_log_level(int level);
     [DllImport("libvosk.dll", CharSet = CharSet.Ansi)] static extern IntPtr vosk_model_new(string path);
@@ -510,8 +580,7 @@ static class Listener
     }
     // Voice typing: R3 starts it, R3 again (or a minute) stops it and the words come back in Typed
     public static bool CanDictate { get { return Parakeet.Ready; } }
-    public static void Dictate(bool on) { if (on) { stop = false; Dictating = true; } else stop = true; }
-    public static string Words(string t) { return System.Text.RegularExpressions.Regex.Replace(t.ToLowerInvariant(), "[^a-z0-9' ]", " "); }   // Parakeet adds capitals and punctuation
+    public static void Dictate(bool on, bool untilQuiet = false) { if (on) { stop = false; auto = untilQuiet; Dictating = true; } else stop = true; }
     public static bool Start(string mic, bool listen)
     {
         Parakeet.Load(); always = listen && LoadVosk();
@@ -523,41 +592,49 @@ static class Listener
     }
     public static void Hear(Stream pipe)
     {
-        var buf = new byte[3200]; var recent = new Queue<byte[]>(); MemoryStream said = null, typing = null; DateTime from = DateTime.MinValue; bool again = false;
+        var buf = new byte[3200]; var recent = new Queue<byte[]>(); MemoryStream said = null, typing = null; DateTime from = DateTime.MinValue; bool again = false, woken = false;
         var levels = new Queue<double>(); int quiet = 0, loud = 0;   // the last 3 s of loudness; 100 ms chunks below / above the room's noise since the wake word
         while (true)
         {
             if (pipe.Read(buf, 0, buf.Length) < buf.Length) return;   // a test's sound ran out
+            double level = Level(buf);
+            levels.Enqueue(level); if (levels.Count > 30) levels.Dequeue(); double floor = levels.Min();   // the room (a TV, too): the quietest moment lately
+            bool talk = level > floor * 2.5 + 200;
             if (Dictating)
             {
-                if (typing == null) { typing = new MemoryStream(); from = DateTime.Now; }
+                if (typing == null) { typing = new MemoryStream(); from = DateTime.Now; quiet = loud = 0; }
                 typing.Write(buf, 0, buf.Length);
-                if (stop || (DateTime.Now - from).TotalSeconds > 60) { Typed = Parakeet.Text(typing.ToArray()); typing = null; Dictating = false; }
+                if (talk) { loud++; quiet = 0; } else quiet++;
+                double secs = (DateTime.Now - from).TotalSeconds;
+                bool done = auto && (loud > 2 && quiet >= 15 || loud == 0 && secs > 8);   // started by voice: 1.5 s of quiet after talking ends it
+                if (stop || done || secs > 60) { Typed = loud > 0 || !auto ? Parakeet.Text(typing.ToArray()) : ""; typing = null; Dictating = false; }
                 continue;
             }
             if (!always) continue;
-            bool woke = Wake(buf, buf.Length); double level = Level(buf);
-            levels.Enqueue(level); if (levels.Count > 30) levels.Dequeue(); double floor = levels.Min();   // the room (a TV, too): the quietest moment lately
+            bool woke = Wake(buf, buf.Length);
             if (rec != IntPtr.Zero)   // no Parakeet: Vosk's transcript of the phrase
             {
                 string text = Free(buf, buf.Length); if (woke) { from = DateTime.Now; Woken = true; }
-                if (text != null) { string cmd = Intent.Parse(text, Tiles.Names(), (DateTime.Now - from).TotalSeconds < 8); if (cmd != null) Heard = cmd; Woken = false; }
+                if (text != null) { var cmd = Intent.Parse(text, ConsolePad.FrontApp(), (DateTime.Now - from).TotalSeconds < 8); if (cmd != null && (!cmd.Miss || cmd.Loud)) Heard = cmd; Woken = false; }
                 continue;
             }
             if (said == null)
             {
                 recent.Enqueue((byte[])buf.Clone()); if (recent.Count > 30) recent.Dequeue();   // the last 3 s: "console" is heard after it's said
-                if (!woke) continue;
-                said = new MemoryStream(); foreach (var c in recent) said.Write(c, 0, c.Length); recent.Clear(); from = DateTime.Now; again = false; Woken = true; quiet = loud = 0;
+                bool next = !woke && talk && DateTime.Now < FollowUntil;   // just after a command: talking starts the next one
+                if (!woke && !next) continue;
+                said = new MemoryStream(); foreach (var c in next ? recent.Skip(recent.Count - 3) : recent) said.Write(c, 0, c.Length);
+                recent.Clear(); from = DateTime.Now; again = false; woken = woke; Woken = woke; quiet = loud = 0;
                 continue;
             }
             said.Write(buf, 0, buf.Length);
-            if (level > floor * 2.5 + 200) { loud++; quiet = 0; } else quiet++;
+            if (talk) { loud++; quiet = 0; } else quiet++;
+            if (woke && !woken) { woken = Woken = true; }
             bool end = quiet >= 7 && loud > 0 || said.Length > 8 * 32000;   // 0.7 s of quiet after some talk, or 8 s
             if (!end) continue;
-            string heard = Intent.Parse(Words(Parakeet.Text(said.ToArray())), Tiles.Names());
-            if (heard == null && !again && said.Length < 6 * 32000) { again = true; quiet = loud = 0; continue; }   // "hey console", a pause, then the rest
-            if (heard != null) Heard = heard;
+            var heard = Intent.Parse(Parakeet.Text(said.ToArray()), ConsolePad.FrontApp(), false, !woken, Confirming && from > PromptAt);
+            if ((heard == null || heard.Miss) && woken && !again && said.Length < 6 * 32000) { again = true; quiet = loud = 0; continue; }   // "hey console", a pause, then the rest
+            if (heard != null && (!heard.Miss || heard.Loud)) Heard = heard;
             said = null; Woken = false; vosk_recognizer_reset(wake);   // or its "console" from this phrase starts the next
         }
     }
@@ -639,36 +716,166 @@ static class Listener
     }
 }
 
-// The command in what was heard, only right after "hey console" (the TV talks too): "controls", "hide", "open\t<tile>" or null
+// A line of commands.txt: the ways to say it and what it does, for the apps of its section
+class Rule { public string[] Apps; public string Title, Name, Verb = "", Args = ""; public bool Confirm, Own; public List<string> Says = new List<string>(); }
+
+// What was heard and what to do about it. Miss: "hey console" and nothing it knows (Loud: said to it, not "the console").
+class Command { public string Verb = "", Args = "", Heard = "", Shown = ""; public int? N; public bool Confirm, Sure, Miss, Loud; public double Score; }
+
+// Finds the command in what was heard, from commands.txt next to this program and your own in my-console.
 static class Intent
 {
     static readonly string[] Wake = { "console", "consul", "counsel", "consoles", "council", "councils", "cancel", "consol" }, Before = { "hey", "hi", "ok", "okay", "a", "the", "so", "yo" };
-    static readonly string[] OpenVerbs = { "open", "launch", "start", "play", "run", "put" };
-    static readonly string[] Controls = { "controls", "control", "buttons", "button", "controller", "help" };
-    public static string Parse(string text, IEnumerable<string> tiles, bool woke = false)
+    static readonly string[] Filler = { "the", "a", "an", "my", "it", "it's", "this", "please", "um", "uh", "just", "now", "kindly" };
+    static readonly string[][] Lead = { new[] { "can", "you" }, new[] { "could", "you" }, new[] { "would", "you" }, new[] { "will", "you" }, new[] { "can", "u" }, new[] { "i", "want", "to" }, new[] { "i", "wanna" }, new[] { "i'd", "like", "to" }, new[] { "let's" }, new[] { "lets" }, new[] { "go", "ahead", "and" } };
+    static readonly string[] Yes = { "yes", "yeah", "yep", "yup", "sure", "confirm", "do", "it", "haan", "ha", "ok", "okay" };
+    public static List<Rule> Rules = new List<Rule>();
+    public static int Load(params string[] files)
     {
-        var w = text.ToLowerInvariant().Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).ToList();
-        int at = -1;
-        for (int i = 0; i < Math.Min(3, w.Count) && at < 0; i++) if ((Wake.Contains(w[i]) || Sound(Squash(w[i])) == "knsl" || Sound(Squash(w[i])) == "kns") && (i == 0 || Before.Contains(w[i - 1]))) at = i;   // "council", "cancel", "kinso": what the models often hear
-        if (at < 0 && woke)   // the wake listener heard "console": the command starts at its first verb
+        var all = new List<Rule>(); bool own = false;
+        foreach (var f in files) { try { Read(File.ReadAllLines(f), own, all); } catch { } own = true; }   // the first is the shipped file
+        Rules = all; return all.Count;   // swapped in whole: the listener reads it meanwhile
+    }
+    static void Read(string[] lines, bool own, List<Rule> rules)
+    {
+        string[] apps = { "*" }; string title = "";
+        foreach (var raw in lines)
         {
-            int v = w.FindIndex(x => OpenVerbs.Contains(x) || x == "show" || x == "hide" || x == "close" || x == "what" || x == "how" || x == "help");
-            at = (v < 0 ? Math.Min(2, w.Count) : v) - 1;
+            var l = raw.Trim(); if (l.Length == 0 || l[0] == '#') continue;
+            int end = l.IndexOf(']');
+            if (l[0] == '[' && end > 0) { apps = l.Substring(1, end - 1).Split(',').Select(a => a.Trim()).ToArray(); title = l.Substring(end + 1).Trim(); continue; }
+            var parts = l.Split('|'); string say = parts[0], name = null; int colon = say.IndexOf(':');
+            if (colon > 0 && say.Substring(0, colon).All(char.IsLetterOrDigit)) { name = say.Substring(0, colon).Trim().ToLowerInvariant(); say = say.Substring(colon + 1); }
+            string verb = parts.Length > 1 ? parts[1].Trim() : "";
+            var r = name == null ? null : rules.FirstOrDefault(x => x.Name == name && x.Apps.SequenceEqual(apps));
+            if (r == null) { if (verb.Length == 0 && name == null) continue; r = new Rule { Apps = apps, Title = title, Name = name }; rules.Add(r); }
+            r.Says.AddRange(say.Split(',').Select(x => string.Join(" ", Tokens(x).Select(t => t[1]))).Where(x => x.Length > 0));
+            if (verb.Length > 0 && (own || r.Verb.Length == 0))
+            {
+                int sp = verb.IndexOf(' '); r.Verb = (sp < 0 ? verb : verb.Substring(0, sp)).ToLowerInvariant(); r.Args = sp < 0 ? "" : verb.Substring(sp + 1).Trim();
+                r.Confirm = parts.Length > 2 && parts[2].Trim().ToLowerInvariant() == "confirm"; r.Own = own;
+            }
         }
-        else if (at < 0) return null;
-        var cmd = w.Skip(at + 1).ToList();
+    }
+    // The rules for the app in front: its own section's (with [*]'s ways to say the same name), then [*]'s others
+    public static List<KeyValuePair<Rule, List<string>>> For(string app)
+    {
+        Func<Rule, bool> star = x => x.Apps.Contains("*"), mine = x => x.Apps.Any(a => a.Equals(app, StringComparison.OrdinalIgnoreCase));
+        var Rules = Intent.Rules; var list = new List<KeyValuePair<Rule, List<string>>>(); var named = new HashSet<string>();
+        foreach (var r in Rules.Where(mine)) { if (r.Name != null) named.Add(r.Name); list.Add(new KeyValuePair<Rule, List<string>>(r, r.Says.Concat(Rules.Where(x => star(x) && x.Name != null && x.Name == r.Name).SelectMany(x => x.Says)).ToList())); }
+        foreach (var r in Rules.Where(x => star(x) && !mine(x) && (x.Name == null || !named.Contains(x.Name)))) list.Add(new KeyValuePair<Rule, List<string>>(r, r.Says));
+        return list.Where(kv => kv.Key.Verb.Length > 0).ToList();
+    }
+    // Each word as it was said and as it's matched: [said, lower case without punctuation]
+    static List<string[]> Tokens(string text)
+    {
+        return text.Split(new[] { ' ', '\t', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+            .Select(t => new[] { t, System.Text.RegularExpressions.Regex.Replace(t.ToLowerInvariant(), "[^a-z0-9'<>]", "") }).Where(t => t[1].Length > 0).ToList();
+    }
+    // follow: just after a command, no "hey console" needed (but a closer match); confirming: "console, yes" counts (a bare
+    // yes could be the TV)
+    public static Command Parse(string text, string app, bool woke = false, bool follow = false, bool confirming = false)
+    {
+        var w = Tokens(text); int at = -1;
+        for (int i = 0; i < Math.Min(3, w.Count) && at < 0; i++) if ((Wake.Contains(w[i][1]) || Sound(Squash(w[i][1])) == "knsl" || Sound(Squash(w[i][1])) == "kns") && (i == 0 || Before.Contains(w[i - 1][1]))) at = i;   // "council", "cancel", "kinso": what the models often hear
+        bool loud = at == 0 || at > 0 && new[] { "hey", "hi", "ok", "okay", "yo" }.Contains(w[at - 1][1]);
+        if (at < 0 && !woke && !follow) return null;
+        var starts = at >= 0 ? new[] { at + 1 } : woke ? new[] { 0, 1, 2 } : new[] { 0 };   // the wake listener heard "console" somewhere in the first words
+        Command best = null;
+        foreach (int s in starts)
+        {
+            if (s > w.Count) continue;
+            var cmd = w.Skip(s).ToList();
+            for (bool cut = true; cut; ) { cut = false; foreach (var l in Lead) if (cmd.Count > l.Length && cmd.Take(l.Length).Select(t => t[1]).SequenceEqual(l)) { cmd.RemoveRange(0, l.Length); cut = true; } }
+            if (confirming && at >= 0 && cmd.Count > 0 && cmd.Count <= 3 && cmd.All(t => Yes.Contains(t[1])) && cmd.Any(t => t[1] != "do" && t[1] != "it")) return new Command { Verb = "yes", Heard = Join(cmd), Score = 1 };
+            var c = Match(cmd, app); if (c != null && (best == null || c.Score > best.Score)) best = c;
+        }
+        if (best != null && best.Score >= (at < 0 && follow ? 0.85 : 0.75)) return best;
+        if (at < 0) return null;
+        return new Command { Miss = true, Loud = loud, Heard = Join(w.Skip(at + 1).ToList()) };
+    }
+    static string Join(List<string[]> w) { return string.Join(" ", w.Select(t => t[0])); }
+    static Command Match(List<string[]> cmd, string app)
+    {
         if (cmd.Count == 0) return null;
-        bool aboutControls = cmd.Any(Controls.Contains) || cmd.Contains("how") && cmd.Contains("use") || cmd.Contains("what") && cmd.Contains("do");
-        if (cmd.Contains("hide") || (cmd[0] == "hi" || cmd[0] == "high") && aboutControls || (cmd.Contains("close") || cmd.Contains("dismiss")) && (aboutControls || cmd.Contains("that") || cmd.Contains("card"))) return "hide";
-        if (cmd[0] == "close" || cmd[0] == "quit" || cmd[0] == "exit") return "close";
-        if (OpenVerbs.Contains(cmd[0]) && !aboutControls)
+        Command best = null; string all = Squash(string.Join("", cmd.Where(t => !Filler.Contains(t[1])).Select(t => t[1])));
+        foreach (var kv in For(app))
+            foreach (var say in kv.Value)
+            {
+                var p = say.Split(' '); var slots = new Dictionary<string, List<string[]>>(); int lit = p.Count(x => x[0] != '<' && !Filler.Contains(x));
+                if (lit == 0) continue;
+                double sum = Fit(p, 0, cmd, 0, slots), score = sum < 0 ? 0 : sum / lit;
+                if (!p.Any(x => x[0] == '<')) score = Math.Max(score, Like(all, Squash(string.Join("", p.Where(x => !Filler.Contains(x))))));
+                int? n = null; List<string[]> nw;
+                if (slots.TryGetValue("<n>", out nw)) { n = Num(nw.Select(t => t[1]).ToList()); if (n == null) continue; }
+                bool mine = !kv.Key.Apps.Contains("*");
+                score += (mine ? 0.05 : 0) + (mine && kv.Key.Says.Contains(say) ? 0.01 : 0) + (kv.Key.Own ? 0.03 : 0) - (slots.Count > 0 ? 0.02 : 0);
+                if (best != null && score <= best.Score) continue;
+                string args = kv.Key.Args, shown = say;
+                foreach (var sl in slots)
+                {
+                    string v = sl.Key == "<text>" ? Join(sl.Value) : sl.Key == "<n>" ? n + "" : string.Join(" ", sl.Value.Select(t => t[0])).Trim(' ', '.', ',', '?', '!');
+                    args = args.Replace(sl.Key, kv.Key.Verb == "uri" ? Uri.EscapeDataString(v) : v); shown = shown.Replace(sl.Key, v);
+                }
+                best = new Command { Verb = kv.Key.Verb, Args = args, N = n, Confirm = kv.Key.Confirm, Heard = Join(cmd), Score = score, Shown = shown };
+            }
+        return best;
+    }
+    // How well the words w[j..] fit the phrase p[i..]: the sum of each word's likeness, or -1. A slot takes one word or
+    // more; small words can be left out on either side.
+    static double Fit(string[] p, int i, List<string[]> w, int j, Dictionary<string, List<string[]>> slots)
+    {
+        if (i == p.Length) { while (j < w.Count && Filler.Contains(w[j][1])) j++; return j == w.Count ? 0 : -1; }
+        if (p[i][0] == '<')
         {
-            string want = Squash(string.Join("", cmd.Skip(1).Where(x => x != "the" && x != "up" && x != "on" && x != "my")));
-            string best = null; double score = 0.6;   // close enough, or nothing
-            foreach (var t in tiles) { double sc = Math.Max(Like(want, Squash(t)), Like(Sound(want), Sound(Squash(t))) - 0.2); if (sc > score) { score = sc; best = t; } }
-            return best == null ? null : "open\t" + best;
+            double best = -1; Dictionary<string, List<string[]>> keep = null;
+            for (int k = j + 1; k <= w.Count; k++)
+            {
+                var s = new Dictionary<string, List<string[]>>(); double r = Fit(p, i + 1, w, k, s);
+                if (r > best) { best = r; keep = s; s[p[i]] = w.GetRange(j, k - j); }
+            }
+            if (keep != null) foreach (var kv in keep) slots[kv.Key] = kv.Value;
+            return best;
         }
-        return aboutControls ? "controls" : null;
+        double bestLit = -1; Dictionary<string, List<string[]>> got = null;
+        if (j < w.Count)
+        {
+            double l = w[j][1] == p[i] ? 1 : Like(Squash(p[i]), Squash(w[j][1]));
+            if (l >= 0.6) { var s = new Dictionary<string, List<string[]>>(); double r = Fit(p, i + 1, w, j + 1, s); if (r >= 0) { bestLit = r + (Filler.Contains(p[i]) ? 0 : l); got = s; } }
+        }
+        if (Filler.Contains(p[i])) { var s = new Dictionary<string, List<string[]>>(); double r = Fit(p, i + 1, w, j, s); if (r > bestLit) { bestLit = r; got = s; } }
+        if (j < w.Count && Filler.Contains(w[j][1])) { var s = new Dictionary<string, List<string[]>>(); double r = Fit(p, i, w, j + 1, s); if (r > bestLit) { bestLit = r; got = s; } }
+        if (got != null) foreach (var kv in got) slots[kv.Key] = kv.Value;
+        return bestLit;
+    }
+    static readonly string[] Ones = { "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen" };
+    static readonly string[] Tens = { "", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety" };
+    // 30, "thirty", "thirty five", "a hundred", "ten percent"
+    public static int? Num(List<string> w)
+    {
+        w = w.Where(x => x != "percent" && x != "a" && x != "and" && x != "per" && x != "cent").ToList();
+        int d; if (w.Count == 1 && int.TryParse(w[0], out d)) return d;
+        int n = 0; bool any = false;
+        foreach (var x in w)
+        {
+            int k = Array.IndexOf(Ones, x), t = Array.IndexOf(Tens, x);
+            if (k >= 0) n += k; else if (t >= 2) n += t * 10; else if (x == "hundred") n = (n == 0 ? 1 : n) * 100; else return null;
+            any = true;
+        }
+        return any ? n : (int?)null;
+    }
+    // The best of the names for what was said ("you tube" is Youtube, "coding" is Kodi), or null
+    public static string Best(string said, IEnumerable<string> names)
+    {
+        string want = Squash(string.Join("", Tokens(said).Select(t => t[1]).Where(x => !Filler.Contains(x)))), best = null; double score = 0.6;   // close enough, or nothing
+        if (want.Length == 0) return null;
+        foreach (var t in names)
+        {
+            string n = Squash(t); if (n.Length == 0) continue;
+            double sc = Math.Max(Like(want, n), Like(Sound(want), Sound(n)) - 0.2); if (want.Length >= 4 && n.Contains(want)) sc = Math.Max(sc, 0.9);
+            if (sc > score) { score = sc; best = t; }
+        }
+        return best;
     }
     static string Squash(string s) { return new string(s.ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray()); }
     // roughly how it sounds, for names the model doesn't know ("coding" for Kodi): consonants only, c and k alike, no -ing
@@ -705,6 +912,8 @@ static class Tiles
         return all;
     }
     public static IEnumerable<string> Names() { return All().Select(e => e["name"] + ""); }
+    // the tile names for a program ("Youtube" for VacuumTube)
+    public static IEnumerable<string> For(string exe) { return All().Where(e => Path.GetFileNameWithoutExtension(Environment.ExpandEnvironmentVariables(e["path"] + "")).Equals(exe, StringComparison.OrdinalIgnoreCase)).Select(e => e["name"] + ""); }
     public static void Open(string name)
     {
         var e = All().LastOrDefault(x => (x["name"] + "") == name); if (e == null) return;   // your own list wins over the defaults
@@ -834,10 +1043,11 @@ public static class ConsolePad
     {
         SendInput(2, new[] { new INPUT { type = 1, ki = new KEYBDINPUT { scan = ch, flags = 4 } }, new INPUT { type = 1, ki = new KEYBDINPUT { scan = ch, flags = 6 } } }, Size);
     }
+    [DllImport("user32.dll")] static extern uint MapVirtualKey(uint code, uint type);
     static INPUT Key(ushort vk, bool up)
     {
-        bool ext = vk >= 0x21 && vk <= 0x28;   // page/arrow keys
-        return new INPUT { type = 1, ki = new KEYBDINPUT { vk = vk, flags = (ext ? 1u : 0) | (up ? 2u : 0) } };
+        bool ext = vk >= 0x21 && vk <= 0x2E || vk == 0x5B;   // page/arrow keys, Insert, Delete, Windows
+        return new INPUT { type = 1, ki = new KEYBDINPUT { vk = vk, scan = (ushort)MapVirtualKey(vk, 0), flags = (ext ? 1u : 0) | (up ? 2u : 0) } };   // with the scan code: browsers read the key from it
     }
     static void Press(ushort vk, ushort mod = 0)
     {
@@ -859,13 +1069,42 @@ public static class ConsolePad
         SetCursorPos((r.Left + r.Right) / 2, r.Top + (int)(32 * GetDpiForWindow(w) / 96.0));
         Mouse(0x2); Mouse(0x4); Thread.Sleep(150); Press(0x41, VK_CTRL);   // and select what's already in it
     }
+    // Key names for commands.txt: "Shift+N", "Ctrl+A", "Space", "F5", "playpause"
+    static readonly Dictionary<string, ushort> KeyNames = new Dictionary<string, ushort>(StringComparer.OrdinalIgnoreCase) {
+        { "space", 0x20 }, { "enter", 0x0D }, { "return", 0x0D }, { "esc", 0x1B }, { "escape", 0x1B }, { "backspace", 0x08 }, { "tab", 0x09 },
+        { "left", 0x25 }, { "up", 0x26 }, { "right", 0x27 }, { "down", 0x28 }, { "home", 0x24 }, { "end", 0x23 }, { "pageup", 0x21 }, { "pagedown", 0x22 }, { "delete", 0x2E },
+        { "browserback", 0xA6 }, { "comma", 0xBC }, { "period", 0xBE }, { "slash", 0xBF }, { "minus", 0xBD }, { "equals", 0xBB }, { "backquote", 0xC0 },
+        { "ctrl", 0x11 }, { "shift", 0x10 }, { "alt", 0x12 }, { "win", 0x5B }, { "playpause", 0xB3 }, { "next", 0xB0 }, { "previous", 0xB1 }, { "stop", 0xB2 } };
+    public static ushort Vk(string k)
+    {
+        ushort v; int f;
+        if (KeyNames.TryGetValue(k, out v)) return v;
+        if (k.Length == 1 && char.IsLetterOrDigit(k[0]) && k[0] < 128) return char.ToUpperInvariant(k[0]);
+        if (k.Length > 1 && char.ToUpperInvariant(k[0]) == 'F' && int.TryParse(k.Substring(1), out f) && f >= 1 && f <= 24) return (ushort)(0x6F + f);
+        return 0;
+    }
+    // "Right /10" presses Right once per 10 of n (at least once); false if a key name is unknown
+    public static bool Keys(string spec, int? n, bool send = true)
+    {
+        var a = spec.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries); int times = 1, per;
+        if (a.Length == 0) return false;
+        if (a.Length > 1 && a[1].StartsWith("/") && int.TryParse(a[1].Substring(1), out per) && per > 0 && n.HasValue) times = Math.Max(1, Math.Min(30, (int)Math.Round(n.Value / (double)per)));
+        var keys = a[0].Split('+').Select(Vk).ToArray(); if (keys.Contains((ushort)0)) return false;
+        for (int t = 0; send && t < times; t++)
+        {
+            var list = keys.Select(k => Key(k, false)).Concat(keys.Reverse().Select(k => Key(k, true))).ToArray();
+            SendInput((uint)list.Length, list, Size); Thread.Sleep(60);
+        }
+        return true;
+    }
+    static void Activate(IntPtr h) { if (IsIconic(h)) ShowWindow(h, 9); Front(h); }
     // what Alt+F4 does, but never to Playnite (the console's home screen)
     static void CloseFront()
     {
         IntPtr w = GetForegroundWindow(); uint pid; GetWindowThreadProcessId(w, out pid);
         try { if (!Process.GetProcessById((int)pid).ProcessName.StartsWith("Playnite")) PostMessage(w, 0x10, IntPtr.Zero, IntPtr.Zero); } catch { }
     }
-    static string FrontApp()
+    public static string FrontApp()
     {
         uint pid; GetWindowThreadProcessId(GetForegroundWindow(), out pid);
         try { return Process.GetProcessById((int)pid).ProcessName; } catch { return ""; }
@@ -914,9 +1153,13 @@ public static class ConsolePad
         Action<string, int> say = (text, slot) => { toast.Say(text, null); toastSlot = slot; toastUntil = DateTime.Now.AddSeconds(4); };
         var controls = new Controls(); controls.CreateControl(); DateTime controlsUntil = DateTime.MinValue;
         int mi = Array.IndexOf(args, "--mic"); string mic = mi >= 0 && mi + 1 < args.Length ? args[mi + 1] : "DualSens";   // waveIn cuts names at 31 letters
-        bool listen = Array.IndexOf(args, "--listen") >= 0 && controls.Any;
+        var help = new Help(); help.CreateControl(); DateTime helpUntil = DateTime.MinValue; var finder = new Switcher();
+        var said = new[] { Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "commands.txt"), @"C:\ProgramData\my-console\commands.txt" };
+        Func<DateTime> saidAt = () => said.Select(f => File.GetLastWriteTime(f)).Max(); DateTime saidWas = saidAt();
+        bool listen = Array.IndexOf(args, "--listen") >= 0 && Intent.Load(said) > 0;
         if (listen || Array.IndexOf(args, "--voice") >= 0) Listener.Start(mic, listen);
-        bool woken = false, dictating = false;
+        bool woken = false, dictating = false; Command waiting = null, queued = null; DateTime waitUntil = DateTime.MinValue;
+        Action<string, string> tell = (t, d) => { toast.Say(t, d, "\uE720"); toastSlot = -1; toastUntil = DateTime.Now.AddSeconds(5); };
         var sw = new Switcher(); sw.CreateControl(); bool guideWas = false, moved = false; DateTime guideAt = DateTime.MinValue; IntPtr swFrom = IntPtr.Zero; ushort swHeld = 0; DateTime swRepeat = DateTime.MaxValue;
         Action<IntPtr> switchTo = h => { if (h != IntPtr.Zero) { if (IsIconic(h)) ShowWindow(h, 9); Front(h); } sw.Hide(); };   // while the switcher still has focus, so Windows lets it hand focus on
         Action close = () => { SetForegroundWindow(target); kb.Hide(); };
@@ -928,6 +1171,7 @@ public static class ConsolePad
             if (frame++ % 30 == 0)
             {
                 if (frame % 120 == 1) HideTaskbars();
+                if (listen && frame % 120 == 1 && saidAt() != saidWas) { saidWas = saidAt(); Intent.Load(said); }   // your edits to commands.txt count right away
                 // Windows drops a keyboard hook that once answered too slowly (the PC busy), without a word, and PS goes dead
                 if (frame % 3600 == 1 && !psHeld) { UnhookWindowsHookEx(hook); hook = SetWindowsHookEx(13, altF4Hook, GetModuleHandle(null), 0); }
                 if (kb.Visible && GetForegroundWindow() != kb.Handle) kb.Hide();   // another app came to the front
@@ -979,14 +1223,77 @@ public static class ConsolePad
             dictating = nowDictating; woken = nowWoken;
             string typed = Listener.Typed;
             if (typed != null) { Listener.Typed = null; listenUntil = DateTime.MinValue; foreach (char ch in typed.Length > 0 ? typed + " " : "") Type(ch); }
-            string heard = Listener.Heard;
+            // a command: it's done, and a line at the top right says what was heard and what happened
+            var heard = queued ?? Listener.Heard;
             if (heard != null)
             {
-                Listener.Heard = null;
-                if (heard == "controls") { controls.For(FrontApp()); controls.Show(); controls.Redraw(); controlsUntil = DateTime.Now.AddSeconds(20); }
-                else { controls.Hide(); if (heard.StartsWith("open\t")) Tiles.Open(heard.Substring(5)); else if (heard == "close") CloseFront(); }
+                if (queued == null) Listener.Heard = null; queued = null; Listener.Confirming = false;
+                if (heard.Miss) { tell("Didn\u2019t catch that", "\u201c" + heard.Heard + "\u201d"); continue; }
+                if (heard.Verb == "yes" && waiting != null && waiting.Verb != "sleep") { heard = waiting; heard.Sure = true; }   // the yes to a question
+                string done = heard.Verb == "yes" ? "Nothing to confirm" : heard.Shown.Length > 0 ? char.ToUpper(heard.Shown[0]) + heard.Shown.Substring(1) : heard.Verb, a = heard.Args;
+                Listener.FollowUntil = DateTime.Now.AddSeconds(8);
+                if (heard.Verb != "cancel") waiting = null;
+                if (!heard.Sure && (heard.Verb == "shutdown" || heard.Verb == "restart" || heard.Confirm))   // always asked first, whatever commands.txt says
+                {
+                    waiting = heard; waitUntil = DateTime.Now.AddSeconds(10); Listener.Confirming = true; Listener.PromptAt = DateTime.Now; Listener.FollowUntil = waitUntil;
+                    toast.Say(done + "?", Pad.Label("A") + " or say \u201cconsole, yes\u201d to confirm", "\uE7BA"); toastSlot = -1; toastUntil = waitUntil; continue;
+                }
+                switch (heard.Verb)
+                {
+                    case "key": case "media": if (!Keys(a, heard.N)) done = "Unknown key: " + a; break;
+                    case "volume": { int v = Volume.Do(a, heard.N); done = v < 0 ? "Couldn\u2019t change the volume" : a == "mute" ? "Muted" : "Volume " + v + "%"; break; }
+                    case "open": case "switch": case "close":
+                    {
+                        Switcher.App app = null; var names = new Dictionary<string, Switcher.App>(); finder.List(GetForegroundWindow());
+                        foreach (var w in finder.Apps) foreach (var n in new[] { w.Title, w.Name }.Concat(Tiles.For(w.Name))) if (n.Length > 0 && !names.ContainsKey(n)) names[n] = w;
+                        string hit = a.Length > 0 ? Intent.Best(a, names.Keys) : null; if (hit != null) app = names[hit];
+                        if (heard.Verb == "close" && a.Length == 0) { if (FrontApp().StartsWith("Playnite")) done = "Playnite stays open"; else CloseFront(); }
+                        else if (heard.Verb == "switch" && a.Length == 0) { if (finder.Apps.Count > 1) Activate(finder.Apps[1].Window); else done = "No other app is open"; }
+                        else if (heard.Verb == "close") { if (app == null) done = a + " isn\u2019t open"; else if (app.Name.StartsWith("Playnite")) done = "Playnite stays open"; else PostMessage(app.Window, 0x10, IntPtr.Zero, IntPtr.Zero); }
+                        else if (app != null) Activate(app.Window);
+                        else if (heard.Verb == "switch") done = a + " isn\u2019t open";
+                        else { string tile = Intent.Best(a, Tiles.Names()); if (tile != null) { Tiles.Open(tile); done = "Opening " + tile; } else done = "I don\u2019t have " + a; }
+                        break;
+                    }
+                    case "home":
+                    {
+                        var pn = Process.GetProcessesByName("Playnite.FullscreenApp").FirstOrDefault(x => x.MainWindowHandle != IntPtr.Zero);
+                        if (pn != null) Activate(pn.MainWindowHandle);
+                        else try { Process.Start(Environment.ExpandEnvironmentVariables(@"%LOCALAPPDATA%\Playnite\Playnite.FullscreenApp.exe")); } catch { done = "Couldn\u2019t start Playnite"; }
+                        break;
+                    }
+                    case "search": case "type":
+                        if (a.Length > 0) { foreach (char ch in a) Type(ch); if (heard.Verb == "search") { Thread.Sleep(60); Press(0x0D); } }
+                        else if (Listener.CanDictate) Listener.Dictate(true, true);
+                        else if (Voice()) listenUntil = DateTime.Now.AddSeconds(60);
+                        break;
+                    case "uri": try { Process.Start(new ProcessStartInfo(a) { UseShellExecute = true }); } catch { done = "Couldn\u2019t open " + a; } break;
+                    case "say": done = a.Replace("{time}", DateTime.Now.ToString("h:mm tt")); break;
+                    case "none": done = a.Length > 0 ? a : "Not set up for this app"; break;
+                    case "controls": help.Hide(); controls.For(FrontApp()); controls.Show(); controls.Redraw(); controlsUntil = DateTime.Now.AddSeconds(20); break;
+                    case "help": controls.Hide(); help.For(FrontApp()); help.Show(); help.Redraw(); helpUntil = DateTime.Now.AddSeconds(30); break;
+                    case "hide": controls.Hide(); help.Hide(); break;
+                    case "cancel": if (waiting == null) { controls.Hide(); help.Hide(); } waiting = null; done = "Cancelled"; break;
+                    case "battery": done = Batteries.Levels.Count == 0 ? "No controller battery to show" : string.Join(", ", Batteries.Levels.OrderBy(k => k.Key).Select(k => "Controller " + (k.Key + 1) + ": " + Toast.Charge(k.Value).Replace("Battery ", ""))); break;
+                    case "sleep": waiting = heard; waitUntil = DateTime.Now.AddSeconds(5); toast.Say("Going to sleep in 5 s", "Any button or \u201ccancel\u201d stops it", "\uE708"); toastSlot = -1; toastUntil = waitUntil; continue;
+                    case "shutdown": case "restart": Process.Start(new ProcessStartInfo("shutdown.exe", (heard.Verb == "restart" ? "/r" : "/s") + " /t 0") { CreateNoWindow = true, UseShellExecute = false }); break;
+                    case "tv": done = "The TV remote isn\u2019t set up"; heard.Heard = "Pairing it needs someone at the TV"; break;
+                    case "yes": break;
+                    default: done = "Unknown command: " + heard.Verb; break;
+                }
+                tell(done, heard.Verb == "tv" ? heard.Heard : "\u201c" + heard.Heard + "\u201d");
+            }
+            // sleep goes ahead unless stopped; a question waits for Cross (any other button is no)
+            if (waiting != null && (down != 0 || DateTime.Now > waitUntil))
+            {
+                bool sleep = waiting.Verb == "sleep", yes = sleep ? down == 0 : (down & A) != 0 && down == A;
+                if (yes && sleep) { toast.Hide(); Application.SetSuspendState(PowerState.Suspend, false, false); }
+                else if (yes) { waiting.Sure = true; queued = waiting; }
+                else tell(sleep ? "Not going to sleep" : "Cancelled", null);
+                waiting = null; Listener.Confirming = false;
             }
             if (controls.Visible && (down != 0 || DateTime.Now > controlsUntil)) controls.Hide();   // any button closes it
+            if (help.Visible && (down != 0 || DateTime.Now > helpUntil)) help.Hide();
             // the app switcher: PS opens it, Left/Right picks, PS again or Cross switches, Circle cancels.
             // Holding PS works too: move while holding and let go to switch. PS twice is the previous app.
             bool opened = false;

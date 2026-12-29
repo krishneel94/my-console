@@ -1,0 +1,177 @@
+# What "hey console, ..." understands. One command per line:
+#
+#     name: things people say, comma separated | what to do
+#
+# [process names] starts a section for those apps (the app in front, by process name, as in controls.txt); [*] is for
+# every app. The app's own section is tried first. In an app's section, "name: | what to do" with nothing before the |
+# keeps [*]'s words for that name and changes only what they do there. A line with a name and no | adds more ways to
+# say it (the Hinglish lines below do that). The name is optional on lines nobody else needs to refer to.
+#
+# Your own lines go in C:\ProgramData\my-console\commands.txt, in the same format; they win over these.
+# Words in <> fill in: <app> a tile or an open app, <query> and <text> any words, <n> a number ("thirty" or 30).
+# Small words (the, a, my, it, this, please) don't matter, and "can you" or "I want to" in front is skipped. Close
+# enough counts: the speech model doesn't always spell things the same way.
+#
+# What to do:
+#   key <keys>          presses keys in the app in front: Space, Enter, Esc, Backspace, Left, PageUp, F1, A, Shift+N,
+#                       Ctrl+A, BrowserBack. "key Right /10" presses it once per 10 of <n> ("forward 30 seconds": 3 times)
+#   media <playpause|next|previous|stop>   Windows' media keys
+#   volume <up|down|set|mute|unmute> [n]   Windows' volume, in steps of 10 (at most 20 at a time)
+#   open <app>          the app if it's open, else the Playnite tile with that name
+#   switch [<app>]      an open app (without a name: the one before)
+#   close [<app>]       closes the app in front, or the one named (never Playnite)
+#   home                back to Playnite
+#   search <query>      types the words into the search box in front and presses Enter
+#   type [<text>]       types the words; with none, starts voice typing, which stops when you stop talking
+#   uri <link>          opens a link; a <query> in it is encoded
+#   say <words>         shows the words ({time} is the time)
+#   controls, help, hide   the button card, the "what can I say" card, and hiding them
+#   battery, sleep, shutdown, restart, cancel
+#                       sleep waits 5 s for "cancel" or a button; shutdown and restart always ask first (Cross or
+#                       "console, yes" within 10 s). | confirm at the end of any line makes it ask too.
+#   tv <on|off>         the TV's own remote: not set up yet (it has to be paired at the TV once)
+#   none [words]        does nothing but show the words: for things an app can't do, or to turn a line off
+
+[*] Everywhere
+
+# Playing. Windows' media keys suit apps without their own line below: Spotify and the browsers (their JoyXoff
+# profiles send the same keys). Not checked in VacuumTube.
+pause: pause, play, resume, stop, hold on, wait, unpause, continue, keep playing, play again, start playing, pause the video, pause the show, pause the movie, pause the music, play the video, carry on | media playpause
+next: next, next song, next track, next video, next one, skip, skip this, skip song, skip track, skip this song | media next
+previous: previous, previous song, previous track, last song, go back a song, back one song, previous video, play that again | media previous
+nextepisode: next episode, skip episode, play next episode, skip to next episode | none Next episode isn't set up for this app
+forward: skip forward, fast forward, forward, go forward, skip ahead, jump ahead, seek forward | none Skipping isn't set up for this app
+rewind: rewind, go back a bit, skip back, back a bit, jump back, seek back, rewind a bit, go backwards, what did they say | none Rewinding isn't set up for this app
+forwardn: skip forward <n> seconds, forward <n> seconds, skip ahead <n> seconds, go forward <n> seconds, skip <n> seconds, fast forward <n> seconds, jump ahead <n> seconds | none Skipping isn't set up for this app
+rewindn: go back <n> seconds, rewind <n> seconds, skip back <n> seconds, back <n> seconds, jump back <n> seconds | none Rewinding isn't set up for this app
+subtitles: subtitles, captions, turn on subtitles, turn off subtitles, subtitles on, subtitles off, show subtitles, hide subtitles, closed captions, cc, turn on captions, turn off captions, change subtitles | none Subtitles by voice aren't set up for this app
+audio: audio track, change audio, change the language, audio language, switch audio, other language, change audio track, dub, change to english | none Audio tracks by voice aren't set up for this app
+episodes: episodes, episode list, show episodes, list episodes, which episode | none The episode list isn't set up for this app
+
+# Volume: the PC's own, so it works in every app (Dolby Atmos for Home Theater encodes after Windows' volume).
+louder: volume up, turn it up, louder, turn up the volume, increase volume, raise the volume, make it louder, more volume, a bit louder, little louder, turn up, volume higher, turn the volume up | volume up
+muchlouder: much louder, a lot louder, way louder, turn it up a lot, crank it up, really loud | volume up 20
+quieter: volume down, turn it down, quieter, softer, lower the volume, decrease volume, reduce volume, make it quieter, less volume, a bit quieter, little quieter, turn down, too loud, volume lower, turn the volume down | volume down
+muchquieter: much quieter, a lot quieter, way quieter, turn it down a lot, way too loud | volume down 20
+volume: volume <n>, set volume to <n>, volume to <n>, set the volume to <n>, volume at <n>, turn volume to <n>, change volume to <n>, volume <n> percent | volume set <n>
+louderby: turn it up by <n>, volume up <n>, louder by <n>, volume up by <n>, raise volume by <n> | volume up <n>
+quieterby: turn it down by <n>, volume down <n>, quieter by <n>, volume down by <n>, lower volume by <n> | volume down <n>
+mute: mute, mute it, mute the sound, mute the volume, silence, sound off, no sound | volume mute
+unmute: unmute, sound on, unmute it, sound back on, turn the sound on | volume unmute
+
+# Getting around
+home: home, go home, go to home, home screen, go to home screen, back to home screen, main menu, back to home, go to playnite, show my games, back to the menu, take me home | home
+back: back, go back, back up, previous page, previous screen | key BrowserBack
+open: open <app>, launch <app>, start <app>, play <app>, put on <app>, run <app>, load <app>, open up <app>, fire up <app>, i want to watch <app>, watch <app> | open <app>
+switch: switch to <app>, go to <app>, change to <app>, bring up <app>, take me to <app>, show me <app>, back to <app> | switch <app>
+switchback: switch apps, switch back, previous app, last app, other app, go back to the last app, switch app | switch
+close: close, close this, close the app, quit, exit, close app, get out, close the window, quit this app, exit this app, shut this | close
+closeapp: close <app>, quit <app>, exit <app>, shut <app> | close <app>
+
+# Text: search types into the box that has focus (pick it first); type does the same without Enter.
+search: search for <query>, search <query>, look for <query>, find <query>, look up <query>, search up <query> | search <query>
+type: type <text>, write <text>, enter <text>, type in <text> | type <text>
+dictate: start typing, dictate, dictation, voice typing, let me type, take dictation, start dictation, type something, i want to type, search, start a search, type for me | type
+
+# Help
+controls: show me the controls, show the controls, controls, what do the buttons do, how do i use this, show the buttons, button help, controller help, which buttons, how does this work, show controller, what does each button do | controls
+help: what can i say, help, what can you do, voice commands, commands, what do i say, list commands, show commands, what are the commands, help me, what can i ask | help
+hide: hide, hide that, hide the card, hide controls, hide the controls, close that, close the card, close the controls, dismiss, go away, hide help, close help | hide
+cancel: cancel, never mind, nevermind, stop that, forget it, no, don't, cancel that, abort, no thanks, wait no | cancel
+
+# Little things
+time: what time is it, time, what's the time, tell me the time, the time, current time | say It's {time}
+battery: battery, battery level, how's my battery, controller battery, how much battery, check battery, is my controller charged | battery
+sleep: sleep, go to sleep, sleep mode, goodnight, good night, put it to sleep, sleep the pc, go to bed | sleep
+shutdown: shut down, shutdown, power off, turn off the pc, turn off the computer, switch off the pc, shut the pc down, shut it down | shutdown
+restart: restart, reboot, restart the pc, restart the computer, reboot the pc | restart
+tvoff: turn off the tv, tv off, switch off the tv, turn the tv off | tv off
+tvon: turn on the tv, tv on, switch on the tv | tv on
+
+# Hinglish, best-effort: Parakeet writes English only, so these work when it hears them as these words.
+pause: roko, ruko, rok do, chalao, chalu karo, play karo, pause karo
+next: agla, agla gaana, agla video, next karo
+nextepisode: agla episode, next episode lagao
+previous: pichla, pichla gaana
+rewind: peeche karo, thoda peeche
+forward: aage karo, thoda aage
+quieter: awaaz kam karo, awaz kam karo, aawaz kam karo, awaaz kam, volume kam karo
+louder: awaaz badhao, awaz badhao, awaaz zyada karo, volume badhao, volume zyada karo
+mute: awaaz band karo, chup
+back: peeche jao, wapas jao, wapas
+home: ghar jao, home pe jao
+open: <app> kholo, <app> chalao, <app> lagao, <app> chala do, <app> khol do
+close: band karo, band kar do, band karo isko
+closeapp: <app> band karo, <app> band kar do
+cancel: rehne do, mat karo, chhodo
+
+[mpv] Video
+# files\mpv\input.conf
+pause: | key Enter
+forward: | key Right
+rewind: | key Left
+forwardn: | key Right /10
+rewindn: | key Left /10
+next: | key N
+previous: | key P
+nextepisode: | key N
+subtitles: | key S
+audio: | key A
+episodes: | key L
+back: | key Esc
+
+[NuvioDeck] NuvioDeck
+# In the player, from NuvioDeck's own keys (player-ui/controls.js, v0.1.38). Out of the player these keys may do
+# nothing or move the focus. A key press also takes NuvioDeck out of controller mode until the next button.
+pause: | key Space
+forward: | key Right
+rewind: | key Left
+forwardn: | key Right /10
+rewindn: | key Left /10
+nextepisode: | key Shift+N
+next: | key Shift+N
+subtitles: | key S
+audio: | key A
+episodes: | key E
+back: | key Esc
+
+[NuvioCodeineXO] Nuvio
+# In the player, from NuvioCodeineXO's own keys (player-ui/controls.js, v6.2.3: J and L skip 10 s, the arrows 3 s).
+# Its B button sends Esc (files\codeine\pad.patch).
+pause: | key Space
+forward: | key L
+rewind: | key J
+forwardn: | key L /10
+rewindn: | key J /10
+nextepisode: | key N
+next: | key N
+subtitles: | key S
+audio: | key A
+episodes: | key E
+back: | key Esc
+
+[kodi] Kodi
+# Kodi's own keyboard map (system\keymaps\keyboard.xml). In a video, PageUp/PageDown skip to the next or previous
+# item and Right/Left step forward and back (by Kodi's step settings, so no "<n> seconds" here).
+pause: | key Space
+stop: stop, stop the video, stop playing | key X
+forward: | key Right
+rewind: | key Left
+next: | key PageUp
+previous: | key PageDown
+nextepisode: | key PageUp
+subtitles: | key T
+nextsubtitles: next subtitles, other subtitles, change subtitle language | key L
+audio: | key Ctrl+A
+info: info, information, what is this, what's this about | key I
+back: | key Backspace
+
+[VacuumTube] YouTube
+# C toggles captions while a video plays (VacuumTube's keybinds.js). Search, seeking and back by key aren't checked
+# here, so they're left out.
+subtitles: | key C
+
+[Spotify] Spotify
+# Play, next and previous are the media keys from [*], as its JoyXoff profile sends them. Search opens Spotify's own
+# search page through its spotify:search: links.
+search: | uri spotify:search:<query>
