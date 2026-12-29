@@ -106,6 +106,9 @@ Apps already on the PC are left as they are.
 
 - The PC sleeps after 30 minutes without use and wakes with Wake-on-LAN. A film playing or a download keeps it awake,
   and the 30 minutes count from when that ends.
+- With `"tv_mac"` set to the TV's MAC address, the PC turns the TV on whenever it starts or wakes (not when a timer
+  wakes it for updates). The TV needs its network power-on setting: Samsung "Power On with Mobile", LG "Turn on via
+  Wi-Fi", Sony "Remote start". The MAC is in the TV's network status screen or your router's device list.
 
 **Files and tasks**
 
@@ -128,7 +131,18 @@ and Game Pass games need a sign-in once, in Playnite's desktop mode.
   <tr><td><img src="docs/playnite-profiles.jpg" alt="Selene's profile picker"></td><td><img src="docs/playnite-collection.jpg" alt="The library grid"></td></tr>
 </table>
 
-**Media** has YouTube, NuvioDeck, a Browser (Edge, with the uBlock Origin Lite ad blocker; `"ublock": false` leaves it out), Spotify, Kodi if you have it, and any tiles you add.
+**Media** has YouTube, NuvioDeck, a Browser ([Firefox ESR](https://www.firefox.com/browsers/enterprise/), the long-support Firefox, with the [uBlock Origin](https://github.com/gorhill/uBlock) ad blocker; `"ublock": false` leaves it out, `"firefox": false` skips the Browser tile), Spotify, Kodi if you have it, and any tiles you add.
+
+In the Browser, a click on a link to a video file (`.mkv`, `.mp4`, `.webm`, a Pixeldrain file or list) plays it full
+screen in [mpv](https://mpv.io) instead, which also plays files browsers can't, like `.mkv`. Videos inside web
+pages (YouTube, streaming sites) stay in the browser, and a link that needs a sign-in or doesn't answer as a video
+opens in the browser as before. Ctrl-click or right-click > Save link still downloads.
+
+In mpv, ✕ pauses, ○ closes it and remembers where you were, □ switches subtitles, Create the audio track, and the
+D-pad seeks. A list of videos (a Pixeldrain list, or a link to a whole season or arc) starts at the first one you
+haven't finished; L1/R1 skip between them and △ shows the list. The link still counts as visited, so sites that mark
+watched episodes keep doing so. Pixeldrain's free tier allows about 6 GB a day, in mpv or the browser.
+`"video_links": false` turns this off.
 
 **Utilities** has the tools:
 
@@ -146,6 +160,7 @@ and Game Pass games need a sign-in once, in Playnite's desktop mode.
 - **Drives**: each drive's health, life left, temperature, bad sectors and free space, from a check that runs at
   startup and every day (`C:\ProgramData\Drives\history.csv` keeps every reading). When a drive starts failing,
   wears out or fills up, a card says so the next time you're back in Playnite, once a day, never over a video.
+- **Task Manager** and **PowerShell**, a command prompt.
 - **NuvioDeck Patch**, **Update my-console** and **Welcome**.
 
 ![The Utilities tab](docs/playnite-utilities.jpg)
@@ -185,6 +200,7 @@ Each of these is asked during setup or set in `settings.json`:
 - A boot intro and your own boot logo (`intro`, `boot_logo`).
 - A screensaver that streams a shared Google Photos album (`album_link`). L1+R1 hides a photo for good.
 - Windows Update off (`block_windows_updates`).
+- No "Windows protected your PC" screen before unsigned downloads run (`"smartscreen": false`). Defender still scans them.
 - RustDesk for remote access, or SSH for a separate key-only admin account (`rustdesk`, `ssh_key`).
 - Game streaming to a laptop, phone or handheld with [Moonlight](https://moonlight-stream.org), through
   [Sunshine](https://github.com/LizardByte/Sunshine) (`game_streaming`). See [Playing away from the TV](#playing-away-from-the-tv).
@@ -216,8 +232,8 @@ Buttons are named the PlayStation way. On an Xbox pad, ✕ is A, ○ is B, □ i
 | Where | Controls |
 |---|---|
 | Playnite | □ starts a tile, ✕ opens its details, △ searches, ○ goes back. |
-| Any app | JoyXoff: left stick moves the pointer, ✕ clicks, ○ goes back. |
-| Any app | L3+Options opens the on-screen keyboard (except in Kodi, which has its own). It types straight into the app's text box, so you can fix what's already there: ✕ types, □ is Backspace, △ adds a space, L1/R1 move the cursor, L2 is Shift (twice for Caps Lock), R2 switches to symbols, Options presses Enter and closes it, ○ closes it. The bottom row also has Tab and Paste. R3 (or the voice key) closes it and starts voice typing: talk, then press R3 again and your words are typed into the box. It runs offline with [Handy](https://github.com/cjpais/Handy) and needs a microphone, such as the pad's. L3+□ opens JoyXoff's keyboard, which also works on the sign-in screen. |
+| Any app | JoyXoff: left stick moves the pointer, ✕ clicks, □ right-clicks, the right stick scrolls, ○ goes back. |
+| Any app | L3+Options opens the on-screen keyboard (except in Kodi, which has its own); in the browser Options alone does. It opens at the top when the text box is low on the screen. It types straight into the app's text box, so you can fix what's already there: ✕ types, □ is Backspace, △ adds a space, L1/R1 move the cursor, L2 is Shift (twice for Caps Lock), R2 switches to symbols, Options presses Enter and closes it, ○ closes it. The bottom row also has Tab and Paste. R3 (or the voice key) closes it and starts voice typing: talk, then press R3 again and your words are typed into the box. It runs offline with [Handy](https://github.com/cjpais/Handy) and needs a microphone, such as the pad's. L3+□ opens JoyXoff's keyboard, which also works on the sign-in screen. |
 | NuvioDeck | △ searches. In the player, □ opens audio tracks and △ opens subtitles. |
 | YouTube | VacuumTube reads the controller itself. Mute (Alt+F4) closes it. |
 | Kodi | ✕ selects, ○ goes back. During a video, □ opens the menu for audio and subtitles. |
@@ -298,7 +314,9 @@ my-console installs and builds on these projects:
 
 - [Playnite](https://github.com/JosefNemec/Playnite) by Josef Nemec, with [Selene](https://github.com/mattxslv/Selene)
   by mattxslv and darklinkpower's [Playnite extensions](https://github.com/darklinkpower/PlayniteExtensionsCollection)
-- [NuvioDeck](https://github.com/kllakm/NuvioDeck) by kllakm, and [mpv](https://mpv.io), its video player
+- [Firefox](https://www.firefox.com) by Mozilla and [uBlock Origin](https://github.com/gorhill/uBlock) by Raymond Hill
+- [NuvioDeck](https://github.com/kllakm/NuvioDeck) by kllakm, and [mpv](https://mpv.io), its video player and the Browser's
+  (Windows builds by [shinchiro](https://github.com/shinchiro/mpv-winbuild-cmake))
 - [JoyXoff](https://joyxoff.com) by Diego Ferracini
 - [DS4Windows](https://github.com/hbashton/DS4Windows) (hbashton's version 5, with VIIPER), and
   [HidHide](https://github.com/nefarius/HidHide) by Nefarius
