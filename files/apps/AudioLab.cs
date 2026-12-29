@@ -406,6 +406,9 @@ static class Setup
             var lines = new List<string> {
                 "# Written by Audio Lab (C:\\ProgramData\\AudioLab\\upmix.ini). Spreads front left/right to the other speakers.",
                 "Stage: pre-mix" };
+            // 5.1 speakers: Windows hands streams over in the 7.1 layout, and a film's 5.1 surrounds arrive on the side
+            // channels, which no speaker plays. Fold them into the rear pair (the stereo upmix below adds to that).
+            if (!sides) lines.Add("Copy: RL=RL+SL RR=RR+SR SL=0*SL SR=0*SR");
             // A film's centre channel carries the dialogue and the front pair the music it competes with: lifting voices turns
             // the front pair down (so nothing clips), lowering them turns the centre down; surrounds and sub stay as mixed.
             if (SurroundMode && u["center"] != 0)
