@@ -43,6 +43,10 @@ Step 'Soundbar stays on while nothing plays, PC still sleeps' {
 
 Step 'Dolby Access (Dolby Atmos for Home Theater)' {
     if (-not ($Cfg.sound -and $tv -and $tv.Mat)) { Skip 'no Atmos output'; return }
+    # the watcher picks Atmos in Settings by itself after Windows re-creates the TV's output (Settings shows for a few seconds)
+    $auto = 'C:\ProgramData\AudioLab\spatial-auto.txt'
+    if ($Cfg.spatial_auto -and -not (Test-Path $auto)) { New-Item $auto -ItemType File | Out-Null; Changed }
+    elseif (-not $Cfg.spatial_auto -and (Test-Path $auto)) { Remove-Item $auto; Changed }
     if (Get-AppxPackage -AllUsers DolbyLaboratories.DolbyAccess) { return }
     $winget = "$Local\Microsoft\WindowsApps\winget.exe"
     $log = "$Data\logs\dolby-install.log"

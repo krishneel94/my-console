@@ -36,6 +36,7 @@
     passthrough     = $false      # films go through the PC (Audio Lab lifts the dialogue); $true sends Kodi's and NuvioDeck's
                                   # own Dolby / DTS track to the soundbar instead, keeping Atmos height effects
     keep_soundbar_awake = $false  # an inaudible sound keeps the soundbar out of standby, for bars whose auto power-off can't be turned off
+    spatial_auto    = $false      # after Windows re-creates the TV's output, the sound watcher re-picks Dolby Atmos in Settings itself (Settings shows for a few seconds)
     rustdesk        = $false      # remote access (asked on the first run)
     game_streaming  = $false      # Sunshine: play on a laptop or phone with Moonlight (asked on the first run)
     tailscale       = $false      # with game_streaming: Tailscale, so Moonlight works away from home (asked)
