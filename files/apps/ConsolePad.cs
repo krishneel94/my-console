@@ -175,6 +175,7 @@ static class Batteries
     // DSU battery codes: 1 dying, 2 low, 3 medium, 4 high, 5 full, 0xEE charging, 0xEF charged
     public static readonly Dictionary<int, byte> Levels = new Dictionary<int, byte>();
     static UdpClient udp; static uint[] crcTable; static DateTime asked; static readonly HashSet<int> answered = new HashSet<int>();
+    static readonly Dictionary<int, DateTime> since = new Dictionary<int, DateTime>();
     static uint Crc(byte[] b)
     {
         if (crcTable == null) { crcTable = new uint[256]; for (uint n = 0; n < 256; n++) { uint c = n; for (int k = 0; k < 8; k++) c = (c & 1) != 0 ? 0xEDB88320 ^ (c >> 1) : c >> 1; crcTable[n] = c; } }
@@ -204,7 +205,11 @@ static class Batteries
             {
                 var r = udp.Receive(ref from);
                 if (r.Length < 31 || Encoding.ASCII.GetString(r, 0, 4) != "DSUS" || BitConverter.ToInt32(r, 16) != 0x100001) continue;
-                if (r[21] == 2) { byte old; if (!Levels.TryGetValue(r[20], out old) || old != r[30]) changed = true; Levels[r[20]] = r[30]; answered.Add(r[20]); }   // slot connected
+                if (r[21] != 2) { since.Remove(r[20]); continue; }   // slot not connected
+                answered.Add(r[20]); if (!since.ContainsKey(r[20])) since[r[20]] = DateTime.Now;
+                // DS4Windows answers 0% until the pad's first report: a "low" in its first seconds is not real
+                if (r[30] <= 2 && (DateTime.Now - since[r[20]]).TotalSeconds < 10) continue;
+                byte old; if (!Levels.TryGetValue(r[20], out old) || old != r[30]) changed = true; Levels[r[20]] = r[30];
             }
         }
         catch { }
@@ -559,7 +564,7 @@ public static class ConsolePad
             for (int i = 0; i < 4 && pads >= 0; i++) if (((now ^ pads) >> i & 1) != 0)
             {
                 bool on = (now >> i & 1) != 0; say("Controller " + (i + 1) + (on ? " connected" : " disconnected"), on ? i : -1);
-                if (on) Batteries.Ask();
+                if (on) { Batteries.Ask(); nextAsk = DateTime.Now.AddSeconds(12); }   // and again once its real level is in
             }
             pads = now;
             if (used && DateTime.Now >= nextPoke) { StillHere(); nextPoke = DateTime.Now.AddSeconds(30); }
