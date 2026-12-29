@@ -1,4 +1,4 @@
-# Puts back what setup changed: registry values, scheduled tasks and its ProgramData folders. Run as admin.
+# Puts back what setup changed: registry values, scheduled tasks, firewall rules and its ProgramData folders. Run as admin.
 # Apps stay installed (Settings > Apps), and the console account keeps its blank password.
 param([string]$Data = 'C:\ProgramData\my-console')
 $ErrorActionPreference = 'Stop'
@@ -7,7 +7,8 @@ if (-not (Test-Path $log)) { throw "nothing recorded in $log" }
 $entries = @(Get-Content $log | ForEach-Object { $_ | ConvertFrom-Json }); [array]::Reverse($entries)
 $dirs = @(); $hives = @()
 foreach ($e in $entries) {
-    if ($e.task) { Unregister-ScheduledTask $e.task -Confirm:$false -ErrorAction SilentlyContinue; continue }
+    if ($e.task) { Stop-ScheduledTask $e.task -ErrorAction SilentlyContinue; Unregister-ScheduledTask $e.task -Confirm:$false -ErrorAction SilentlyContinue; continue }
+    if ($e.fw) { Remove-NetFirewallRule -Name $e.fw -ErrorAction SilentlyContinue; continue }
     if ($e.dir) { $dirs += $e.dir; continue }
     if ($e.reg -match '^Registry::HKEY_USERS\\(S-[\d-]+)' -and -not (Test-Path "Registry::HKEY_USERS\$($Matches[1])")) {
         $sid = $Matches[1]; $prof = (Get-CimInstance Win32_UserProfile -Filter "SID='$sid'").LocalPath
