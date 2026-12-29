@@ -93,7 +93,21 @@ Step 'On-screen keyboard (L3+Start) and Spotify button card' {
         Copy-Item (Get-ChildItem "$Cache\vosk-model" -Directory | Select-Object -First 1).FullName "$vosk\model" -Recurse -Force
         Changed
     }
-    $flags = @(if ($Cfg.controller -ne 'xbox') { '--playstation' }) + @(if ($Cfg.spotify -and $Cfg.spotify_card) { '--spotify' }) + @(if ($Cfg.voice_commands) { '--listen' })
+    # Parakeet (offline speech to text, through sherpa-onnx) for voice typing and what follows "hey console"
+    $pk = 'C:\ProgramData\ConsolePad\parakeet'
+    if (($Cfg.voice_typing -or $Cfg.voice_commands) -and -not (Test-Path "$pk\model\tokens.txt")) {
+        foreach ($a in @($Cfg.sherpa_url, $Cfg.sherpa_sha256), @($Cfg.parakeet_url, $Cfg.parakeet_sha256)) {
+            $t = Get-Download $a[0] (Split-Path $a[0] -Leaf) $a[1]
+            New-Item -ItemType Directory "$Cache\speech" -Force | Out-Null
+            & tar.exe -xjf $t -C "$Cache\speech"; if ($LASTEXITCODE) { throw "unpacking $(Split-Path $t -Leaf) failed" }
+        }
+        New-Item -ItemType Directory "$pk\model" -Force | Out-Null
+        Get-ChildItem "$Cache\speech" -Recurse -Include onnxruntime.dll, onnxruntime_providers_shared.dll, sherpa-onnx-c-api.dll | Where-Object { $_.Directory.Name -eq 'lib' } | Copy-Item -Destination $pk -Force
+        Get-ChildItem "$Cache\speech" -Recurse -Include encoder.int8.onnx, encoder.int8.weights, decoder.int8.onnx, joiner.int8.onnx, tokens.txt | Copy-Item -Destination "$pk\model" -Force
+        Remove-Item "$Cache\speech" -Recurse -Force
+        Changed
+    }
+    $flags = @(if ($Cfg.controller -ne 'xbox') { '--playstation' }) + @(if ($Cfg.spotify -and $Cfg.spotify_card) { '--spotify' }) + @(if ($Cfg.voice_commands) { '--listen' }) + @(if ($Cfg.voice_typing) { '--voice' })
     Set-LogonTask 'Console Pad' 'C:\ProgramData\ConsolePad\ConsolePad.exe' ($flags -join ' ') 10
     # a copy left running is now ConsolePad.exe.old, which JoyXoff's keyboard profile doesn't match: restart it
     if ((Get-Content $stamp) -ne $was -and (Get-Process ConsolePad -ErrorAction SilentlyContinue)) {
@@ -126,44 +140,6 @@ Step 'YouTube (VacuumTube, the TV interface)' {
     if (-not (Get-NetFirewallApplicationFilter -Program $exe -ErrorAction SilentlyContinue)) {
         New-NetFirewallRule -DisplayName 'VacuumTube (my-console)' -Direction Inbound -Program $exe -Action Allow -Profile Private | Out-Null; Changed
     }
-}
-
-Step 'Voice typing (Handy)' {
-    # The keyboard's voice key starts and stops it; it types what you say into the app's box, all on this PC
-    if (-not ($Cfg.voice_typing -and $Cfg.keyboard)) { Skip 'off'; return }
-    $exe = "$Local\Handy\handy.exe"
-    $new = -not (Test-Installed $exe (Get-PinSha $Cfg.handy_repo))
-    if ($new) {
-        $a = Get-GitHubAsset $Cfg.handy_repo '^Handy_[\d.]+_x64-setup\.exe$'
-        Stop-App handy
-        Invoke-AsUser (Get-Download $a.Url $a.Name $a.Sha256) '/S' 300 | Out-Null   # per-user install
-        if (-not (Test-Path $exe)) { throw 'Handy did not install' }
-        Set-Installed $exe $a.Sha256; Changed
-    }
-    $repo, $file, $rev, $sha = $Cfg.handy_model
-    $hub = "$($User.Profile)\.cache\huggingface\hub\models--$($repo -replace '/', '--')"
-    $model = "$hub\snapshots\$rev\$file"
-    if (-not (Test-Path $model)) {
-        New-Item -ItemType Directory (Split-Path $model), "$hub\refs" -Force | Out-Null
-        Move-Item (Get-Download "https://huggingface.co/$repo/resolve/$rev/$file" $file $sha) $model
-        [IO.File]::WriteAllText("$hub\refs\main", $rev); Changed
-    }
-    # Without these Handy opens its first-run or What's New window over Playnite
-    $want = @{ selected_model = "$repo/$file"; onboarding_completed = $true; start_hidden = $true; show_whats_new_on_update = $false }
-    $mic = Get-PnpDevice -Class AudioEndpoint -PresentOnly -ErrorAction SilentlyContinue |
-        Where-Object { $_.FriendlyName -match 'DualSense' -and $_.InstanceId -like 'SWD\MMDEVAPI\{0.0.1.*' } | Select-Object -First 1
-    if ($mic) { $want.selected_microphone = $mic.FriendlyName }
-    $store = "$Roaming\com.pais.handy\settings_store.json"
-    $json = if (Test-Path $store) { Get-Content $store -Raw -Encoding UTF8 | ConvertFrom-Json } else { [pscustomobject]@{ settings = [pscustomobject]@{} } }
-    $diff = @($want.Keys | Where-Object { $json.settings.$_ -ne $want[$_] })
-    if ($diff) {
-        Stop-App handy   # it would write its own copy back
-        foreach ($k in $diff) { $json.settings | Add-Member $k $want[$k] -Force }
-        New-Item -ItemType Directory (Split-Path $store) -Force | Out-Null
-        [IO.File]::WriteAllText($store, ($json | ConvertTo-Json -Depth 10)); Changed
-    }
-    Set-LogonTask 'Handy' $exe '--start-hidden' 15
-    if ($diff -or $new) { Start-ScheduledTask 'Handy' }
 }
 
 Step 'Firefox (the Browser)' {

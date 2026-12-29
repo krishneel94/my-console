@@ -21,16 +21,10 @@ $exe = ($jx -match '^path ') -replace '^path '
 Want ($steps -match [regex]::Escape("Build-CSharp `"`$Root\files\apps\ConsolePad.cs`" '$exe'")) "JoyXoff keyboard profile's path is where setup builds ConsolePad"
 Want ((Grab 'files\apps\nuviodeck-gate\gate_common.h' 'lstrcmpW\(t, L"([^"]+)"\)') -eq $title) "NuvioDeck gate looks for ConsolePad's window ($title)"
 
-$handy = Grab $pad 'LocalApplicationData\) \+ @"([^"]+)"'
-Want ($steps -match [regex]::Escape("`"`$Local$handy`"")) "ConsolePad starts Handy where setup installs it ($handy)"
-$tag = (Import-PowerShellDataFile "$root\defaults.psd1").pinned.'cjpais/Handy'[0]
-$flag = Grab $pad 'Process.Start\(Handy, "([^"]+)"\)'
-try {
-    $src = 'cli.rs', 'lib.rs' | ForEach-Object { (Invoke-WebRequest "https://raw.githubusercontent.com/cjpais/Handy/$tag/src-tauri/src/$_" -UseBasicParsing).Content }
-    Want ($src[0] -match "pub $($flag.TrimStart('-').Replace('-', '_')): bool" -and $src[1].Contains("`"$flag`"")) "Handy $tag takes $flag and passes it to the running copy"
-} catch {
-    if ($_.Exception.Response.StatusCode -eq 'NotFound') { Want $false "Handy $tag source moved: update this check" } else { Write-Warning "Handy check skipped: $($_.Exception.Message)" }
-}
+$padText = Get-Content "$root\$pad" -Raw
+Want ($steps -match 'sherpa-onnx-c-api\.dll' -and $padText -match 'sherpa-onnx-c-api\.dll') 'setup copies the sherpa-onnx DLL ConsolePad loads'
+Want ($steps -match "'--voice'" -and $padText -match '"--voice"') 'setup passes --voice, which ConsolePad reads'
+Want ((Import-PowerShellDataFile "$root\defaults.psd1").sherpa_url -match '/v2\.0\.4/' -and $padText -match "sherpa-onnx 2\.0\.4") "ConsolePad's sherpa-onnx structs match the pinned version"
 
 # Every repo file setup uses exists (files\build is made by tools\release.sh); foreach loops over literal names are expanded.
 foreach ($file in @(Get-ChildItem "$root\steps\*.ps1") + (Get-Item "$root\setup.ps1", "$root\update.ps1")) {

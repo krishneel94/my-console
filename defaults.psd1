@@ -21,7 +21,7 @@
     nuviodeck       = $true
     nuviodeck_patch = $true       # PlayStation glyphs + player controller fixes, re-applied after NuvioDeck updates
     spotify         = $true
-    voice_typing    = $true       # Handy: offline speech to text for the on-screen keyboard's voice key (R3)
+    voice_typing    = $true       # Parakeet: offline speech to text for the on-screen keyboard's voice key (R3)
     youtube         = $true       # YouTube's TV interface (VacuumTube), with its own controller support
     spotify_card    = $true       # Spotify: card listing the buttons, and Y / View open the keyboard in its search box
     voice_commands  = $false      # "hey console, show me the controls" / "open <tile>" on the pad's mic (always listening, offline with Vosk, nothing is saved or sent)
@@ -73,8 +73,6 @@
     hidhide_repo     = 'nefarius/HidHide'
     nuviodeck_repo   = 'kllakm/NuvioDeck'
     vacuumtube_repo  = 'shy1132/VacuumTube'
-    handy_repo       = 'cjpais/Handy'
-    handy_model      = 'handy-computer/parakeet-unified-en-0.6b-gguf', 'parakeet-unified-en-0.6b-Q8_0.gguf', '7e948f21b7bdbac698d3318db9d350f1096f3b6c', '4b50b6dd862bf6e346929aaf4f5eaacec003bfa3f56462d6c874b41ef2f38795'   # Hugging Face repo, file, revision, sha256
     rustdesk_repo    = 'rustdesk/rustdesk'
     sunshine_repo    = 'LizardByte/Sunshine'
     mpv_repo         = 'shinchiro/mpv-winbuild-cmake'
@@ -86,7 +84,6 @@
         'nefarius/HidHide'     = 'v1.5.230.0', 'f4bbbcb82e6258641b887c74bc81c4c5f66e4aa811808dfc304347687b7605f6'
         'kllakm/NuvioDeck'     = 'v0.1.38', '70d4aff1ac6189efd2fc38144dc5dceb4a042d6cccf42af28e9de87b4a4b9137'
         'shy1132/VacuumTube'   = 'v2.1.1', 'bb9299b7712a2d1d32c02e1165e3a6776cfa2e80dfa05e098049892decac7b1d'
-        'cjpais/Handy'         = 'v0.10.2', '2ba683434110fbda3ea68e244fe2ae2d49fa639b8a2d46790bec67e57c6e280c'
         'shinchiro/mpv-winbuild-cmake' = '20261208', 'fec0497e6baadcfbda036a3934d40de9b9d1647371e71227102d218ebd3f7c41'
         'rustdesk/rustdesk'    = '1.4.9', 'eaedeb0088e687bf46f7c46a9c6ea5493ce51f3134dfd6acbedb47b5b9136274'
         'LizardByte/Sunshine'  = 'v2026.914.233613', '1d7fed8beecd5889dc7ff14cf9f42d6d38f37c3066c13c6c2a5f4e91847e0ccf'
@@ -130,4 +127,8 @@
     vosk_sha256         = 'f1dcc9cca460630f81ea8f71794f69c80bed6556d2a4e6237b5785e1d2dff34b'
     vosk_model_url      = 'https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip'
     vosk_model_sha256   = '30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498'
+    sherpa_url          = 'https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.4/sherpa-onnx-v2.0.4-win-x64-shared-MT-Release-no-tts.tar.bz2'
+    sherpa_sha256       = '156c0bc9d11c2e487988af145b1884e52b407930e4fbe5f0ff16fb65c7a639a8'
+    parakeet_url        = 'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8.tar.bz2'
+    parakeet_sha256     = '32138e576b4f074155bb3c51f3a7c242c741948b5fce2c6e670cfbf43ccd4775'
 }

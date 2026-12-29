@@ -233,7 +233,7 @@ Buttons are named the PlayStation way. On an Xbox pad, ✕ is A, ○ is B, □ i
 |---|---|
 | Playnite | □ starts a tile, ✕ opens its details, △ searches, ○ goes back. |
 | Any app | JoyXoff: left stick moves the pointer, ✕ clicks, □ right-clicks, the right stick scrolls, ○ goes back. |
-| Any app | L3+Options opens the on-screen keyboard (except in Kodi, which has its own); in the browser Options alone does. It opens at the top when the text box is low on the screen. It types straight into the app's text box, so you can fix what's already there: ✕ types, □ is Backspace, △ adds a space, L1/R1 move the cursor, L2 is Shift (twice for Caps Lock), R2 switches to symbols, Options presses Enter and closes it, ○ closes it. The bottom row also has Tab and Paste. R3 (or the voice key) closes it and starts voice typing: talk, then press R3 again and your words are typed into the box. It runs offline with [Handy](https://github.com/cjpais/Handy) and needs a microphone, such as the pad's. L3+□ opens JoyXoff's keyboard, which also works on the sign-in screen. |
+| Any app | L3+Options opens the on-screen keyboard (except in Kodi, which has its own); in the browser Options alone does. It opens at the top when the text box is low on the screen. It types straight into the app's text box, so you can fix what's already there: ✕ types, □ is Backspace, △ adds a space, L1/R1 move the cursor, L2 is Shift (twice for Caps Lock), R2 switches to symbols, Options presses Enter and closes it, ○ closes it. The bottom row also has Tab and Paste. R3 (or the voice key) closes it and starts voice typing: a "Listening" card shows, you talk, then press R3 again and your words are typed into the box. It runs offline with NVIDIA's [Parakeet](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2) model (about 650 MB, through [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)) on the pad's mic, which is only on while you talk. L3+□ opens JoyXoff's keyboard, which also works on the sign-in screen. |
 | NuvioDeck | △ searches. In the player, □ opens audio tracks and △ opens subtitles. |
 | YouTube | VacuumTube reads the controller itself. Mute (Alt+F4) closes it. |
 | Kodi | ✕ selects, ○ goes back. During a video, □ opens the menu for audio and subtitles. |
@@ -246,8 +246,9 @@ When a pad connects, drops or runs low on battery, a small card says so at the t
 Forgot what a button does? Turn on voice commands (asked in setup's extras, or `"voice_commands": true`), then say **"hey console, show me the controls"** (or "what do
 the buttons do", "how do I use this") and a card lists the buttons for the app in front; any button or "hey console,
 hide the controls" closes it. **"Hey console, open YouTube"** starts a tile by its name. It listens on the pad's mic
-with [Vosk](https://alphacephei.com/vosk/) (offline speech to text, about 120 MB) and acts only on what follows
-"hey console"; nothing is saved or sent anywhere. The pad's mic stays on while it listens, so the battery runs down a
+for the word "console" with [Vosk](https://alphacephei.com/vosk/) (small and cheap enough to run all the time, about
+120 MB), then Parakeet, the same model as voice typing, writes down the phrase. It acts only when the phrase starts
+with "hey console"; everything runs on this PC and nothing is saved or sent anywhere. The pad's mic stays on while it listens, so the battery runs down a
 little faster; it's off unless you turn it on. The card's text is in [controls.txt](files/apps/controls.txt).
 
 With an Xbox pad (`"controller": "xbox"`), setup skips DS4Windows and HidHide. Everything else works through XInput,
@@ -328,7 +329,8 @@ my-console installs and builds on these projects:
 - [DS4Windows](https://github.com/hbashton/DS4Windows) (hbashton's version 5, with VIIPER), and
   [HidHide](https://github.com/nefarius/HidHide) by Nefarius
 - [VacuumTube](https://github.com/shy1132/VacuumTube) by shy1132
-- [Handy](https://github.com/cjpais/Handy) by cjpais (offline speech to text)
+- [Parakeet](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2) by NVIDIA, run with [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)
+  by k2-fsa, and [Vosk](https://alphacephei.com/vosk/) by Alpha Cephei (offline speech to text)
 - [Equalizer APO](https://sourceforge.net/projects/equalizerapo/) by Jonas Thedering
 - [HackBGRT](https://github.com/Metabolix/HackBGRT) by Metabolix, [ViVeTool](https://github.com/thebookisclosed/ViVe)
   by thebookisclosed, and Windows Update Blocker by [Sordum](https://www.sordum.org)

@@ -17,7 +17,7 @@ using System.Windows.Forms;
 // and leaves the pad to it, and it hands focus back to the app for each key press.
 // Each key on the bottom row shows the button that also does it (X backspace, Y space, LB/RB cursor, LT shift, twice
 // for caps lock, RT symbols, R3 voice typing, B done, Start enter); A presses the key under the cursor.
-// Voice typing uses Handy (offline speech to text) when it's installed, else Windows' own (Win+H); R3 again stops it.
+// Voice typing uses Parakeet on the pad's mic (--voice), else Handy if it's installed, else Windows' own (Win+H); R3 again stops it.
 // With --spotify it also shows Spotify's button card, and Y or View in Spotify opens the keyboard in its search box.
 // PS (DS4Windows sends it as F24, a key nothing else uses, so Windows' own Guide handling stays out of it) shows the open apps: Left/Right (D-pad or
 // stick) pick one, PS again or A switches, B cancels. Holding PS, picking and letting go also switches.
@@ -386,11 +386,88 @@ class Controls : Overlay
     }
 }
 
-// "Hey console, ...": Vosk (offline speech to text, files in vosk\ next to this program) writes down what's said on the
-// pad's mic; Intent works out the command from the words after "hey console", so other wordings work too.
+// Parakeet (NVIDIA's offline speech to text, through sherpa-onnx's C API) in parakeet\ next to this program: it writes
+// down what's said after "hey console" and what voice typing hears. The structs mirror sherpa-onnx 2.0.4's c-api.h.
+static class Parakeet
+{
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Ansi)] struct Transducer { public string Encoder, Decoder, Joiner; }
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Ansi)] struct One { public string Model; }
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Ansi)] struct Two { public string A, B; }
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Ansi)] struct Whisper { public string Encoder, Decoder, Language, Task; public int Tail, TokenTimes, SegmentTimes; }
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Ansi)] struct SenseVoice { public string Model, Language; public int Itn; }
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Ansi)] struct Moonshine { public string A, B, C, D, E; }
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Ansi)] struct Canary { public string Encoder, Decoder, Source, Target; public int Punctuation; }
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Ansi)] struct FunAsrNano { public string A, B, C, D, E, F; public int MaxNew; public float Temperature, TopP; public int Seed; public string Language; public int Itn; public string Hotwords; }
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Ansi)] struct Qwen3 { public string A, B, C, D; public int MaxTotal, MaxNew; public float Temperature, TopP; public int Seed; public string Hotwords; }
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Ansi)] struct Cohere { public string Encoder, Decoder, Language; public int Punctuation, Itn; }
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Ansi)] struct Model
+    {
+        public Transducer Transducer; public One Paraformer, NemoCtc; public Whisper Whisper; public One Tdnn;
+        public string Tokens; public int Threads, Debug; public string Provider, ModelType, ModelingUnit, BpeVocab, TeleSpeech;
+        public SenseVoice SenseVoice; public Moonshine Moonshine; public Two FireRed; public One Dolphin, ZipformerCtc; public Canary Canary;
+        public One Wenet, Omnilingual, MedAsr; public FunAsrNano FunAsrNano; public One FireRedCtc; public Qwen3 Qwen3; public Cohere Cohere; public One W2vBert, Kaldi;
+    }
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Ansi)] struct Config
+    {
+        public int Rate, Dim; public Model Model; public string LmModel; public float LmScale;
+        public string Decoding; public int MaxActivePaths; public string Hotwords; public float HotwordsScore; public string RuleFsts, RuleFars; public float BlankPenalty;
+        public string HrDict, HrLexicon, HrRuleFsts; public string FstGraph; public int FstMaxActive;
+    }
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern IntPtr LoadLibrary(string path);
+    [DllImport("sherpa-onnx-c-api.dll")] static extern IntPtr SherpaOnnxCreateOfflineRecognizer(ref Config c);
+    [DllImport("sherpa-onnx-c-api.dll")] static extern IntPtr SherpaOnnxCreateOfflineStream(IntPtr r);
+    [DllImport("sherpa-onnx-c-api.dll")] static extern void SherpaOnnxAcceptWaveformOffline(IntPtr s, int rate, float[] samples, int n);
+    [DllImport("sherpa-onnx-c-api.dll")] static extern void SherpaOnnxDecodeOfflineStream(IntPtr r, IntPtr s);
+    [DllImport("sherpa-onnx-c-api.dll")] static extern IntPtr SherpaOnnxGetOfflineStreamResultAsJson(IntPtr s);
+    [DllImport("sherpa-onnx-c-api.dll")] static extern void SherpaOnnxDestroyOfflineStreamResultJson(IntPtr j);
+    [DllImport("sherpa-onnx-c-api.dll")] static extern void SherpaOnnxDestroyOfflineStream(IntPtr s);
+    static IntPtr rec;
+    public static bool Ready { get { return rec != IntPtr.Zero; } }
+    public static bool Load()
+    {
+        if (rec != IntPtr.Zero) return true;
+        string dir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "parakeet"), m = Path.Combine(dir, "model") + "\\";
+        if (!File.Exists(Path.Combine(dir, "sherpa-onnx-c-api.dll")) || !File.Exists(m + "tokens.txt")) return false;
+        try
+        {
+            LoadLibrary(Path.Combine(dir, "onnxruntime.dll")); LoadLibrary(Path.Combine(dir, "sherpa-onnx-c-api.dll"));   // by full path: Vosk owns SetDllDirectory
+            var c = new Config { Rate = 16000, Dim = 80, Decoding = "greedy_search", MaxActivePaths = 4 };
+            c.Model.Transducer = new Transducer { Encoder = m + "encoder.int8.onnx", Decoder = m + "decoder.int8.onnx", Joiner = m + "joiner.int8.onnx" };
+            c.Model.Tokens = m + "tokens.txt"; c.Model.Threads = 2; c.Model.Provider = "cpu"; c.Model.ModelType = "nemo_transducer";
+            rec = SherpaOnnxCreateOfflineRecognizer(ref c);
+        }
+        catch { rec = IntPtr.Zero; }
+        return Ready;
+    }
+    // 16 kHz 16-bit mono sound in, the words out ("" if none)
+    public static string Text(byte[] pcm)
+    {
+        if (!Ready || pcm.Length < 3200) return "";
+        var f = new float[pcm.Length / 2]; for (int i = 0; i < f.Length; i++) f[i] = BitConverter.ToInt16(pcm, i * 2) / 32768f;
+        IntPtr st = SherpaOnnxCreateOfflineStream(rec);
+        try
+        {
+            SherpaOnnxAcceptWaveformOffline(st, 16000, f, f.Length); SherpaOnnxDecodeOfflineStream(rec, st);
+            IntPtr j = SherpaOnnxGetOfflineStreamResultAsJson(st);
+            try
+            {
+                var r = new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<Dictionary<string, object>>(Marshal.PtrToStringAnsi(j));
+                object t; return r.TryGetValue("text", out t) ? ("" + t).Trim() : "";
+            }
+            finally { SherpaOnnxDestroyOfflineStreamResultJson(j); }
+        }
+        finally { SherpaOnnxDestroyOfflineStream(st); }
+    }
+}
+
+// The pad's mic: "hey console, ..." (Vosk hears the wake word, Parakeet the rest; Intent works out the command, so
+// other wordings work too) and voice typing (Parakeet), both offline.
 static class Listener
 {
     public static volatile string Heard;   // the command heard ("controls", "hide" or "open\t<tile>"), for the main loop
+    public static volatile string Typed;   // what voice typing heard, for the main loop to type
+    public static volatile bool Dictating, Woken;   // voice typing records; "console" was just heard (a "Listening" card)
+    static volatile bool stop, always;   // always: listen for "hey console" (the mic stays on), else only while voice typing
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool SetDllDirectory(string path);
     [DllImport("libvosk.dll")] static extern void vosk_set_log_level(int level);
     [DllImport("libvosk.dll", CharSet = CharSet.Ansi)] static extern IntPtr vosk_model_new(string path);
@@ -399,44 +476,90 @@ static class Listener
     [DllImport("libvosk.dll")] static extern IntPtr vosk_recognizer_result(IntPtr r);
     [DllImport("libvosk.dll", CharSet = CharSet.Ansi)] static extern IntPtr vosk_recognizer_new_grm(IntPtr model, float rate, string grammar);
     [DllImport("libvosk.dll")] static extern IntPtr vosk_recognizer_partial_result(IntPtr r);
-    // rec writes down everything; wake only knows "console", so it hears that word far better than rec does ("council", "he's also")
-    static IntPtr rec, wake; static DateTime wokeAt = DateTime.MinValue;
-    public static bool Load()
+    [DllImport("libvosk.dll")] static extern void vosk_recognizer_reset(IntPtr r);
+    // Vosk only listens for "console" (a recognizer that knows nothing else hears it far better than one that writes
+    // down everything: "council", "he's also"); Parakeet then writes down the whole phrase. Without Parakeet, Vosk's
+    // free-form recognizer (rec) does that, less well.
+    static IntPtr rec, wake;
+    static bool LoadVosk()
     {
         string dir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "vosk");
         if (!File.Exists(Path.Combine(dir, "libvosk.dll"))) return false;
-        try { SetDllDirectory(dir); vosk_set_log_level(-1); IntPtr model = vosk_model_new(Path.Combine(dir, "model")); if (model != IntPtr.Zero) { rec = vosk_recognizer_new(model, 16000f); wake = vosk_recognizer_new_grm(model, 16000f, "[\"hey console\", \"console\", \"[unk]\"]"); } }
-        catch { }
-        return rec != IntPtr.Zero;
-    }
-    // Feeds 16 kHz mono sound; returns the text when a phrase ends (a pause), else null
-    public static string Feed(byte[] b, int n)
-    {
-        if (wake != IntPtr.Zero)
+        try
         {
-            bool end = vosk_recognizer_accept_waveform(wake, b, n) != 0;
-            if (Marshal.PtrToStringAnsi(end ? vosk_recognizer_result(wake) : vosk_recognizer_partial_result(wake)).Contains("console")) wokeAt = DateTime.Now;
+            SetDllDirectory(dir); vosk_set_log_level(-1); IntPtr model = vosk_model_new(Path.Combine(dir, "model"));
+            if (model != IntPtr.Zero) { wake = vosk_recognizer_new_grm(model, 16000f, "[\"hey console\", \"console\", \"[unk]\"]"); if (!Parakeet.Ready) rec = vosk_recognizer_new(model, 16000f); }
         }
+        catch { }
+        return wake != IntPtr.Zero;
+    }
+    // Feeds 16 kHz mono sound to the wake recognizer: whether "console" is in what it has so far. Where in the sentence
+    // it can't tell ("I think the console..."): Parakeet's transcript decides that.
+    static bool Wake(byte[] b, int n)
+    {
+        bool end = vosk_recognizer_accept_waveform(wake, b, n) != 0;
+        return Marshal.PtrToStringAnsi(end ? vosk_recognizer_result(wake) : vosk_recognizer_partial_result(wake)).Contains("console");
+    }
+    // Loudness of 100 ms of sound, for telling when someone stops talking
+    static double Level(byte[] b) { double sum = 0; for (int i = 0; i + 1 < b.Length; i += 2) { int v = BitConverter.ToInt16(b, i); sum += v * (double)v; } return Math.Sqrt(sum / (b.Length / 2)); }
+    static string Free(byte[] b, int n)   // Vosk's own transcript when a phrase ends, else null
+    {
         if (vosk_recognizer_accept_waveform(rec, b, n) == 0) return null;
         var m = System.Text.RegularExpressions.Regex.Match(Marshal.PtrToStringAnsi(vosk_recognizer_result(rec)), "\"text\"\\s*:\\s*\"([^\"]*)\"");
         return m.Success && m.Groups[1].Value.Length > 0 ? m.Groups[1].Value : null;
     }
-    // "console" was heard in the last few seconds, i.e. during the phrase that just ended
-    public static bool Woke() { bool w = (DateTime.Now - wokeAt).TotalSeconds < 8; if (w) wokeAt = DateTime.MinValue; return w; }
-    public static void Start(string mic)
+    // Voice typing: R3 starts it, R3 again (or a minute) stops it and the words come back in Typed
+    public static bool CanDictate { get { return Parakeet.Ready; } }
+    public static void Dictate(bool on) { if (on) { stop = false; Dictating = true; } else stop = true; }
+    public static string Words(string t) { return System.Text.RegularExpressions.Regex.Replace(t.ToLowerInvariant(), "[^a-z0-9' ]", " "); }   // Parakeet adds capitals and punctuation
+    public static bool Start(string mic, bool listen)
     {
-        if (!Load()) return;   // its files are missing: no listening
+        Parakeet.Load(); always = listen && LoadVosk();
+        if (!always && !Parakeet.Ready) return false;   // no speech files: no listening
         var pipe = new Pipe();
         new Thread(() => Capture(mic, pipe)) { IsBackground = true }.Start();
-        new Thread(() =>
+        new Thread(() => Hear(pipe)) { IsBackground = true }.Start();
+        return true;
+    }
+    public static void Hear(Stream pipe)
+    {
+        var buf = new byte[3200]; var recent = new Queue<byte[]>(); MemoryStream said = null, typing = null; DateTime from = DateTime.MinValue; bool again = false;
+        var levels = new Queue<double>(); int quiet = 0, loud = 0;   // the last 3 s of loudness; 100 ms chunks below / above the room's noise since the wake word
+        while (true)
         {
-            var buf = new byte[3200];
-            while (true)
+            if (pipe.Read(buf, 0, buf.Length) < buf.Length) return;   // a test's sound ran out
+            if (Dictating)
             {
-                string text = Feed(buf, pipe.Read(buf, 0, buf.Length)), cmd = text == null ? null : Intent.Parse(text, Tiles.Names(), Woke());
-                if (cmd != null) Heard = cmd;
+                if (typing == null) { typing = new MemoryStream(); from = DateTime.Now; }
+                typing.Write(buf, 0, buf.Length);
+                if (stop || (DateTime.Now - from).TotalSeconds > 60) { Typed = Parakeet.Text(typing.ToArray()); typing = null; Dictating = false; }
+                continue;
             }
-        }) { IsBackground = true }.Start();
+            if (!always) continue;
+            bool woke = Wake(buf, buf.Length); double level = Level(buf);
+            levels.Enqueue(level); if (levels.Count > 30) levels.Dequeue(); double floor = levels.Min();   // the room (a TV, too): the quietest moment lately
+            if (rec != IntPtr.Zero)   // no Parakeet: Vosk's transcript of the phrase
+            {
+                string text = Free(buf, buf.Length); if (woke) { from = DateTime.Now; Woken = true; }
+                if (text != null) { string cmd = Intent.Parse(text, Tiles.Names(), (DateTime.Now - from).TotalSeconds < 8); if (cmd != null) Heard = cmd; Woken = false; }
+                continue;
+            }
+            if (said == null)
+            {
+                recent.Enqueue((byte[])buf.Clone()); if (recent.Count > 30) recent.Dequeue();   // the last 3 s: "console" is heard after it's said
+                if (!woke) continue;
+                said = new MemoryStream(); foreach (var c in recent) said.Write(c, 0, c.Length); recent.Clear(); from = DateTime.Now; again = false; Woken = true; quiet = loud = 0;
+                continue;
+            }
+            said.Write(buf, 0, buf.Length);
+            if (level > floor * 2.5 + 200) { loud++; quiet = 0; } else quiet++;
+            bool end = quiet >= 7 && loud > 0 || said.Length > 8 * 32000;   // 0.7 s of quiet after some talk, or 8 s
+            if (!end) continue;
+            string heard = Intent.Parse(Words(Parakeet.Text(said.ToArray())), Tiles.Names());
+            if (heard == null && !again && said.Length < 6 * 32000) { again = true; quiet = loud = 0; continue; }   // "hey console", a pause, then the rest
+            if (heard != null) Heard = heard;
+            said = null; Woken = false; vosk_recognizer_reset(wake);   // or its "console" from this phrase starts the next
+        }
     }
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct WAVEINCAPS { public ushort Mid, Pid; public uint Driver; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Name; public uint Formats; public ushort Channels, Reserved; }
@@ -459,6 +582,7 @@ static class Listener
         var buf = new byte[size];
         while (true)
         {
+            if (!always && !Dictating) { Thread.Sleep(100); continue; }   // the mic is opened only while something listens
             int dev = -1;
             for (int i = 0; i < waveInGetNumDevs() && dev < 0; i++) { var c = new WAVEINCAPS(); if (waveInGetDevCaps((IntPtr)i, ref c, Marshal.SizeOf(c)) == 0 && c.Name.IndexOf(mic, StringComparison.OrdinalIgnoreCase) >= 0) dev = i; }
             var fmt = new WAVEFORMATEX { Tag = 1, Channels = 1, Rate = 16000, BytesPerSec = 32000, Align = 2, Bits = 16 };
@@ -472,7 +596,7 @@ static class Listener
             }
             waveInStart(h);
             DateTime heard = DateTime.Now;
-            for (int next = 0; (DateTime.Now - heard).TotalSeconds < 5; )   // nothing for 5 s: the pad went away
+            for (int next = 0; (DateTime.Now - heard).TotalSeconds < 5 && (always || Dictating); )   // nothing for 5 s: the pad went away
             {
                 var w = (WAVEHDR)Marshal.PtrToStructure(hdrs[next], typeof(WAVEHDR));
                 if ((w.Flags & 1) == 0) { Thread.Sleep(20); continue; }   // WHDR_DONE
@@ -525,7 +649,7 @@ static class Intent
     {
         var w = text.ToLowerInvariant().Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).ToList();
         int at = -1;
-        for (int i = 0; i < Math.Min(3, w.Count) && at < 0; i++) if ((Wake.Contains(w[i]) || Sound(Squash(w[i])) == "knsl") && (i == 0 || Before.Contains(w[i - 1]))) at = i;   // "council", "cancel": what the model often hears
+        for (int i = 0; i < Math.Min(3, w.Count) && at < 0; i++) if ((Wake.Contains(w[i]) || Sound(Squash(w[i])) == "knsl" || Sound(Squash(w[i])) == "kns") && (i == 0 || Before.Contains(w[i - 1]))) at = i;   // "council", "cancel", "kinso": what the models often hear
         if (at < 0 && woke)   // the wake listener heard "console": the command starts at its first verb
         {
             int v = w.FindIndex(x => OpenVerbs.Contains(x) || x == "show" || x == "hide" || x == "close" || x == "what" || x == "how" || x == "help");
@@ -746,8 +870,9 @@ public static class ConsolePad
         try { return Process.GetProcessById((int)pid).ProcessName.Equals(app, StringComparison.OrdinalIgnoreCase); } catch { return false; }
     }
     static readonly string Handy = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData) + @"\Handy\handy.exe";
-    static bool Voice()   // starts or stops dictation into the app in front; true if it's Handy's (which needs stopping)
+    static bool Voice()   // starts or stops dictation into the app in front; true if it's ours or Handy's (which need stopping)
     {
+        if (Listener.CanDictate) { Listener.Dictate(!Listener.Dictating); return true; }
         if (!System.IO.File.Exists(Handy)) { Press(0x48, VK_WIN); return false; }
         Process.Start(Handy, "--toggle-transcription"); return true;
     }
@@ -781,7 +906,10 @@ public static class ConsolePad
         var toast = new Toast(); toast.CreateControl(); int pads = -1, toastSlot = -1; DateTime toastUntil = DateTime.MinValue, nextDriveSay = DateTime.MinValue; var lowSaid = new HashSet<int>();
         Action<string, int> say = (text, slot) => { toast.Say(text, null); toastSlot = slot; toastUntil = DateTime.Now.AddSeconds(4); };
         var controls = new Controls(); controls.CreateControl(); DateTime controlsUntil = DateTime.MinValue;
-        int li = Array.IndexOf(args, "--listen"); if (li >= 0 && controls.Any) Listener.Start(li + 1 < args.Length && !args[li + 1].StartsWith("--") ? args[li + 1] : "DualSens");   // waveIn cuts names at 31 letters
+        int mi = Array.IndexOf(args, "--mic"); string mic = mi >= 0 && mi + 1 < args.Length ? args[mi + 1] : "DualSens";   // waveIn cuts names at 31 letters
+        bool listen = Array.IndexOf(args, "--listen") >= 0 && controls.Any;
+        if (listen || Array.IndexOf(args, "--voice") >= 0) Listener.Start(mic, listen);
+        bool woken = false, dictating = false;
         var sw = new Switcher(); sw.CreateControl(); bool guideWas = false, moved = false; DateTime guideAt = DateTime.MinValue; IntPtr swFrom = IntPtr.Zero; ushort swHeld = 0; DateTime swRepeat = DateTime.MaxValue;
         Action<IntPtr> switchTo = h => { if (h != IntPtr.Zero) { if (IsIconic(h)) ShowWindow(h, 9); Front(h); } sw.Hide(); };   // while the switcher still has focus, so Windows lets it hand focus on
         Action close = () => { SetForegroundWindow(target); kb.Hide(); };
@@ -837,6 +965,13 @@ public static class ConsolePad
             pads = now;
             if (used && DateTime.Now >= nextPoke) { StillHere(); nextPoke = DateTime.Now.AddSeconds(30); }
             ushort down = (ushort)(b & ~last); last = b;
+            // "Listening" while voice typing records or after "hey console"; then the words go to the app in front
+            bool nowDictating = Listener.Dictating, nowWoken = Listener.Woken;
+            if (nowDictating && !dictating || nowWoken && !woken) { toast.Say("Listening\u2026", nowDictating ? Pad.Label("R3") + " to stop" : null, "\uE720"); toastSlot = -1; toastUntil = DateTime.Now.AddSeconds(nowDictating ? 61 : 9); }
+            if (!nowDictating && dictating || !nowWoken && woken) toastUntil = DateTime.Now;
+            dictating = nowDictating; woken = nowWoken;
+            string typed = Listener.Typed;
+            if (typed != null) { Listener.Typed = null; listenUntil = DateTime.MinValue; foreach (char ch in typed.Length > 0 ? typed + " " : "") Type(ch); }
             string heard = Listener.Heard;
             if (heard != null)
             {
