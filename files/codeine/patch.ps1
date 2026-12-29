@@ -1,6 +1,7 @@
 # Patches NuvioCodeineXO (a Nuvio Desktop fork) for the controller: in the player, Square opens audio tracks, Triangle
 # subtitles, and Options or Cross (when no control has focus) plays and pauses, like NuvioDeck; PlayStation glyphs in
-# the hint bar. The class patches are built by tools/build-nuviodeck-ps.sh codeine-pad|codeine-hintbar.
+# the hint bar; Cross on a text box (search, sign-in) opens ConsolePad's keyboard. The class patches are built by
+# tools/build-nuviodeck-ps.sh codeine-pad|codeine-hintbar|codeine-typing.
 # Runs as SYSTEM from the "Nuvio Patch" task (startup, daily, on demand); safe to run again, a patched jar is skipped.
 param([switch]$Force)   # -Force (or the 'force' flag file): close the app if it is running
 $ErrorActionPreference = 'Stop'
@@ -11,7 +12,7 @@ $flag = Join-Path $here 'requests\force'
 if (Test-Path $flag) { $Force = $true; Remove-Item $flag }
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 $xbox = Test-Path (Join-Path $here 'xbox')     # Xbox pads: keep the app's own Xbox icons
-$marker = "controller-pc/patched-codeine-v1$(if ($xbox) { '-xbox' })"
+$marker = "controller-pc/patched-codeine-v2$(if ($xbox) { '-xbox' })"
 
 # installed per user, in each profile's LocalAppData
 $jars = @(Get-ChildItem 'C:\Users\*\AppData\Local\Programs\NuvioCodeineXO\app\composeApp-desktop-*.jar' -ErrorAction SilentlyContinue)
@@ -60,6 +61,7 @@ foreach ($jar in $jars) {
             $true
         }
         if (& $classes 'pad') { Say '  player buttons: patched' } else { Say '  player buttons: skipped (the app changed; rebuild with build-nuviodeck-ps.sh codeine-pad)' }
+        if (& $classes 'typing') { Say '  keyboard opens for text boxes: patched' } else { Say '  keyboard for text boxes: skipped (the app changed; rebuild with build-nuviodeck-ps.sh codeine-typing)' }
         if ($xbox) { Say '  hint bar: Xbox icons kept' }
         elseif (& $classes 'hintbar') { Say '  hint bar: patched' }
         else { Say '  hint bar: skipped (the app changed; rebuild with build-nuviodeck-ps.sh codeine-hintbar)' }

@@ -1109,6 +1109,9 @@ public static class ConsolePad
         uint pid; GetWindowThreadProcessId(GetForegroundWindow(), out pid);
         try { return Process.GetProcessById((int)pid).ProcessName; } catch { return ""; }
     }
+    // A patched app (files\codeine) ends its window title with this while one of its text boxes takes typing
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int InternalGetWindowText(IntPtr h, StringBuilder s, int n);
+    static bool Typing(IntPtr w) { var s = new StringBuilder(256); InternalGetWindowText(w, s, 256); return s.ToString().EndsWith(" - typing"); }
     static bool InFront(string app)
     {
         IntPtr w = GetForegroundWindow(); uint pid; GetWindowThreadProcessId(w, out pid);
@@ -1149,6 +1152,7 @@ public static class ConsolePad
         altF4Hook = OnKey; IntPtr hook = SetWindowsHookEx(13, altF4Hook, GetModuleHandle(null), 0);   // WH_KEYBOARD_LL
         IntPtr target = IntPtr.Zero; var pending = new List<KeyValuePair<Action, bool>>(); ushort last = 0, held = 0; DateTime repeat = DateTime.MaxValue, nextPoke = DateTime.MinValue; int frame = 0;
         DateTime listenUntil = DateTime.MinValue;   // Handy listening (it doesn't stop by itself)
+        bool typing = false, kbForTyping = false;   // the app in front says a text box takes typing; the keyboard opened for that
         var toast = new Toast(); toast.CreateControl(); int pads = -1, toastSlot = -1; DateTime toastUntil = DateTime.MinValue, nextDriveSay = DateTime.MinValue; var lowSaid = new HashSet<int>();
         Action<string, int> say = (text, slot) => { toast.Say(text, null); toastSlot = slot; toastUntil = DateTime.Now.AddSeconds(4); };
         var controls = new Controls(); controls.CreateControl(); DateTime controlsUntil = DateTime.MinValue;
@@ -1325,13 +1329,16 @@ public static class ConsolePad
                     if ((down & (Y | BACK)) != 0) { ClickSearch(GetForegroundWindow()); open = true; }
                 }
                 if (open && InFront("kodi")) open = false;   // Kodi has its own keyboard and reads the pad itself
-                if (open)
+                bool wasTyping = typing; typing = Typing(GetForegroundWindow());
+                bool forTyping = typing && !wasTyping;   // a text box just started taking typing (Cross on it)
+                if (open || forTyping)
                 {
                     target = GetForegroundWindow(); kb.Reset(); kb.Place(TextY(target)); held = 0; pending.Clear();
-                    kb.Show(); Front(kb.Handle); spotify = false;
+                    kb.Show(); Front(kb.Handle); spotify = false; kbForTyping = forTyping && !open;
                 }
                 continue;
             }
+            if (kbForTyping && !Typing(target)) { kbForTyping = typing = false; close(); continue; }   // the text box stopped taking typing
             ushort dir = (ushort)(b & (UP | DOWN | LEFT | RIGHT));
             if (ly > 16000) dir |= UP; if (ly < -16000) dir |= DOWN; if (lx < -16000) dir |= LEFT; if (lx > 16000) dir |= RIGHT;
             bool fire = false;
