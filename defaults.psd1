@@ -24,7 +24,7 @@
     voice_typing    = $true       # Handy: offline speech to text for the on-screen keyboard's voice key (R3)
     youtube         = $true       # YouTube's TV interface (VacuumTube), with its own controller support
     spotify_card    = $true       # Spotify: card listing the buttons, and Y / View open the keyboard in its search box
-    voice_commands  = $false      # "hey console, show me the controls" on the pad's mic (always listening, offline, nothing is saved or sent)
+    voice_commands  = $false      # "hey console, show me the controls" / "open <tile>" on the pad's mic (always listening, offline with Vosk, nothing is saved or sent)
     firefox         = $true       # Firefox ESR is the Browser tile (open source; Edge stays for tiles that ask for it)
     ublock          = $true       # uBlock Origin in Firefox, uBlock Origin Lite in Edge
     video_links     = $true       # video file links in the Browser (.mkv/.mp4, Pixeldrain) play full screen in mpv (needs firefox)
@@ -126,4 +126,8 @@
     tailscale_url       = 'https://pkgs.tailscale.com/stable/tailscale-setup-1.106.6-amd64.msi'
     tailscale_sha256    = '9b7bef47bc3b6eb717118fc591413321eb0737c59b801c5347ec71dd25cab38b'
     hackbgrt_sha256     = '6204911d777ac03e514b90126568ef6faa1d477779b31c536b142dba92f4a2c0'
+    vosk_url            = 'https://github.com/alphacep/vosk-api/releases/download/v0.3.45/vosk-win64-0.3.45.zip'
+    vosk_sha256         = 'f1dcc9cca460630f81ea8f71794f69c80bed6556d2a4e6237b5785e1d2dff34b'
+    vosk_model_url      = 'https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip'
+    vosk_model_sha256   = '30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498'
 }

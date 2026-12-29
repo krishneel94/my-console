@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -11,8 +10,6 @@ using System.Runtime.InteropServices;
 using System.Drawing;
 using System.Threading;
 using System.Windows.Forms;
-using System.Speech.AudioFormat;
-using System.Speech.Recognition;
 
 // On-screen keyboard for the controller, in any app: L3+Start opens it over the app in front (Start alone in a browser) (JoyXoff's own keyboard
 // stays on L3+X, for the sign-in screen and admin prompts this one can't reach). It types into the app's own box like
@@ -24,7 +21,8 @@ using System.Speech.Recognition;
 // With --spotify it also shows Spotify's button card, and Y or View in Spotify opens the keyboard in its search box.
 // PS (DS4Windows sends it as F24, a key nothing else uses, so Windows' own Guide handling stays out of it) shows the open apps: Left/Right (D-pad or
 // stick) pick one, PS again or A switches, B cancels. Holding PS, picking and letting go also switches.
-// With --listen it hears "hey console, show me the controls" on the pad's mic and shows what the buttons do in the app in front.
+// With --listen it hears "hey console, ..." on the pad's mic: "show me the controls" shows what the buttons do in the app in
+// front, "open <tile>" starts a Playnite tile.
 class Keyboard : Form
 {
     static readonly string[] Letters = { "1234567890", "qwertyuiop", "asdfghjkl'", "zxcvbnm,.-" };
@@ -383,26 +381,47 @@ class Controls : Overlay
     }
 }
 
-// "Hey console, ...": Windows' own offline speech recognizer on the pad's mic, for a few fixed phrases only.
+// "Hey console, ...": Vosk (offline speech to text, files in vosk\ next to this program) writes down what's said on the
+// pad's mic; Intent works out the command from the words after "hey console", so other wordings work too.
 static class Listener
 {
-    public static volatile string Heard;   // the command heard, for the main loop
-    public static void Start(string mic) { new Thread(() => Run(mic)) { IsBackground = true }.Start(); }
-    static void Run(string mic)
+    public static volatile string Heard;   // the command heard ("controls", "hide" or "open\t<tile>"), for the main loop
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool SetDllDirectory(string path);
+    [DllImport("libvosk.dll")] static extern void vosk_set_log_level(int level);
+    [DllImport("libvosk.dll", CharSet = CharSet.Ansi)] static extern IntPtr vosk_model_new(string path);
+    [DllImport("libvosk.dll")] static extern IntPtr vosk_recognizer_new(IntPtr model, float rate);
+    [DllImport("libvosk.dll")] static extern int vosk_recognizer_accept_waveform(IntPtr r, byte[] data, int length);
+    [DllImport("libvosk.dll")] static extern IntPtr vosk_recognizer_result(IntPtr r);
+    static IntPtr rec;
+    public static bool Load()
     {
-        try
+        string dir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "vosk");
+        if (!File.Exists(Path.Combine(dir, "libvosk.dll"))) return false;
+        try { SetDllDirectory(dir); vosk_set_log_level(-1); IntPtr model = vosk_model_new(Path.Combine(dir, "model")); if (model != IntPtr.Zero) rec = vosk_recognizer_new(model, 16000f); }
+        catch { }
+        return rec != IntPtr.Zero;
+    }
+    // Feeds 16 kHz mono sound; returns the text when a phrase ends (a pause), else null
+    public static string Feed(byte[] b, int n)
+    {
+        if (vosk_recognizer_accept_waveform(rec, b, n) == 0) return null;
+        var m = System.Text.RegularExpressions.Regex.Match(Marshal.PtrToStringAnsi(vosk_recognizer_result(rec)), "\"text\"\\s*:\\s*\"([^\"]*)\"");
+        return m.Success && m.Groups[1].Value.Length > 0 ? m.Groups[1].Value : null;
+    }
+    public static void Start(string mic)
+    {
+        if (!Load()) return;   // its files are missing: no listening
+        var pipe = new Pipe();
+        new Thread(() => Capture(mic, pipe)) { IsBackground = true }.Start();
+        new Thread(() =>
         {
-            var pipe = new Pipe();
-            var sr = new SpeechRecognitionEngine(new CultureInfo("en-US"));
-            Action<string, string[]> phrases = (name, said) => { var gb = new GrammarBuilder("hey console"); gb.Append(new Choices(said)); sr.LoadGrammar(new Grammar(gb) { Name = name }); };
-            phrases("controls", new[] { "show me the controls", "show the controls", "show controls", "what do the buttons do" });
-            phrases("hide", new[] { "hide the controls", "hide controls" });
-            sr.SpeechRecognized += (s, e) => { if (e.Result.Confidence >= 0.8f) Heard = e.Result.Grammar.Name; };   // the TV talks too: only a clear match
-            sr.SetInputToAudioStream(pipe, new SpeechAudioFormatInfo(16000, AudioBitsPerSample.Sixteen, AudioChannel.Mono));
-            sr.RecognizeAsync(RecognizeMode.Multiple);
-            Capture(mic, pipe);
-        }
-        catch { }   // no English recognizer: no listening
+            var buf = new byte[3200];
+            while (true)
+            {
+                string text = Feed(buf, pipe.Read(buf, 0, buf.Length)), cmd = text == null ? null : Intent.Parse(text, Tiles.Names());
+                if (cmd != null) Heard = cmd;
+            }
+        }) { IsBackground = true }.Start();
     }
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct WAVEINCAPS { public ushort Mid, Pid; public uint Driver; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Name; public uint Formats; public ushort Channels, Reserved; }
@@ -478,6 +497,74 @@ static class Listener
         public override void Flush() { }
         public override long Seek(long o, SeekOrigin s) { return 0; }
         public override void SetLength(long v) { }
+    }
+}
+
+// The command in what was heard, only right after "hey console" (the TV talks too): "controls", "hide", "open\t<tile>" or null
+static class Intent
+{
+    static readonly string[] Wake = { "console", "consul", "counsel", "consoles" }, Before = { "hey", "hi", "ok", "okay", "a", "the" };
+    static readonly string[] OpenVerbs = { "open", "launch", "start", "play", "run", "put" };
+    static readonly string[] Controls = { "controls", "control", "buttons", "button", "controller", "help" };
+    public static string Parse(string text, IEnumerable<string> tiles)
+    {
+        var w = text.ToLowerInvariant().Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).ToList();
+        int at = -1;
+        for (int i = 0; i < Math.Min(3, w.Count) && at < 0; i++) if (Wake.Contains(w[i]) && (i == 0 || Before.Contains(w[i - 1]))) at = i;
+        if (at < 0) return null;
+        var cmd = w.Skip(at + 1).ToList();
+        if (cmd.Count == 0) return null;
+        bool aboutControls = cmd.Any(Controls.Contains) || cmd.Contains("how") && cmd.Contains("use") || cmd.Contains("what") && cmd.Contains("do");
+        if (cmd.Contains("hide") || (cmd[0] == "hi" || cmd[0] == "high") && aboutControls || (cmd.Contains("close") || cmd.Contains("dismiss")) && (aboutControls || cmd.Contains("that") || cmd.Contains("card"))) return "hide";
+        if (OpenVerbs.Contains(cmd[0]) && !aboutControls)
+        {
+            string want = Squash(string.Join("", cmd.Skip(1).Where(x => x != "the" && x != "up" && x != "on" && x != "my")));
+            string best = null; double score = 0.6;   // close enough, or nothing
+            foreach (var t in tiles) { double sc = Math.Max(Like(want, Squash(t)), Like(Sound(want), Sound(Squash(t))) - 0.2); if (sc > score) { score = sc; best = t; } }
+            return best == null ? null : "open\t" + best;
+        }
+        return aboutControls ? "controls" : null;
+    }
+    static string Squash(string s) { return new string(s.ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray()); }
+    // roughly how it sounds, for names the model doesn't know ("coding" for Kodi): consonants only, c and k alike, no -ing
+    static string Sound(string s)
+    {
+        s = s.Replace("ph", "f").Replace('c', 'k').Replace('q', 'k').Replace('z', 's');
+        if (s.Length > 4 && s.EndsWith("ng")) s = s.Substring(0, s.Length - 2);
+        var o = new StringBuilder(); foreach (char ch in s) if ("aeiouy".IndexOf(ch) < 0 && (o.Length == 0 || o[o.Length - 1] != ch)) o.Append(ch);
+        return o.ToString();
+    }
+    // 1 for the same letters, less the more edits it takes ("you tube" is YouTube, "nuvio deck" is NuvioDeck)
+    static double Like(string a, string b)
+    {
+        if (a.Length == 0 || b.Length == 0) return 0;
+        var d = new int[a.Length + 1, b.Length + 1];
+        for (int i = 0; i <= a.Length; i++) d[i, 0] = i;
+        for (int j = 0; j <= b.Length; j++) d[0, j] = j;
+        for (int i = 1; i <= a.Length; i++) for (int j = 1; j <= b.Length; j++)
+            d[i, j] = Math.Min(Math.Min(d[i - 1, j] + 1, d[i, j - 1] + 1), d[i - 1, j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1));
+        return 1 - (double)d[a.Length, b.Length] / Math.Max(a.Length, b.Length);
+    }
+}
+
+// Playnite's tiles, from the lists ConsoleMedia adds them from, so "open <tile>" can start one
+static class Tiles
+{
+    static readonly string[] Lists = { @"%APPDATA%\Playnite\Extensions\ConsoleMedia\entries.json", @"C:\ProgramData\my-console\media.json", @"C:\ProgramData\my-console\added\games.json" };
+    static List<Dictionary<string, object>> All()
+    {
+        var all = new List<Dictionary<string, object>>(); var js = new System.Web.Script.Serialization.JavaScriptSerializer();
+        foreach (var f in Lists)
+            try { foreach (var e in js.Deserialize<List<Dictionary<string, object>>>(File.ReadAllText(Environment.ExpandEnvironmentVariables(f)))) if (e.ContainsKey("name") && e.ContainsKey("path")) all.Add(e); }
+            catch { }
+        return all;
+    }
+    public static IEnumerable<string> Names() { return All().Select(e => e["name"] + ""); }
+    public static void Open(string name)
+    {
+        var e = All().LastOrDefault(x => (x["name"] + "") == name); if (e == null) return;   // your own list wins over the defaults
+        string exe = Environment.ExpandEnvironmentVariables(e["path"] + ""), args = e.ContainsKey("args") ? Environment.ExpandEnvironmentVariables(e["args"] + "") : "";
+        try { Process.Start(new ProcessStartInfo(exe, args) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(exe) }); } catch { }
     }
 }
 
@@ -735,7 +822,7 @@ public static class ConsolePad
             {
                 Listener.Heard = null;
                 if (heard == "controls") { controls.For(FrontApp()); controls.Show(); controls.Redraw(); controlsUntil = DateTime.Now.AddSeconds(20); }
-                else controls.Hide();
+                else { controls.Hide(); if (heard.StartsWith("open\t")) Tiles.Open(heard.Substring(5)); }
             }
             if (controls.Visible && (down != 0 || DateTime.Now > controlsUntil)) controls.Hide();   // any button closes it
             // the app switcher: PS opens it, Left/Right picks, PS again or Cross switches, Circle cancels.

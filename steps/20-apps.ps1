@@ -81,8 +81,18 @@ Step 'On-screen keyboard (L3+Start) and Spotify button card' {
     if (-not $Cfg.keyboard) { Skip 'off'; return }
     Protect-Dir 'C:\ProgramData\ConsolePad'
     $stamp = 'C:\ProgramData\ConsolePad\ConsolePad.exe.sha256'; $was = Get-Content $stamp -ErrorAction SilentlyContinue
-    Build-CSharp "$Root\files\apps\ConsolePad.cs" 'C:\ProgramData\ConsolePad\ConsolePad.exe' ($forms + 'WPF\System.Speech.dll')
+    Build-CSharp "$Root\files\apps\ConsolePad.cs" 'C:\ProgramData\ConsolePad\ConsolePad.exe' ($forms + 'System.Web.Extensions.dll')
     Copy-Changed "$Root\files\apps\controls.txt" 'C:\ProgramData\ConsolePad\controls.txt'
+    # "hey console": Vosk (offline speech to text) and its small English model, next to ConsolePad
+    $vosk = 'C:\ProgramData\ConsolePad\vosk'
+    if ($Cfg.voice_commands -and -not (Test-Path "$vosk\model\am")) {
+        Expand-Archive (Get-Download $Cfg.vosk_url 'vosk-win64.zip' $Cfg.vosk_sha256) "$Cache\vosk" -Force
+        Expand-Archive (Get-Download $Cfg.vosk_model_url 'vosk-model.zip' $Cfg.vosk_model_sha256) "$Cache\vosk-model" -Force
+        New-Item -ItemType Directory $vosk -Force | Out-Null
+        Get-ChildItem "$Cache\vosk" -Recurse -Filter *.dll | Copy-Item -Destination $vosk -Force
+        Copy-Item (Get-ChildItem "$Cache\vosk-model" -Directory | Select-Object -First 1).FullName "$vosk\model" -Recurse -Force
+        Changed
+    }
     $flags = @(if ($Cfg.controller -ne 'xbox') { '--playstation' }) + @(if ($Cfg.spotify -and $Cfg.spotify_card) { '--spotify' }) + @(if ($Cfg.voice_commands) { '--listen' })
     Set-LogonTask 'Console Pad' 'C:\ProgramData\ConsolePad\ConsolePad.exe' ($flags -join ' ') 10
     # a copy left running is now ConsolePad.exe.old, which JoyXoff's keyboard profile doesn't match: restart it
