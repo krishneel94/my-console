@@ -1,0 +1,67 @@
+# The controls card: say "hey console, show me the controls". One section per app, by process name: [?] is for apps
+# without one, and [*] is shown under every app's rows. Buttons use the Xbox names and show as PlayStation ones on a
+# PlayStation pad: A B X Y, LB RB, LT RT, LS RS (the sticks), L3 R3, View, Start, D-pad, Guide (PS) and Mute.
+
+[Playnite.FullscreenApp] Playnite
+X | Start the tile
+A | Details
+Y | Search
+B | Back
+
+[NuvioDeck] NuvioDeck
+Y | Search (subtitles in the player)
+X | Audio tracks (in the player)
+B | Back
+
+[mpv] Video
+A | Pause
+D-pad | Seek (left/right 10 s, up/down 1 min)
+LB RB | Previous / next episode
+Y | Episode list
+X | Subtitles
+View | Audio track
+Start | Show the time
+B | Close (your place is saved)
+
+[VacuumTube] YouTube
+A | Select
+B | Back
+
+[kodi] Kodi
+A | Select
+X | Audio and subtitles (in a video)
+B | Back
+
+[Spotify] Spotify
+LS | Pointer
+A | Click
+X | Play / pause
+LB RB | Previous / next
+LT RT | Volume
+Y | Search
+
+[firefox, msedge] Browser
+Start | Keyboard
+LS | Pointer
+A | Click
+X | Right-click
+RS | Scroll
+B | Back
+
+[Power, Display, Bluetooth, AudioLab, Drives, AddGame] Settings
+D-pad | Pick and change
+A | Select
+B | Close
+
+[?] This app
+LS | Pointer
+A | Click
+X | Right-click
+RS | Scroll
+B | Back
+
+[*] Everywhere
+L3 Start | Keyboard
+R3 | Voice typing
+Guide | Open apps
+Mute | Close the app

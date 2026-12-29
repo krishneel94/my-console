@@ -81,8 +81,9 @@ Step 'On-screen keyboard (L3+Start) and Spotify button card' {
     if (-not $Cfg.keyboard) { Skip 'off'; return }
     Protect-Dir 'C:\ProgramData\ConsolePad'
     $stamp = 'C:\ProgramData\ConsolePad\ConsolePad.exe.sha256'; $was = Get-Content $stamp -ErrorAction SilentlyContinue
-    Build-CSharp "$Root\files\apps\ConsolePad.cs" 'C:\ProgramData\ConsolePad\ConsolePad.exe' $forms
-    $flags = @(if ($Cfg.controller -ne 'xbox') { '--playstation' }) + @(if ($Cfg.spotify -and $Cfg.spotify_card) { '--spotify' })
+    Build-CSharp "$Root\files\apps\ConsolePad.cs" 'C:\ProgramData\ConsolePad\ConsolePad.exe' ($forms + 'WPF\System.Speech.dll')
+    Copy-Changed "$Root\files\apps\controls.txt" 'C:\ProgramData\ConsolePad\controls.txt'
+    $flags = @(if ($Cfg.controller -ne 'xbox') { '--playstation' }) + @(if ($Cfg.spotify -and $Cfg.spotify_card) { '--spotify' }) + @(if ($Cfg.voice_commands) { '--listen' })
     Set-LogonTask 'Console Pad' 'C:\ProgramData\ConsolePad\ConsolePad.exe' ($flags -join ' ') 10
     # a copy left running is now ConsolePad.exe.old, which JoyXoff's keyboard profile doesn't match: restart it
     if ((Get-Content $stamp) -ne $was -and (Get-Process ConsolePad -ErrorAction SilentlyContinue)) {

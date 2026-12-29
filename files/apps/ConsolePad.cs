@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Sockets;
@@ -9,6 +11,8 @@ using System.Runtime.InteropServices;
 using System.Drawing;
 using System.Threading;
 using System.Windows.Forms;
+using System.Speech.AudioFormat;
+using System.Speech.Recognition;
 
 // On-screen keyboard for the controller, in any app: L3+Start opens it over the app in front (Start alone in a browser) (JoyXoff's own keyboard
 // stays on L3+X, for the sign-in screen and admin prompts this one can't reach). It types into the app's own box like
@@ -20,6 +24,7 @@ using System.Windows.Forms;
 // With --spotify it also shows Spotify's button card, and Y or View in Spotify opens the keyboard in its search box.
 // PS (DS4Windows sends it as F24, a key nothing else uses, so Windows' own Guide handling stays out of it) shows the open apps: Left/Right (D-pad or
 // stick) pick one, PS again or A switches, B cancels. Holding PS, picking and letting go also switches.
+// With --listen it hears "hey console, show me the controls" on the pad's mic and shows what the buttons do in the app in front.
 class Keyboard : Form
 {
     static readonly string[] Letters = { "1234567890", "qwertyuiop", "asdfghjkl'", "zxcvbnm,.-" };
@@ -322,13 +327,163 @@ class Toast : Overlay
     public static string Charge(byte v) { return v == 0xEE ? "Charging" : v == 0xEF ? "Charged" : "Battery " + new[] { "empty", "almost empty", "low", "medium", "high", "full" }[Math.Min((int)v, 5)]; }
 }
 
+// The controls card: what the buttons do in the app in front, from controls.txt next to this program.
+class Controls : Overlay
+{
+    class Section { public string[] Apps; public string Title; public List<string[]> Rows = new List<string[]>(); }
+    readonly List<Section> sections = new List<Section>();
+    readonly List<Section> shown = new List<Section>();
+    float lh;
+    public Controls()
+    {
+        Section s = null;
+        try
+        {
+            foreach (var raw in File.ReadAllLines(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "controls.txt")))
+            {
+                var l = raw.Trim(); if (l.Length == 0 || l[0] == '#') continue;
+                int end = l.IndexOf(']');
+                if (l[0] == '[' && end > 0) { s = new Section { Apps = l.Substring(1, end - 1).Split(',').Select(a => a.Trim()).ToArray(), Title = l.Substring(end + 1).Trim() }; sections.Add(s); continue; }
+                int bar = l.IndexOf('|'); if (s == null || bar < 0) continue;
+                var k = l.Substring(0, bar).Trim();
+                if (!Pad.PlayStation && (k == "Guide" || k == "Mute")) continue;   // the PlayStation pad's own
+                s.Rows.Add(new[] { k, l.Substring(bar + 1).Trim() });
+            }
+        }
+        catch { }
+    }
+    public bool Any { get { return sections.Count > 0; } }
+    // picks the app's rows (and the ones for everywhere), then sizes and places the card
+    public void For(string app)
+    {
+        shown.Clear();
+        var own = sections.FirstOrDefault(x => x.Apps.Any(a => a.Equals(app, StringComparison.OrdinalIgnoreCase))) ?? sections.FirstOrDefault(x => x.Apps.Contains("?"));
+        if (own != null) shown.Add(own);
+        shown.AddRange(sections.Where(x => x.Apps.Contains("*")));
+        var sc = Screen.PrimaryScreen.Bounds; lh = sc.Height * 0.045f; Width = sc.Width * 30 / 100;
+        Height = (int)(lh * (shown.Sum(x => x.Rows.Count + 1) + 0.6f));
+        Location = new Point(sc.Right - Width - sc.Width / 40, sc.Top + (sc.Height - Height) / 2);
+    }
+    protected override void Draw(Graphics g)
+    {
+        float r = Width / 30f, pad = lh * 0.6f, h = lh * 0.68f, y = lh * 0.3f;
+        using (var path = Pad.Round(new RectangleF(0, 0, Width - 1, Height - 1), r)) using (var bg = new SolidBrush(Color.FromArgb(215, 12, 12, 12))) g.FillPath(bg, path);
+        using (var border = new Pen(Color.FromArgb(110, 90, 90, 90), Width / 400f)) using (var path = Pad.Round(new RectangleF(1, 1, Width - 3, Height - 3), r)) g.DrawPath(border, path);
+        using (var title = new Font("Segoe UI Semibold", lh * 0.5f, GraphicsUnit.Pixel)) using (var f = new Font("Segoe UI", h * 0.7f, GraphicsUnit.Pixel))
+        using (var small = new Font("Segoe UI Semibold", h * 0.5f, GraphicsUnit.Pixel)) using (var green = new SolidBrush(Color.FromArgb(30, 215, 96))) using (var grey = new SolidBrush(Color.FromArgb(225, 225, 225)))
+            foreach (var sec in shown)
+            {
+                g.DrawString(sec.Title, title, green, pad, y + (lh - title.Height) / 2); y += lh;
+                foreach (var row in sec.Rows)
+                {
+                    Pad.Badge(g, row[0], pad, y + lh / 2, h, small);
+                    g.DrawString(row[1], f, grey, pad + Width * 0.3f, y + (lh - f.Height) / 2); y += lh;
+                }
+            }
+    }
+}
+
+// "Hey console, ...": Windows' own offline speech recognizer on the pad's mic, for a few fixed phrases only.
+static class Listener
+{
+    public static volatile string Heard;   // the command heard, for the main loop
+    public static void Start(string mic) { new Thread(() => Run(mic)) { IsBackground = true }.Start(); }
+    static void Run(string mic)
+    {
+        try
+        {
+            var pipe = new Pipe();
+            var sr = new SpeechRecognitionEngine(new CultureInfo("en-US"));
+            Action<string, string[]> phrases = (name, said) => { var gb = new GrammarBuilder("hey console"); gb.Append(new Choices(said)); sr.LoadGrammar(new Grammar(gb) { Name = name }); };
+            phrases("controls", new[] { "show me the controls", "show the controls", "show controls", "what do the buttons do" });
+            phrases("hide", new[] { "hide the controls", "hide controls" });
+            sr.SpeechRecognized += (s, e) => { if (e.Result.Confidence >= 0.8f) Heard = e.Result.Grammar.Name; };   // the TV talks too: only a clear match
+            sr.SetInputToAudioStream(pipe, new SpeechAudioFormatInfo(16000, AudioBitsPerSample.Sixteen, AudioChannel.Mono));
+            sr.RecognizeAsync(RecognizeMode.Multiple);
+            Capture(mic, pipe);
+        }
+        catch { }   // no English recognizer: no listening
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct WAVEINCAPS { public ushort Mid, Pid; public uint Driver; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Name; public uint Formats; public ushort Channels, Reserved; }
+    [StructLayout(LayoutKind.Sequential)] struct WAVEFORMATEX { public ushort Tag, Channels; public uint Rate, BytesPerSec; public ushort Align, Bits, Extra; }
+    [StructLayout(LayoutKind.Sequential)] struct WAVEHDR { public IntPtr Data; public int Length, Recorded; public IntPtr User; public int Flags, Loops; public IntPtr Next, Reserved; }
+    [DllImport("winmm.dll")] static extern int waveInGetNumDevs();
+    [DllImport("winmm.dll", CharSet = CharSet.Unicode)] static extern int waveInGetDevCaps(IntPtr id, ref WAVEINCAPS c, int size);
+    [DllImport("winmm.dll")] static extern int waveInOpen(out IntPtr h, IntPtr id, ref WAVEFORMATEX f, IntPtr cb, IntPtr inst, int flags);
+    [DllImport("winmm.dll")] static extern int waveInPrepareHeader(IntPtr h, IntPtr hdr, int size);
+    [DllImport("winmm.dll")] static extern int waveInUnprepareHeader(IntPtr h, IntPtr hdr, int size);
+    [DllImport("winmm.dll")] static extern int waveInAddBuffer(IntPtr h, IntPtr hdr, int size);
+    [DllImport("winmm.dll")] static extern int waveInStart(IntPtr h);
+    [DllImport("winmm.dll")] static extern int waveInReset(IntPtr h);
+    [DllImport("winmm.dll")] static extern int waveInClose(IntPtr h);
+
+    // Records the mic whose name has `mic` in it, 16 kHz mono, into the pipe; waits while it's gone (the pad is off)
+    static void Capture(string mic, Pipe pipe)
+    {
+        int hs = Marshal.SizeOf(typeof(WAVEHDR)), flags = (int)Marshal.OffsetOf(typeof(WAVEHDR), "Flags"); const int n = 4, size = 3200;   // 100 ms buffers
+        var buf = new byte[size];
+        while (true)
+        {
+            int dev = -1;
+            for (int i = 0; i < waveInGetNumDevs() && dev < 0; i++) { var c = new WAVEINCAPS(); if (waveInGetDevCaps((IntPtr)i, ref c, Marshal.SizeOf(c)) == 0 && c.Name.IndexOf(mic, StringComparison.OrdinalIgnoreCase) >= 0) dev = i; }
+            var fmt = new WAVEFORMATEX { Tag = 1, Channels = 1, Rate = 16000, BytesPerSec = 32000, Align = 2, Bits = 16 };
+            IntPtr h;
+            if (dev < 0 || waveInOpen(out h, (IntPtr)dev, ref fmt, IntPtr.Zero, IntPtr.Zero, 0) != 0) { Thread.Sleep(10000); continue; }
+            var hdrs = new IntPtr[n];
+            for (int i = 0; i < n; i++)
+            {
+                hdrs[i] = Marshal.AllocHGlobal(hs); Marshal.StructureToPtr(new WAVEHDR { Data = Marshal.AllocHGlobal(size), Length = size }, hdrs[i], false);
+                waveInPrepareHeader(h, hdrs[i], hs); waveInAddBuffer(h, hdrs[i], hs);
+            }
+            waveInStart(h);
+            DateTime heard = DateTime.Now;
+            for (int next = 0; (DateTime.Now - heard).TotalSeconds < 5; )   // nothing for 5 s: the pad went away
+            {
+                var w = (WAVEHDR)Marshal.PtrToStructure(hdrs[next], typeof(WAVEHDR));
+                if ((w.Flags & 1) == 0) { Thread.Sleep(20); continue; }   // WHDR_DONE
+                if (w.Recorded > 0) { Marshal.Copy(w.Data, buf, 0, w.Recorded); pipe.Write(buf, 0, w.Recorded); heard = DateTime.Now; }
+                Marshal.WriteInt32(hdrs[next], flags, w.Flags & ~1); waveInAddBuffer(h, hdrs[next], hs);
+                next = (next + 1) % n;
+            }
+            waveInReset(h);
+            foreach (var p in hdrs) { waveInUnprepareHeader(h, p, hs); Marshal.FreeHGlobal(((WAVEHDR)Marshal.PtrToStructure(p, typeof(WAVEHDR))).Data); Marshal.FreeHGlobal(p); }
+            waveInClose(h);
+        }
+    }
+
+    // The recorded sound for the recognizer, which reads it as an endless stream
+    class Pipe : Stream
+    {
+        readonly Queue<byte[]> q = new Queue<byte[]>(); byte[] cur; int at;
+        public override void Write(byte[] b, int o, int n)
+        {
+            var c = new byte[n]; Buffer.BlockCopy(b, o, c, 0, n);
+            lock (q) { q.Enqueue(c); if (q.Count > 100) q.Dequeue(); Monitor.Pulse(q); }   // keeps the last 10 s if it falls behind
+        }
+        public override int Read(byte[] b, int o, int n)
+        {
+            if (cur == null || at >= cur.Length) { lock (q) { while (q.Count == 0) Monitor.Wait(q); cur = q.Dequeue(); } at = 0; }
+            int k = Math.Min(n, cur.Length - at); Buffer.BlockCopy(cur, at, b, o, k); at += k; return k;
+        }
+        public override bool CanRead { get { return true; } }
+        public override bool CanSeek { get { return false; } }
+        public override bool CanWrite { get { return true; } }
+        public override long Length { get { return -1; } }
+        public override long Position { get { return 0; } set { } }
+        public override void Flush() { }
+        public override long Seek(long o, SeekOrigin s) { return 0; }
+        public override void SetLength(long v) { }
+    }
+}
+
 static class Pad
 {
     public static bool PlayStation;
     public static string Label(string k)
     {
         if (!PlayStation) return k;
-        switch (k) { case "LB": return "L1"; case "RB": return "R1"; case "LT": return "L2"; case "RT": return "R2"; case "LS": return "L"; case "RS": return "R"; case "View": return "Create"; case "Start": return "Options";
+        switch (k) { case "LB": return "L1"; case "RB": return "R1"; case "LT": return "L2"; case "RT": return "R2"; case "LS": return "L"; case "RS": return "R"; case "View": return "Create"; case "Start": return "Options"; case "Guide": return "PS";
             case "A": return "Cross"; case "B": return "Circle"; case "X": return "Square"; case "Y": return "Triangle"; }
         return k;
     }
@@ -468,6 +623,11 @@ public static class ConsolePad
         SetCursorPos((r.Left + r.Right) / 2, r.Top + (int)(32 * GetDpiForWindow(w) / 96.0));
         Mouse(0x2); Mouse(0x4); Thread.Sleep(150); Press(0x41, VK_CTRL);   // and select what's already in it
     }
+    static string FrontApp()
+    {
+        uint pid; GetWindowThreadProcessId(GetForegroundWindow(), out pid);
+        try { return Process.GetProcessById((int)pid).ProcessName; } catch { return ""; }
+    }
     static bool InFront(string app)
     {
         IntPtr w = GetForegroundWindow(); uint pid; GetWindowThreadProcessId(w, out pid);
@@ -509,6 +669,8 @@ public static class ConsolePad
         DateTime listenUntil = DateTime.MinValue;   // Handy listening (it doesn't stop by itself)
         var toast = new Toast(); toast.CreateControl(); int pads = -1, toastSlot = -1; DateTime toastUntil = DateTime.MinValue, nextDriveSay = DateTime.MinValue; var lowSaid = new HashSet<int>();
         Action<string, int> say = (text, slot) => { toast.Say(text, null); toastSlot = slot; toastUntil = DateTime.Now.AddSeconds(4); };
+        var controls = new Controls(); controls.CreateControl(); DateTime controlsUntil = DateTime.MinValue;
+        int li = Array.IndexOf(args, "--listen"); if (li >= 0 && controls.Any) Listener.Start(li + 1 < args.Length && !args[li + 1].StartsWith("--") ? args[li + 1] : "DualSens");   // waveIn cuts names at 31 letters
         var sw = new Switcher(); sw.CreateControl(); bool guideWas = false, moved = false; DateTime guideAt = DateTime.MinValue; IntPtr swFrom = IntPtr.Zero; ushort swHeld = 0; DateTime swRepeat = DateTime.MaxValue;
         Action<IntPtr> switchTo = h => { if (h != IntPtr.Zero) { if (IsIconic(h)) ShowWindow(h, 9); Front(h); } sw.Hide(); };   // while the switcher still has focus, so Windows lets it hand focus on
         Action close = () => { SetForegroundWindow(target); kb.Hide(); };
@@ -564,6 +726,14 @@ public static class ConsolePad
             pads = now;
             if (used && DateTime.Now >= nextPoke) { StillHere(); nextPoke = DateTime.Now.AddSeconds(30); }
             ushort down = (ushort)(b & ~last); last = b;
+            string heard = Listener.Heard;
+            if (heard != null)
+            {
+                Listener.Heard = null;
+                if (heard == "controls") { controls.For(FrontApp()); controls.Show(); controls.Redraw(); controlsUntil = DateTime.Now.AddSeconds(20); }
+                else controls.Hide();
+            }
+            if (controls.Visible && (down != 0 || DateTime.Now > controlsUntil)) controls.Hide();   // any button closes it
             // the app switcher: PS opens it, Left/Right picks, PS again or Cross switches, Circle cancels.
             // Holding PS works too: move while holding and let go to switch. PS twice is the previous app.
             bool opened = false;

@@ -52,7 +52,7 @@ jobs:
       - name: Keyboard tests
         run: |
           $fw = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
-          & "$fw\csc.exe" /nologo /main:KeyboardTests /out:kbtests.exe /r:System.Windows.Forms.dll /r:System.Drawing.dll files\apps\ConsolePad.cs tests\KeyboardTests.cs
+          & "$fw\csc.exe" /nologo /main:KeyboardTests /out:kbtests.exe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:WPF\System.Speech.dll files\apps\ConsolePad.cs tests\KeyboardTests.cs
           if ($LASTEXITCODE) { exit 1 }
           .\kbtests.exe
       - name: Audio Lab tests

@@ -243,6 +243,11 @@ Buttons are named the PlayStation way. On an Xbox pad, ✕ is A, ○ is B, □ i
 
 When a pad connects, drops or runs low on battery, a small card says so at the top right, without Windows' chime.
 
+Forgot what a button does? With `"voice_commands": true`, say **"hey console, show me the controls"** and a card
+lists the buttons for the app in front (any button closes it). It listens on the pad's mic with Windows' own offline
+speech recognizer, for that phrase only, and nothing is saved or sent anywhere. The card's text is in
+[controls.txt](files/apps/controls.txt).
+
 With an Xbox pad (`"controller": "xbox"`), setup skips DS4Windows and HidHide. Everything else works through XInput,
 except the PlayStation row above and the battery badge.
 

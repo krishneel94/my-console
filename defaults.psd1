@@ -24,6 +24,7 @@
     voice_typing    = $true       # Handy: offline speech to text for the on-screen keyboard's voice key (R3)
     youtube         = $true       # YouTube's TV interface (VacuumTube), with its own controller support
     spotify_card    = $true       # Spotify: card listing the buttons, and Y / View open the keyboard in its search box
+    voice_commands  = $false      # "hey console, show me the controls" on the pad's mic (always listening, offline, nothing is saved or sent)
     firefox         = $true       # Firefox ESR is the Browser tile (open source; Edge stays for tiles that ask for it)
     ublock          = $true       # uBlock Origin in Firefox, uBlock Origin Lite in Edge
     video_links     = $true       # video file links in the Browser (.mkv/.mp4, Pixeldrain) play full screen in mpv (needs firefox)
