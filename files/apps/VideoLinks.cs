@@ -126,7 +126,8 @@ static class VideoLinks
         return true;
     }
 
-    // The list as an .m3u with episode names, starting at the given file or the first one watched.lua hasn't marked
+    // The list as an .m3u with episode names, starting at the given file or after the furthest one watched.lua marked
+    // (a skipped or half-watched episode earlier on doesn't pull you back to it)
     static bool PlayList(string id, string from)
     {
         string json;
@@ -140,8 +141,9 @@ static class VideoLinks
             var f = (IDictionary<string, object>)files[i];
             var url = "https://pixeldrain.net/api/file/" + Regex.Replace(f["id"] + "", @"\W", "");
             m3u.Append("#EXTINF:-1," + Regex.Replace(f["name"] + "", @"\.\w+$|[\r\n]", "") + "\n" + url + "\n");
-            if (from != null ? f["id"] + "" == from : start < 0 && !seen.Contains(url)) start = i;
+            if (from != null ? f["id"] + "" == from : seen.Contains(url)) start = from != null ? i : i + 1;
         }
+        if (from == null && start >= files.Length) start = 0;   // the whole list watched: from the top
         if (from != null && start < 0) return false;
         var path = Path.Combine(Path.GetTempPath(), "my-console-" + id + ".m3u");
         File.WriteAllText(path, m3u.ToString(), new UTF8Encoding(false));
