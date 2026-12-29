@@ -1,8 +1,17 @@
 diff --git a/composeApp/src/desktopMain/kotlin/com/nuvio/app/controller/DesktopGamepadRemoteBridge.kt b/composeApp/src/desktopMain/kotlin/com/nuvio/app/controller/DesktopGamepadRemoteBridge.kt
-index 636933b..515f69b 100644
+index 636933b..3305b1e 100644
 --- a/composeApp/src/desktopMain/kotlin/com/nuvio/app/controller/DesktopGamepadRemoteBridge.kt
 +++ b/composeApp/src/desktopMain/kotlin/com/nuvio/app/controller/DesktopGamepadRemoteBridge.kt
-@@ -64,11 +64,26 @@ internal object DesktopGamepadRemoteBridge {
+@@ -37,6 +37,8 @@ internal object DesktopGamepadRemoteBridge {
+         ControllerSoundPlayer.backend = null
+         // No screen registers engine nodes in this fork, so leave directions and A to Compose.
+         ControllerFocusEngine.deferNavigationToCompose = true
++        // my-console: while another window (the console keyboard, the launcher) is in front, the pad is not ours
++        ControllerFocusEngine.setPlayerEventHandler { !appInFront() }
+         job = scope.launch {
+             ControllerManager.events.collect(::handle)
+         }
+@@ -64,11 +66,26 @@ internal object DesktopGamepadRemoteBridge {
              is ControllerEvent.ButtonPressed -> when (event.button) {
                  XboxButton.A -> if (press(KeyEvent.VK_ENTER)) DesktopControllerSound.playSelect()
                  XboxButton.B -> if (press(KeyEvent.VK_ESCAPE)) DesktopControllerSound.playBack()
