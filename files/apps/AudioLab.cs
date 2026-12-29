@@ -109,7 +109,8 @@ static class Audio
     // surrounds before the upmix. Audio Lab's own speaker test and the keep-alive don't count.
     public static bool SurroundPlaying()
     {
-        return Sessions().Any(s => s.Name != "AudioLab" && s.Name != "SoundKeepAlive" && s.Peaks.Skip(2).Any(p => p > 0.003f));
+        // RustDesk's session mirrors the speakers, upmix included: counting it switched the upmix off and on every 30 s
+        return Sessions().Any(s => s.Name != "AudioLab" && s.Name != "SoundKeepAlive" && s.Name != "rustdesk" && s.Peaks.Skip(2).Any(p => p > 0.003f));
     }
     // Per-app sessions on the default output: these still report levels when Dolby Atmos bypasses the device meter.
     public static List<Stream> Sessions()
@@ -911,7 +912,7 @@ class Lab : Form
                 if (Audio.SurroundPlaying()) lastSurround = DateTime.Now;
                 bool surround = (DateTime.Now - lastSurround).TotalSeconds < 30;
                 cfg.Refresh();
-                if (surround != Setup.SurroundMode || surround && cfg.LastWriteTimeUtc != written)
+                if (surround != Setup.SurroundMode || written == DateTime.MinValue || surround && cfg.LastWriteTimeUtc != written)   // first pass: the config may be from another mode
                 {
                     Setup.SurroundMode = surround; Setup.SaveUpmix(Setup.LoadUpmix());
                     cfg.Refresh(); written = cfg.LastWriteTimeUtc;
