@@ -61,7 +61,8 @@ static class AudioLabTests
                     var err = Setup.SaveUpmix(u); Check(err == null, what + ": " + err);
                     var lines = File.ReadAllLines(Setup.EapoConfig);
                     Validate(lines, what);
-                    var copy = lines.FirstOrDefault(l => l.StartsWith("Copy:"));
+                    var copy = lines.FirstOrDefault(l => l.StartsWith("Copy: C="));   // the upmix (the side fold is its own Copy line)
+                    Check(lines.Contains("Copy: RL=RL+SL RR=RR+SR SL=0*SL SR=0*SR") == !sides, what + ": sides folded into the rears on 5.1");
                     Check((copy != null) == (u["on"] > 0 && !surround), what + ": upmix " + (copy != null ? "on" : "off"));
                     Check(copy == null || sides == copy.Contains("SL="), what + ": side speakers in the upmix");
                     Check(!surround || u["center"] == 0 || lines.Contains("Preamp: -" + Math.Abs(u["center"]).ToString(System.Globalization.CultureInfo.InvariantCulture) + " dB"), what + ": dialogue level");
