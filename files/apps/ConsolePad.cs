@@ -1152,7 +1152,7 @@ public static class ConsolePad
         altF4Hook = OnKey; IntPtr hook = SetWindowsHookEx(13, altF4Hook, GetModuleHandle(null), 0);   // WH_KEYBOARD_LL
         IntPtr target = IntPtr.Zero; var pending = new List<KeyValuePair<Action, bool>>(); ushort last = 0, held = 0; DateTime repeat = DateTime.MaxValue, nextPoke = DateTime.MinValue; int frame = 0;
         DateTime listenUntil = DateTime.MinValue;   // Handy listening (it doesn't stop by itself)
-        bool typing = false, kbForTyping = false;   // the app in front says a text box takes typing; the keyboard opened for that
+        bool typing = false;   // the app in front says one of its text boxes takes typing
         var toast = new Toast(); toast.CreateControl(); int pads = -1, toastSlot = -1; DateTime toastUntil = DateTime.MinValue, nextDriveSay = DateTime.MinValue; var lowSaid = new HashSet<int>();
         Action<string, int> say = (text, slot) => { toast.Say(text, null); toastSlot = slot; toastUntil = DateTime.Now.AddSeconds(4); };
         var controls = new Controls(); controls.CreateControl(); DateTime controlsUntil = DateTime.MinValue;
@@ -1178,7 +1178,13 @@ public static class ConsolePad
                 if (listen && frame % 120 == 1 && saidAt() != saidWas) { saidWas = saidAt(); Intent.Load(said); }   // your edits to commands.txt count right away
                 // Windows drops a keyboard hook that once answered too slowly (the PC busy), without a word, and PS goes dead
                 if (frame % 3600 == 1 && !psHeld) { UnhookWindowsHookEx(hook); hook = SetWindowsHookEx(13, altF4Hook, GetModuleHandle(null), 0); }
-                if (kb.Visible && GetForegroundWindow() != kb.Handle) kb.Hide();   // another app came to the front
+                if (kb.Visible && GetForegroundWindow() != kb.Handle)
+                {
+                    uint fpid; GetWindowThreadProcessId(GetForegroundWindow(), out fpid);
+                    // the app took focus back (Nuvio does, just after its text box opens), or one of our own cards did
+                    if (GetForegroundWindow() == target || fpid == (uint)Process.GetCurrentProcess().Id) Front(kb.Handle);
+                    else kb.Hide();   // another app came to the front
+                }
                 bool was = spotify; spotify = spotifyCard && InFront("Spotify");
                 if (spotify && !was) wantCard = true;
                 bool wasPlaynite = playnite; playnite = InFront("Playnite.FullscreenApp");
@@ -1334,11 +1340,10 @@ public static class ConsolePad
                 if (open || forTyping)
                 {
                     target = GetForegroundWindow(); kb.Reset(); kb.Place(TextY(target)); held = 0; pending.Clear();
-                    kb.Show(); Front(kb.Handle); spotify = false; kbForTyping = forTyping && !open;
+                    kb.Show(); Front(kb.Handle); spotify = false;   // it stays up until ○ or Options: taking focus ends the box's typing state
                 }
                 continue;
             }
-            if (kbForTyping && !Typing(target)) { kbForTyping = typing = false; close(); continue; }   // the text box stopped taking typing
             ushort dir = (ushort)(b & (UP | DOWN | LEFT | RIGHT));
             if (ly > 16000) dir |= UP; if (ly < -16000) dir |= DOWN; if (lx < -16000) dir |= LEFT; if (lx > 16000) dir |= RIGHT;
             bool fire = false;
