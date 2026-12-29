@@ -34,6 +34,8 @@
                                   # own Dolby / DTS track to the soundbar instead, keeping Atmos height effects
     keep_soundbar_awake = $false  # an inaudible sound keeps the soundbar out of standby, for bars whose auto power-off can't be turned off
     rustdesk        = $false      # remote access (asked on the first run)
+    game_streaming  = $false      # Sunshine: play on a laptop or phone with Moonlight (asked on the first run)
+    tailscale       = $false      # with game_streaming: Tailscale, so Moonlight works away from home (asked)
     ssh_key         = ''          # SSH public key: turns on SSH for its own key-only admin account (asked on the first run)
     ssh_user        = 'sshadmin'
     sleep           = $true
@@ -73,6 +75,7 @@
     handy_repo       = 'cjpais/Handy'
     handy_model      = 'handy-computer/parakeet-unified-en-0.6b-gguf', 'parakeet-unified-en-0.6b-Q8_0.gguf', '7e948f21b7bdbac698d3318db9d350f1096f3b6c', '4b50b6dd862bf6e346929aaf4f5eaacec003bfa3f56462d6c874b41ef2f38795'   # Hugging Face repo, file, revision, sha256
     rustdesk_repo    = 'rustdesk/rustdesk'
+    sunshine_repo    = 'LizardByte/Sunshine'
     mpv_repo         = 'shinchiro/mpv-winbuild-cmake'
     # GitHub release tag and sha256 of the file setup installs. A repo not listed (e.g. your own fork) gets its latest release.
     pinned = @{
@@ -85,6 +88,7 @@
         'cjpais/Handy'         = 'v0.10.2', '2ba683434110fbda3ea68e244fe2ae2d49fa639b8a2d46790bec67e57c6e280c'
         'shinchiro/mpv-winbuild-cmake' = '20261208', 'fec0497e6baadcfbda036a3934d40de9b9d1647371e71227102d218ebd3f7c41'
         'rustdesk/rustdesk'    = '1.4.9', 'eaedeb0088e687bf46f7c46a9c6ea5493ce51f3134dfd6acbedb47b5b9136274'
+        'LizardByte/Sunshine'  = 'v2026.914.233613', '1d7fed8beecd5889dc7ff14cf9f42d6d38f37c3066c13c6c2a5f4e91847e0ccf'
     }
     playnite_addons  = @(   # Selene 1.5.8 (theme + Selene Core), Extra Metadata Loader 1.87, Extra Metadata Tools 2.17
         @{ id = 'Selene_a98e0027-fa6a-4f5e-a087-bad8d69f2443'; kind = 'Themes\Fullscreen'; sha256 = '8398d05e02565ca947b0acb8aebacbb37fc2294566ebcb3479c586e207fd7c23'
@@ -116,5 +120,9 @@
     vivetool_sha256     = 'cc27f073f3fe5dd2c3d947faf558fd4b2f8e34454f812689b0d65ee8a52e4147'
     xbox_mode_feature_ids = @(59765208, 58989070)
     hackbgrt_url        = 'https://github.com/Metabolix/HackBGRT/releases/download/v2.6.0/HackBGRT-2.6.0.zip'
+    vigembus_url        = 'https://github.com/nefarius/ViGEmBus/releases/download/v1.22.0/ViGEmBus_1.22.0_x64_x86_arm64.exe'
+    vigembus_sha256     = '89220a7865076b342892f98865f3499fb7c4cfd673159e89d352c360fd014c6a'
+    tailscale_url       = 'https://pkgs.tailscale.com/stable/tailscale-setup-1.106.6-amd64.msi'
+    tailscale_sha256    = '9b7bef47bc3b6eb717118fc591413321eb0737c59b801c5347ec71dd25cab38b'
     hackbgrt_sha256     = '6204911d777ac03e514b90126568ef6faa1d477779b31c536b142dba92f4a2c0'
 }
