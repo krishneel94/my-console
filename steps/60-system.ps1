@@ -190,3 +190,9 @@ Step 'Drive health check (daily)' {
     Set-SystemTask 'Drive Health' "$d\drive-health.ps1" @((New-ScheduledTaskTrigger -AtStartup), (New-ScheduledTaskTrigger -Daily -At 4:30am)) 5
     if (-not (Test-Path "$d\drives.json")) { Start-ScheduledTask 'Drive Health' }
 }
+
+Step 'Console status tile' {
+    $d = 'C:\ProgramData\Status'
+    Protect-Dir $d
+    Build-CSharp "$Root\files\apps\Status.cs" "$d\Status.exe" ('System.Windows.Forms.dll', 'System.Drawing.dll', 'System.Management.dll', 'System.ServiceProcess.dll')
+}

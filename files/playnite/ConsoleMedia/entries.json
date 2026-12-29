@@ -9,6 +9,7 @@
   { "name": "Power", "row": "Utilities", "path": "C:\\ProgramData\\Power\\Power.exe", "pad": true, "description": "Sleep, restart or shut down the PC, or turn the controllers off." },
   { "name": "Display", "row": "Utilities", "path": "C:\\ProgramData\\Display\\Display.exe", "pad": true, "description": "HDR, brightness of normal pictures in HDR, refresh rate, resolution and a test pattern." },
   { "name": "Drives", "row": "Utilities", "path": "C:\\ProgramData\\Drives\\Drives.exe", "pad": true, "description": "How each drive is doing: health, life left, temperature and free space. Checked daily." },
+  { "name": "Console status", "row": "Utilities", "path": "C:\\ProgramData\\Status\\Status.exe", "pad": true, "description": "A light for each part of the console: the pad and its helpers, sound, streaming and the scheduled jobs, with what's wrong when something is." },
   { "name": "Task Manager", "row": "Utilities", "path": "C:\\ProgramData\\Front\\Front.exe", "args": "%WINDIR%\\System32\\Taskmgr.exe", "description": "See what's running and close an app that's stuck." },
   { "name": "PowerShell", "row": "Utilities", "path": "C:\\ProgramData\\Front\\Front.exe", "args": "%WINDIR%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe -NoLogo", "description": "A command prompt, for running a command or script. L3+Options opens the keyboard." },
   { "name": "Add game", "row": "Utilities", "path": "C:\\ProgramData\\AddGame\\AddGame.exe", "pad": true, "description": "Finds games on this PC (Games folders, Downloads, Desktop) and adds them to the Games row." },
