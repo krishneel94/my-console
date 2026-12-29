@@ -1,0 +1,38 @@
+diff --git a/composeApp/src/commonMain/kotlin/com/nuvio/app/core/ui/RemoteNavigation.kt b/composeApp/src/commonMain/kotlin/com/nuvio/app/core/ui/RemoteNavigation.kt
+index 4bc0869..34fa278 100644
+--- a/composeApp/src/commonMain/kotlin/com/nuvio/app/core/ui/RemoteNavigation.kt
++++ b/composeApp/src/commonMain/kotlin/com/nuvio/app/core/ui/RemoteNavigation.kt
+@@ -692,8 +692,8 @@ internal object RemoteTextEditing {
+     val isTextInputFocused: Boolean get() = focusedFields.values.any { it() }
+     fun focusField(owner: Any, isActive: () -> Boolean = { true }) { focusedFields[owner] = isActive }
+     fun blurField(owner: Any) { focusedFields.remove(owner) }
+-    fun register(exit: () -> Unit) { editors += exit }
+-    fun unregister(exit: () -> Unit) { editors -= exit }
++    fun register(exit: () -> Unit) { editors += exit; DesktopTypingTitle.update(true) }
++    fun unregister(exit: () -> Unit) { editors -= exit; DesktopTypingTitle.update(editors.isNotEmpty()) }
+     fun dispatchBack(): Boolean {
+         val exit = editors.lastOrNull() ?: return false
+         exit()
+@@ -1609,3 +1609,22 @@ internal fun Modifier.remoteNavigationModal(trapFocus: Boolean = true): Modifier
+         .focusProperties { if (trapFocus) onExit = { cancelFocusChange() } }
+         .focusGroup()
+ }
++
++/**
++ * my-console: puts " - typing" on the window title while a text box takes typing (after Cross on it), so the
++ * console's on-screen keyboard (ConsolePad) opens for it, and closes again when typing ends.
++ */
++internal object DesktopTypingTitle {
++    private const val MARK = " - typing"
++    @Volatile private var typing = false
++
++    fun update(on: Boolean) {
++        if (on == typing) return
++        typing = on
++        java.awt.EventQueue.invokeLater {
++            java.awt.Frame.getFrames()
++                .filter { it.isDisplayable && it.title.startsWith("NuvioCodeineXO") }
++                .forEach { it.title = it.title.removeSuffix(MARK) + if (on) MARK else "" }
++        }
++    }
++}

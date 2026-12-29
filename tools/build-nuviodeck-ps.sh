@@ -5,9 +5,10 @@
 # ControllerFocusEngine.kt). Rerun when a NuvioDeck release changes that file; bump
 # ND_TAG/ND_COMMIT/ND_JAR_SHA256/KOTLIN_* first.
 # The codeine-* names build the same kind of patch for NuvioCodeineXO into files/codeine/ (files/codeine/patch.ps1):
-# codeine-pad (player buttons, DesktopGamepadRemoteBridge.kt) and codeine-hintbar (PlayStation glyphs).
+# codeine-pad (player buttons, DesktopGamepadRemoteBridge.kt), codeine-hintbar (PlayStation glyphs) and codeine-typing
+# (" - typing" on the window title while a text box takes typing, RemoteNavigation.kt, so ConsolePad opens its keyboard).
 #
-#   tools/build-nuviodeck-ps.sh [hintbar|hdrtitle|focus|codeine-pad|codeine-hintbar]   # default hintbar; base jars from NUVIODECK_HOST
+#   tools/build-nuviodeck-ps.sh [hintbar|hdrtitle|focus|codeine-pad|codeine-hintbar|codeine-typing]   # default hintbar; base jars from NUVIODECK_HOST
 #   NUVIODECK_HOST=admin@192.168.1.80 ./build-nuviodeck-ps.sh
 #   NUVIODECK_APP_DIR=/path/to/NuvioDeck/app ./build-nuviodeck-ps.sh   # a local copy of the app\ folder
 #
@@ -46,7 +47,8 @@ case $NAME in
   focus)    SRC_FILE=composeApp/src/commonMain/kotlin/com/nuvio/app/controller/ControllerFocusEngine.kt ;;
   codeine-pad)     SRC_FILE=composeApp/src/desktopMain/kotlin/com/nuvio/app/controller/DesktopGamepadRemoteBridge.kt ;;
   codeine-hintbar) SRC_FILE=composeApp/src/commonMain/kotlin/com/nuvio/app/controller/ControllerHintToolbar.kt ;;
-  *) echo "usage: $0 [hintbar|hdrtitle|focus|codeine-pad|codeine-hintbar]" >&2; exit 1 ;;
+  codeine-typing)  SRC_FILE=composeApp/src/commonMain/kotlin/com/nuvio/app/core/ui/RemoteNavigation.kt ;;
+  *) echo "usage: $0 [hintbar|hdrtitle|focus|codeine-pad|codeine-hintbar|codeine-typing]" >&2; exit 1 ;;
 esac
 OUT_NAME=${NAME#codeine-}
 PATCH=$repo/files/$APP/$OUT_NAME.patch
