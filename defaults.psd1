@@ -20,6 +20,7 @@
     joyxoff_sha256  = 'e43e0efcd63f0b53ce74e4ca2c3bb6dfcd4301b087a1637de7e060a60c923e9a'
     nuviodeck       = $true
     nuviodeck_patch = $true       # PlayStation glyphs + player controller fixes, re-applied after NuvioDeck updates
+    codeine_patch   = $true       # NuvioCodeineXO, if you install it: Square/Triangle open audio/subtitles in the player, PS glyphs
     spotify         = $true
     voice_typing    = $true       # Parakeet: offline speech to text for the on-screen keyboard's voice key (R3)
     youtube         = $true       # YouTube's TV interface (VacuumTube), with its own controller support
