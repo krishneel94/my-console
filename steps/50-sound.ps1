@@ -12,6 +12,7 @@ Step 'Sound tools' {
     Protect-Dir (Split-Path $surround)
     Build-CSharp "$Root\files\apps\Surround.cs" $surround -Target exe -Extra '/platform:x64'
     Copy-Changed "$Root\files\apps\synctest.mp4" 'C:\ProgramData\AudioLab\synctest.mp4'
+    Copy-Changed "$Root\files\apps\spatial-sound.ps1" 'C:\ProgramData\AudioLab\spatial-sound.ps1'   # Audio Lab: Dolby Atmos back on a re-created TV output
 }
 
 Step 'TV / soundbar output' {
@@ -75,6 +76,12 @@ Step 'Equalizer APO stereo upmix' {
     if ($mine) { Start-Process 'C:\ProgramData\AudioLab\AudioLab.exe' '--write-config' -Wait; "your Audio Lab tuning: $($mine -join ', ')" }
     # Windows re-creates the TV output under a new ID after some driver updates: attach to it again, now and at startup
     $r = & "$Root\files\apps\eapo-attach.ps1"; if ($r) { Changed; $r }
+}
+
+# Windows re-creates the TV output under a new ID after some reboots and driver updates; this task puts Equalizer APO back
+# on it (at startup, and when Audio Lab asks). Registered even when the TV is off during setup.
+Step 'Equalizer APO follows the TV output' {
+    if (-not ($Cfg.sound -and $Cfg.stereo_upmix)) { Skip 'off'; return }
     Set-SystemTask 'Equalizer APO attach' "$Root\files\apps\eapo-attach.ps1" @(New-ScheduledTaskTrigger -AtStartup) 5
 }
 
