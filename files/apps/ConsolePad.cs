@@ -392,22 +392,32 @@ static class Listener
     [DllImport("libvosk.dll")] static extern IntPtr vosk_recognizer_new(IntPtr model, float rate);
     [DllImport("libvosk.dll")] static extern int vosk_recognizer_accept_waveform(IntPtr r, byte[] data, int length);
     [DllImport("libvosk.dll")] static extern IntPtr vosk_recognizer_result(IntPtr r);
-    static IntPtr rec;
+    [DllImport("libvosk.dll", CharSet = CharSet.Ansi)] static extern IntPtr vosk_recognizer_new_grm(IntPtr model, float rate, string grammar);
+    [DllImport("libvosk.dll")] static extern IntPtr vosk_recognizer_partial_result(IntPtr r);
+    // rec writes down everything; wake only knows "console", so it hears that word far better than rec does ("council", "he's also")
+    static IntPtr rec, wake; static DateTime wokeAt = DateTime.MinValue;
     public static bool Load()
     {
         string dir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "vosk");
         if (!File.Exists(Path.Combine(dir, "libvosk.dll"))) return false;
-        try { SetDllDirectory(dir); vosk_set_log_level(-1); IntPtr model = vosk_model_new(Path.Combine(dir, "model")); if (model != IntPtr.Zero) rec = vosk_recognizer_new(model, 16000f); }
+        try { SetDllDirectory(dir); vosk_set_log_level(-1); IntPtr model = vosk_model_new(Path.Combine(dir, "model")); if (model != IntPtr.Zero) { rec = vosk_recognizer_new(model, 16000f); wake = vosk_recognizer_new_grm(model, 16000f, "[\"hey console\", \"console\", \"[unk]\"]"); } }
         catch { }
         return rec != IntPtr.Zero;
     }
     // Feeds 16 kHz mono sound; returns the text when a phrase ends (a pause), else null
     public static string Feed(byte[] b, int n)
     {
+        if (wake != IntPtr.Zero)
+        {
+            bool end = vosk_recognizer_accept_waveform(wake, b, n) != 0;
+            if (Marshal.PtrToStringAnsi(end ? vosk_recognizer_result(wake) : vosk_recognizer_partial_result(wake)).Contains("console")) wokeAt = DateTime.Now;
+        }
         if (vosk_recognizer_accept_waveform(rec, b, n) == 0) return null;
         var m = System.Text.RegularExpressions.Regex.Match(Marshal.PtrToStringAnsi(vosk_recognizer_result(rec)), "\"text\"\\s*:\\s*\"([^\"]*)\"");
         return m.Success && m.Groups[1].Value.Length > 0 ? m.Groups[1].Value : null;
     }
+    // "console" was heard in the last few seconds, i.e. during the phrase that just ended
+    public static bool Woke() { bool w = (DateTime.Now - wokeAt).TotalSeconds < 8; if (w) wokeAt = DateTime.MinValue; return w; }
     public static void Start(string mic)
     {
         if (!Load()) return;   // its files are missing: no listening
@@ -418,7 +428,7 @@ static class Listener
             var buf = new byte[3200];
             while (true)
             {
-                string text = Feed(buf, pipe.Read(buf, 0, buf.Length)), cmd = text == null ? null : Intent.Parse(text, Tiles.Names());
+                string text = Feed(buf, pipe.Read(buf, 0, buf.Length)), cmd = text == null ? null : Intent.Parse(text, Tiles.Names(), Woke());
                 if (cmd != null) Heard = cmd;
             }
         }) { IsBackground = true }.Start();
@@ -506,12 +516,17 @@ static class Intent
     static readonly string[] Wake = { "console", "consul", "counsel", "consoles", "council", "councils", "cancel", "consol" }, Before = { "hey", "hi", "ok", "okay", "a", "the", "so", "yo" };
     static readonly string[] OpenVerbs = { "open", "launch", "start", "play", "run", "put" };
     static readonly string[] Controls = { "controls", "control", "buttons", "button", "controller", "help" };
-    public static string Parse(string text, IEnumerable<string> tiles)
+    public static string Parse(string text, IEnumerable<string> tiles, bool woke = false)
     {
         var w = text.ToLowerInvariant().Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).ToList();
         int at = -1;
         for (int i = 0; i < Math.Min(3, w.Count) && at < 0; i++) if ((Wake.Contains(w[i]) || Sound(Squash(w[i])) == "knsl") && (i == 0 || Before.Contains(w[i - 1]))) at = i;   // "council", "cancel": what the model often hears
-        if (at < 0) return null;
+        if (at < 0 && woke)   // the wake listener heard "console": the command starts at its first verb
+        {
+            int v = w.FindIndex(x => OpenVerbs.Contains(x) || x == "show" || x == "hide" || x == "close" || x == "what" || x == "how" || x == "help");
+            at = (v < 0 ? Math.Min(2, w.Count) : v) - 1;
+        }
+        else if (at < 0) return null;
         var cmd = w.Skip(at + 1).ToList();
         if (cmd.Count == 0) return null;
         bool aboutControls = cmd.Any(Controls.Contains) || cmd.Contains("how") && cmd.Contains("use") || cmd.Contains("what") && cmd.Contains("do");

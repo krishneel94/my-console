@@ -243,11 +243,12 @@ Buttons are named the PlayStation way. On an Xbox pad, ✕ is A, ○ is B, □ i
 
 When a pad connects, drops or runs low on battery, a small card says so at the top right, without Windows' chime.
 
-Forgot what a button does? With `"voice_commands": true`, say **"hey console, show me the controls"** (or "what do
+Forgot what a button does? Turn on voice commands (asked in setup's extras, or `"voice_commands": true`), then say **"hey console, show me the controls"** (or "what do
 the buttons do", "how do I use this") and a card lists the buttons for the app in front; any button or "hey console,
 hide the controls" closes it. **"Hey console, open YouTube"** starts a tile by its name. It listens on the pad's mic
 with [Vosk](https://alphacephei.com/vosk/) (offline speech to text, about 120 MB) and acts only on what follows
-"hey console"; nothing is saved or sent anywhere. The card's text is in [controls.txt](files/apps/controls.txt).
+"hey console"; nothing is saved or sent anywhere. The pad's mic stays on while it listens, so the battery runs down a
+little faster; it's off unless you turn it on. The card's text is in [controls.txt](files/apps/controls.txt).
 
 With an Xbox pad (`"controller": "xbox"`), setup skips DS4Windows and HidHide. Everything else works through XInput,
 except the PlayStation row above and the battery badge.
