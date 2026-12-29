@@ -44,7 +44,8 @@ $alerts = foreach ($d in $drives) {
     $prev = $last[$d.serial]
     if ($d.failing -or $d.health -eq 'Unhealthy') { "$n is failing. Copy anything you want to keep to another drive now." }
     elseif ($d.pending -gt 0 -or $d.uncorrectable -gt 0) { "$n has sectors it can't read. Copy what you want to keep, and plan to replace it." }
-    elseif ($prev -and $d.reallocated -gt $prev.reallocated) { "$n is replacing worn sectors ($($d.reallocated) so far). Keep a backup." }
+    # a check that couldn't read SMART saved no count, and PowerShell takes 0 -gt `$null as true
+    elseif ($prev -and $null -ne $d.reallocated -and $null -ne $prev.reallocated -and $d.reallocated -gt $prev.reallocated) { "$n is replacing worn sectors ($($d.reallocated) so far). Keep a backup." }
     elseif ($d.health -eq 'Warning') { "${n}: Windows reports a warning. Keep a backup." }
     elseif ($null -ne $d.life -and $d.life -le 10) { "$n is nearly worn out ($($d.life)% life left)." }
     elseif ($d.temp -ge 65) { "$n is running hot ($($d.temp) $([char]0xB0)C). Check the PC's airflow." }
