@@ -211,6 +211,10 @@ Each of these is asked during setup or set in `settings.json`:
 - RustDesk for remote access, or SSH for a separate key-only admin account (`rustdesk`, `ssh_key`).
 - Game streaming to a laptop, phone or handheld with [Moonlight](https://moonlight-stream.org), through
   [Sunshine](https://github.com/LizardByte/Sunshine) (`game_streaming`). See [Playing away from the TV](#playing-away-from-the-tv).
+- Live sports in Nuvio (`live_sports`): runs the [Nuvio Live Sports](https://github.com/rajhodedara/live-sport-plugin)
+  addon on the PC. Setup prints its address; add it in Nuvio under Settings > Addons. With Tailscale it also works on
+  your phone or another TV in your tailnet, while the PC is awake. It's a scraper of third-party streaming sites, so
+  what plays and how well changes day to day.
 
 ### Playing away from the TV
 
@@ -344,6 +348,7 @@ my-console installs and builds on these projects:
   by thebookisclosed, and Windows Update Blocker by [Sordum](https://www.sordum.org)
 - [Sunshine](https://github.com/LizardByte/Sunshine) and [Moonlight](https://moonlight-stream.org) by LizardByte and the Moonlight team, with
   [ViGEmBus](https://github.com/nefarius/ViGEmBus) by Nefarius, and [Tailscale](https://tailscale.com)
+- [Nuvio Live Sports](https://github.com/rajhodedara/live-sport-plugin) by rajhodedara, on [Node.js](https://nodejs.org)
 - [RustDesk](https://github.com/rustdesk/rustdesk), [Kodi](https://kodi.tv) and Spotify
 
 Building and releasing are covered in [CONTRIBUTING.md](CONTRIBUTING.md).

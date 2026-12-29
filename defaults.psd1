@@ -26,6 +26,7 @@
     youtube         = $true       # YouTube's TV interface (VacuumTube), with its own controller support
     spotify_card    = $true       # Spotify: card listing the buttons, and Y / View open the keyboard in its search box
     voice_commands  = $false      # "hey console, show me the controls" / "open <tile>" on the pad's mic (always listening, offline with Vosk, nothing is saved or sent)
+    live_sports     = $false      # live sports in Nuvio: hosts the Nuvio Live Sports addon on this PC (see README)
     firefox         = $true       # Firefox ESR is the Browser tile (open source; Edge stays for tiles that ask for it)
     ublock          = $true       # uBlock Origin in Firefox, uBlock Origin Lite in Edge
     video_links     = $true       # video file links in the Browser (.mkv/.mp4, Pixeldrain) play full screen in mpv (needs firefox)
@@ -123,6 +124,10 @@
     vigembus_sha256     = '89220a7865076b342892f98865f3499fb7c4cfd673159e89d352c360fd014c6a'
     tailscale_url       = 'https://pkgs.tailscale.com/stable/tailscale-setup-1.106.6-amd64.msi'
     tailscale_sha256    = '9b7bef47bc3b6eb717118fc591413321eb0737c59b801c5347ec71dd25cab38b'
+    live_sports_url     = 'https://codeload.github.com/rajhodedara/live-sport-plugin/tar.gz/61d8207352a9ac1335e8f468c5760c198c766ac8'
+    live_sports_sha256  = '34b049015959e4e72202a66febfc4478c5e21544d832dc819bd25e1919c0defa'
+    node_url            = 'https://nodejs.org/dist/v26.15.1/node-v26.15.1-win-x64.zip'
+    node_sha256         = 'd2547f11d5f9b9d227c73ae32ce7c47ea9acfdf1fe77421268909c5e0c37de1e'
     hackbgrt_sha256     = '6204911d777ac03e514b90126568ef6faa1d477779b31c536b142dba92f4a2c0'
     vosk_url            = 'https://github.com/alphacep/vosk-api/releases/download/v0.3.45/vosk-win64-0.3.45.zip'
     vosk_sha256         = 'f1dcc9cca460630f81ea8f71794f69c80bed6556d2a4e6237b5785e1d2dff34b'
