@@ -216,6 +216,8 @@
     <AudioSettings>
       <EnableSpeakerOutput>false</EnableSpeakerOutput>
       <EnableMicrophonePassthrough>true</EnableMicrophonePassthrough>
+      <!-- noise suppression off: its default (Balanced) gated speech from the couch to near silence -->
+      <MicrophoneNoiseSuppression>0</MicrophoneNoiseSuppression>
     </AudioSettings>
   </DualSenseControllerSettings>
   <L2OutputCurveMode>linear</L2OutputCurveMode>
