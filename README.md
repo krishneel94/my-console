@@ -253,7 +253,7 @@ When a pad connects, drops or runs low on battery, a small card says so at the t
 
 Forgot what a button does? Turn on voice commands (asked in setup's extras, or `"voice_commands": true`), then say **"hey console, show me the controls"** (or "what do
 the buttons do", "how do I use this") and a card lists the buttons for the app in front; any button or "hey console,
-hide the controls" closes it. **"Hey console, open YouTube"** starts a tile by its name. It listens on the pad's mic
+hide the controls" closes it. **"Hey console, open YouTube"** starts a tile by its name. **"Hey console, close this"** closes the app in front, like the close button. It listens on the pad's mic
 for the word "console" with [Vosk](https://alphacephei.com/vosk/) (small and cheap enough to run all the time, about
 120 MB), then Parakeet, the same model as voice typing, writes down the phrase. It acts only when the phrase starts
 with "hey console"; everything runs on this PC and nothing is saved or sent anywhere. The pad's mic stays on while it listens, so the battery runs down a

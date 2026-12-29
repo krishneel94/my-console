@@ -22,7 +22,7 @@ using System.Windows.Forms;
 // PS (DS4Windows sends it as F24, a key nothing else uses, so Windows' own Guide handling stays out of it) shows the open apps: Left/Right (D-pad or
 // stick) pick one, PS again or A switches, B cancels. Holding PS, picking and letting go also switches.
 // With --listen it hears "hey console, ..." on the pad's mic: "show me the controls" shows what the buttons do in the app in
-// front, "open <tile>" starts a Playnite tile.
+// front, "open <tile>" starts a Playnite tile, "close" closes the app in front.
 class Keyboard : Form
 {
     static readonly string[] Letters = { "1234567890", "qwertyuiop", "asdfghjkl'", "zxcvbnm,.-" };
@@ -464,7 +464,7 @@ static class Parakeet
 // other wordings work too) and voice typing (Parakeet), both offline.
 static class Listener
 {
-    public static volatile string Heard;   // the command heard ("controls", "hide" or "open\t<tile>"), for the main loop
+    public static volatile string Heard;   // the command heard ("controls", "hide", "close" or "open\t<tile>"), for the main loop
     public static volatile string Typed;   // what voice typing heard, for the main loop to type
     public static volatile bool Dictating, Woken;   // voice typing records; "console" was just heard (a "Listening" card)
     static volatile bool stop, always;   // always: listen for "hey console" (the mic stays on), else only while voice typing
@@ -660,6 +660,7 @@ static class Intent
         if (cmd.Count == 0) return null;
         bool aboutControls = cmd.Any(Controls.Contains) || cmd.Contains("how") && cmd.Contains("use") || cmd.Contains("what") && cmd.Contains("do");
         if (cmd.Contains("hide") || (cmd[0] == "hi" || cmd[0] == "high") && aboutControls || (cmd.Contains("close") || cmd.Contains("dismiss")) && (aboutControls || cmd.Contains("that") || cmd.Contains("card"))) return "hide";
+        if (cmd[0] == "close" || cmd[0] == "quit" || cmd[0] == "exit") return "close";
         if (OpenVerbs.Contains(cmd[0]) && !aboutControls)
         {
             string want = Squash(string.Join("", cmd.Skip(1).Where(x => x != "the" && x != "up" && x != "on" && x != "my")));
@@ -858,6 +859,12 @@ public static class ConsolePad
         SetCursorPos((r.Left + r.Right) / 2, r.Top + (int)(32 * GetDpiForWindow(w) / 96.0));
         Mouse(0x2); Mouse(0x4); Thread.Sleep(150); Press(0x41, VK_CTRL);   // and select what's already in it
     }
+    // what Alt+F4 does, but never to Playnite (the console's home screen)
+    static void CloseFront()
+    {
+        IntPtr w = GetForegroundWindow(); uint pid; GetWindowThreadProcessId(w, out pid);
+        try { if (!Process.GetProcessById((int)pid).ProcessName.StartsWith("Playnite")) PostMessage(w, 0x10, IntPtr.Zero, IntPtr.Zero); } catch { }
+    }
     static string FrontApp()
     {
         uint pid; GetWindowThreadProcessId(GetForegroundWindow(), out pid);
@@ -977,7 +984,7 @@ public static class ConsolePad
             {
                 Listener.Heard = null;
                 if (heard == "controls") { controls.For(FrontApp()); controls.Show(); controls.Redraw(); controlsUntil = DateTime.Now.AddSeconds(20); }
-                else { controls.Hide(); if (heard.StartsWith("open\t")) Tiles.Open(heard.Substring(5)); }
+                else { controls.Hide(); if (heard.StartsWith("open\t")) Tiles.Open(heard.Substring(5)); else if (heard == "close") CloseFront(); }
             }
             if (controls.Visible && (down != 0 || DateTime.Now > controlsUntil)) controls.Hide();   // any button closes it
             // the app switcher: PS opens it, Left/Right picks, PS again or Cross switches, Circle cancels.
