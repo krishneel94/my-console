@@ -83,6 +83,7 @@ Step 'On-screen keyboard (L3+Start) and Spotify button card' {
     $stamp = 'C:\ProgramData\ConsolePad\ConsolePad.exe.sha256'; $was = Get-Content $stamp -ErrorAction SilentlyContinue
     Build-CSharp "$Root\files\apps\ConsolePad.cs" 'C:\ProgramData\ConsolePad\ConsolePad.exe' ($forms + 'System.Web.Extensions.dll')
     Copy-Changed "$Root\files\apps\controls.txt" 'C:\ProgramData\ConsolePad\controls.txt'
+    Copy-Changed "$Root\files\apps\commands.txt" 'C:\ProgramData\ConsolePad\commands.txt'   # "hey console, ..."; your own lines go in my-console\commands.txt
     # "hey console": Vosk (offline speech to text) and its small English model, next to ConsolePad
     $vosk = 'C:\ProgramData\ConsolePad\vosk'
     if ($Cfg.voice_commands -and -not (Test-Path "$vosk\model\am")) {

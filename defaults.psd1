@@ -25,7 +25,7 @@
     voice_typing    = $true       # Parakeet: offline speech to text for the on-screen keyboard's voice key (R3)
     youtube         = $true       # YouTube's TV interface (VacuumTube), with its own controller support
     spotify_card    = $true       # Spotify: card listing the buttons, and Y / View open the keyboard in its search box
-    voice_commands  = $false      # "hey console, show me the controls" / "open <tile>" on the pad's mic (always listening, offline with Vosk, nothing is saved or sent)
+    voice_commands  = $false      # "hey console, pause" / "open <tile>" / "what can I say" (files\apps\commands.txt) on the pad's mic (always listening, offline with Vosk, nothing is saved or sent)
     live_sports     = $false      # live sports in Nuvio: hosts the Nuvio Live Sports addon on this PC (see README)
     firefox         = $true       # Firefox ESR is the Browser tile (open source; Edge stays for tiles that ask for it)
     ublock          = $true       # uBlock Origin in Firefox, uBlock Origin Lite in Edge
