@@ -141,8 +141,12 @@ static class VoiceTests
         Is("quiet", "I can't believe you did that", "NuvioDeck", true);
         Is("quiet", "she said she wants to open a restaurant", "NuvioDeck", true);
         // the yes to a question
-        Is("yes", "yes", "Playnite.FullscreenApp", true, true);
         Is("yes", "Hey console, yes.", "Playnite.FullscreenApp", false, true);
+        Is("yes", "console, yes", "Playnite.FullscreenApp", true, true);
+        Is("yes", "hey console yeah do it", "Playnite.FullscreenApp", true, true);
+        Is("quiet", "yes", "Playnite.FullscreenApp", true, true);   // a bare yes, maybe the TV's, never confirms
+        Is("quiet", "Yes!", "Playnite.FullscreenApp", true, true);
+        Is("quiet", "yeah", "Playnite.FullscreenApp", true, true);
         Is("quiet", "yes I think so", "Playnite.FullscreenApp", true, true);
         Is("quiet", "yes", "Playnite.FullscreenApp", true, false);
 

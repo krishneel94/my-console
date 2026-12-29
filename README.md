@@ -268,7 +268,7 @@ catch that". For 8 seconds after a command you can say the next one without "hey
   start typing" (or "dictate") starts voice typing, like R3, and it stops when you stop talking.
 - **Volume** is Windows' own, so it works in every app; it moves 10 at a time, 20 for "a lot".
 - **Sleep** waits 5 seconds, so "cancel" or any button stops it. **Shut down** and **restart** always ask first:
-  press ✕ or say "yes" within 10 seconds, otherwise nothing happens.
+  press ✕ or say "console, yes" within 10 seconds, otherwise nothing happens.
 - **The TV's own remote** ("turn off the TV") isn't set up yet: it needs pairing at the TV once.
 - A few Hindi and Hinglish phrases ("awaaz kam karo", "YouTube kholo", "band karo") are in too. The speech model only
   writes English, so they work when it hears them as those words.

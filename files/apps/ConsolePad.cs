@@ -772,7 +772,8 @@ static class Intent
         return text.Split(new[] { ' ', '\t', '\n' }, StringSplitOptions.RemoveEmptyEntries)
             .Select(t => new[] { t, System.Text.RegularExpressions.Regex.Replace(t.ToLowerInvariant(), "[^a-z0-9'<>]", "") }).Where(t => t[1].Length > 0).ToList();
     }
-    // follow: just after a command, no "hey console" needed (but a closer match); confirming: a "yes" counts
+    // follow: just after a command, no "hey console" needed (but a closer match); confirming: "console, yes" counts (a bare
+    // yes could be the TV)
     public static Command Parse(string text, string app, bool woke = false, bool follow = false, bool confirming = false)
     {
         var w = Tokens(text); int at = -1;
@@ -786,7 +787,7 @@ static class Intent
             if (s > w.Count) continue;
             var cmd = w.Skip(s).ToList();
             for (bool cut = true; cut; ) { cut = false; foreach (var l in Lead) if (cmd.Count > l.Length && cmd.Take(l.Length).Select(t => t[1]).SequenceEqual(l)) { cmd.RemoveRange(0, l.Length); cut = true; } }
-            if (confirming && cmd.Count > 0 && cmd.Count <= 3 && cmd.All(t => Yes.Contains(t[1])) && cmd.Any(t => t[1] != "do" && t[1] != "it")) return new Command { Verb = "yes", Heard = Join(cmd), Score = 1 };
+            if (confirming && at >= 0 && cmd.Count > 0 && cmd.Count <= 3 && cmd.All(t => Yes.Contains(t[1])) && cmd.Any(t => t[1] != "do" && t[1] != "it")) return new Command { Verb = "yes", Heard = Join(cmd), Score = 1 };
             var c = Match(cmd, app); if (c != null && (best == null || c.Score > best.Score)) best = c;
         }
         if (best != null && best.Score >= (at < 0 && follow ? 0.85 : 0.75)) return best;
@@ -1235,7 +1236,7 @@ public static class ConsolePad
                 if (!heard.Sure && (heard.Verb == "shutdown" || heard.Verb == "restart" || heard.Confirm))   // always asked first, whatever commands.txt says
                 {
                     waiting = heard; waitUntil = DateTime.Now.AddSeconds(10); Listener.Confirming = true; Listener.PromptAt = DateTime.Now; Listener.FollowUntil = waitUntil;
-                    toast.Say(done + "?", Pad.Label("A") + " or say \u201cyes\u201d to confirm", "\uE7BA"); toastSlot = -1; toastUntil = waitUntil; continue;
+                    toast.Say(done + "?", Pad.Label("A") + " or say \u201cconsole, yes\u201d to confirm", "\uE7BA"); toastSlot = -1; toastUntil = waitUntil; continue;
                 }
                 switch (heard.Verb)
                 {

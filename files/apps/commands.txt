@@ -28,7 +28,7 @@
 #   controls, help, hide   the button card, the "what can I say" card, and hiding them
 #   battery, sleep, shutdown, restart, cancel
 #                       sleep waits 5 s for "cancel" or a button; shutdown and restart always ask first (Cross or
-#                       "yes" within 10 s). | confirm at the end of any line makes it ask too.
+#                       "console, yes" within 10 s). | confirm at the end of any line makes it ask too.
 #   tv <on|off>         the TV's own remote: not set up yet (it has to be paired at the TV once)
 #   none [words]        does nothing but show the words: for things an app can't do, or to turn a line off
 
