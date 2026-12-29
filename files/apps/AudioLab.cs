@@ -316,15 +316,16 @@ static class Setup
         catch (Exception e) { return "could not set the output: " + e.Message; }
     }
     // Puts back the TV output's spatial sound, layout, format and default role when Windows has re-created it (Surround.exe
-    // keep). The stored spatial value alone doesn't start the Dolby encoder: Settings has to pick it, so spatial-sound.ps1
-    // does that (Settings shows for a few seconds). True when something was put back.
+    // keep). The stored spatial value alone doesn't start the Dolby encoder; picking it in Settings does. spatial-sound.ps1
+    // makes that pick, but it opens Settings on screen and hasn't been tested end to end, so it only runs when
+    // C:\ProgramData\AudioLab\spatial-auto.txt exists. True when something was put back.
     public static bool KeepTv()
     {
         var p = Process.Start(new ProcessStartInfo(Path.Combine(Keeper, "Surround.exe"), "keep \"" + TvMatch() + "\"") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true });
         var o = p.StandardOutput.ReadToEnd(); p.WaitForExit(15000);
         if (o.IndexOf("put back", StringComparison.Ordinal) < 0) return false;
         int at = o.IndexOf("spatial: ", StringComparison.Ordinal);
-        if (at >= 0) Process.Start(new ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File \"" + Path.Combine(Dir, "spatial-sound.ps1") + "\" \"" + o.Substring(at + 9).Trim() + "\"") { UseShellExecute = false, CreateNoWindow = true }).WaitForExit(60000);
+        if (at >= 0 && File.Exists(Path.Combine(Dir, "spatial-auto.txt"))) Process.Start(new ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File \"" + Path.Combine(Dir, "spatial-sound.ps1") + "\" \"" + o.Substring(at + 9).Trim() + "\"") { UseShellExecute = false, CreateNoWindow = true }).WaitForExit(60000);
         return true;
     }
     // ---- stereo upmix (Equalizer APO)

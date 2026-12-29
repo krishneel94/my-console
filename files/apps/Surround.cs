@@ -81,6 +81,7 @@ public static class Surround
     static PROPERTYKEY PKEY_DeviceFormat = new PROPERTYKEY("f19f064d-082c-4e27-bc73-6882a1bb8e4c", 0);
     static PROPERTYKEY PKEY_Spatial = new PROPERTYKEY("9637b4b9-11ee-4c35-b43c-7b2452c993cc", 1);   // spatial sound (Dolby Atmos for Home Theater, ...)
     static PROPERTYKEY PKEY_MixFormat = new PROPERTYKEY("e4870e26-3cc5-4cd2-ba46-ca0a9a70ed04", 0);
+    static PROPERTYKEY PKEY_DisableSysFx = new PROPERTYKEY("1da5d803-d492-4edd-8c23-e0c0ffee7f0e", 5);   // audio enhancements off (FX store)
     static readonly string Saved = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "my-console", "tv-output.txt");
     // Layouts, best first: 5.1, 7.1, stereo (channel masks as Windows' Speaker Setup writes them)
     static readonly int[] Ch = { 6, 8, 2 };
@@ -155,20 +156,22 @@ public static class Surround
     {
         var d = Find(match); if (d == null) return "no TV output";
         string id; d.GetId(out id);
-        string[] now = { id, Text(d, PKEY_Spatial), Text(d, PKEY_Speakers), Text(d, PKEY_DeviceFormat), Text(d, PKEY_MixFormat) };
+        var pc = (IPolicyConfig)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("870af99c-171d-4f9e-af0d-e63df40c2bc9")));
+        string fx = ""; try { PROPVARIANT v; pc.GetPropertyValue(id, 1, ref PKEY_DisableSysFx, out v); if (v.vt == 19) fx = v.u.ToString(); } catch { }
+        string[] now = { id, Text(d, PKEY_Spatial), Text(d, PKEY_Speakers), Text(d, PKEY_DeviceFormat), Text(d, PKEY_MixFormat), fx };
         string[] was = File.Exists(Saved) ? File.ReadAllLines(Saved) : new string[0];
         if (was.Length < 5 || was[0] == id)
         {
             if (!now.SequenceEqual(was)) { Directory.CreateDirectory(Path.GetDirectoryName(Saved)); File.WriteAllLines(Saved, now); }
             return "remembered";
         }
-        var pc = (IPolicyConfig)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("870af99c-171d-4f9e-af0d-e63df40c2bc9")));
         string done = "";
         if (was[1] != "") { var v = new PROPVARIANT { vt = 31, p = Marshal.StringToCoTaskMemUni(was[1]) }; done += " spatial 0x" + pc.SetPropertyValue(id, 0, ref PKEY_Spatial, ref v).ToString("X"); }
         uint spk; if (uint.TryParse(was[2], out spk)) { var v = new PROPVARIANT { vt = 19, u = spk }; done += " speakers 0x" + pc.SetPropertyValue(id, 0, ref PKEY_Speakers, ref v).ToString("X"); }
         if (was[3].Length >= 80 && was[4].Length >= 80) { var f = Wave(was[3]); var m = Wave(was[4]); done += " format 0x" + pc.SetDeviceFormat(id, ref f, ref m).ToString("X"); }
+        uint sfx; if (was.Length > 5 && uint.TryParse(was[5], out sfx)) { var v = new PROPVARIANT { vt = 19, u = sfx }; done += " enhancements 0x" + pc.SetPropertyValue(id, 1, ref PKEY_DisableSysFx, ref v).ToString("X"); }
         for (int r = 0; r < 3; r++) pc.SetDefaultEndpoint(id, r);
-        File.WriteAllLines(Saved, new[] { id, was[1], was[2], was[3], was[4] });
+        File.WriteAllLines(Saved, new[] { id, was[1], was[2], was[3], was[4], was.Length > 5 ? was[5] : fx });
         string line = DateTime.Now.ToString("s") + " new TV output " + id + ", settings put back:" + done;
         try { File.AppendAllText(Path.ChangeExtension(Saved, ".log"), line + "\r\n"); } catch { }
         return line + (was[1] == "{E3C20429-CB82-4213-88C6-F8A2371CA751}" ? "\nspatial: Dolby Atmos for Home Theater" : "");

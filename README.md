@@ -180,8 +180,10 @@ All of the PC's sound goes out as Dolby Atmos through Windows' "Dolby Atmos for 
 to the soundbar. Equalizer APO spreads stereo to the centre, surrounds and sub, so YouTube and Spotify fill the room.
 It stays out of anything that already has its own surround mix. Some driver updates, reboots and HDMI changes make
 Windows re-create the TV's output, which comes back as stereo with no Atmos and no Equalizer APO. The sound watcher
-puts back its spatial sound, speaker layout, format and default role (Settings shows for a few seconds while it picks
-Atmos again), and setup, a startup task and the watcher attach Equalizer APO again (Equalizer APO attach).
+puts back its spatial sound, speaker layout, format, enhancements setting and default role, and setup, a startup task
+and the watcher attach Equalizer APO again (Equalizer APO attach). The Dolby encoder only starts once Atmos is picked
+in Settings > System > Sound > the TV > Spatial sound; to have the watcher make that pick itself (Settings shows for
+a few seconds), create an empty `C:\ProgramData\AudioLab\spatial-auto.txt`.
 
 Out of the box the sound favours dialogue. For neutral sound, pick Balanced and Flat in Audio Lab. To send films'
 own Dolby or DTS tracks to the soundbar untouched (Kodi and NuvioDeck), set `"passthrough": true`.
