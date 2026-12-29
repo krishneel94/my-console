@@ -1,12 +1,12 @@
 diff --git a/composeApp/src/desktopMain/kotlin/com/nuvio/app/controller/DesktopGamepadRemoteBridge.kt b/composeApp/src/desktopMain/kotlin/com/nuvio/app/controller/DesktopGamepadRemoteBridge.kt
-index 636933b..2158095 100644
+index 636933b..515f69b 100644
 --- a/composeApp/src/desktopMain/kotlin/com/nuvio/app/controller/DesktopGamepadRemoteBridge.kt
 +++ b/composeApp/src/desktopMain/kotlin/com/nuvio/app/controller/DesktopGamepadRemoteBridge.kt
-@@ -64,11 +64,22 @@ internal object DesktopGamepadRemoteBridge {
+@@ -64,11 +64,26 @@ internal object DesktopGamepadRemoteBridge {
              is ControllerEvent.ButtonPressed -> when (event.button) {
                  XboxButton.A -> if (press(KeyEvent.VK_ENTER)) DesktopControllerSound.playSelect()
                  XboxButton.B -> if (press(KeyEvent.VK_ESCAPE)) DesktopControllerSound.playBack()
-+                // In the player, like NuvioDeck: Square audio tracks, Triangle subtitles, Options play/pause
++                // In the player, like NuvioDeck: Square audio tracks, Triangle subtitles, Options play/pause, and View the sources
 +                // (Cross also plays/pauses when no control has focus, in controls.js).
                  XboxButton.Menu -> if (appInFront()) {
 -                    SwingUtilities.invokeLater { RemoteNavigationDispatcher.openContextMenu() }
@@ -24,6 +24,10 @@ index 636933b..2158095 100644
 +                }
 +                XboxButton.Y -> if (appInFront() && playerOpen()) {
 +                    RemotePlayerLink.click("subtitles")
++                    DesktopControllerSound.playSelect()
++                }
++                XboxButton.View -> if (appInFront() && playerOpen()) {
++                    RemotePlayerLink.click("sources")
                      DesktopControllerSound.playSelect()
                  }
                  XboxButton.LB -> page(forward = false)

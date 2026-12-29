@@ -1,8 +1,19 @@
 diff --git a/composeApp/src/commonMain/kotlin/com/nuvio/app/controller/ControllerHintToolbar.kt b/composeApp/src/commonMain/kotlin/com/nuvio/app/controller/ControllerHintToolbar.kt
-index a005e51..0d81fc2 100644
+index a005e51..232243a 100644
 --- a/composeApp/src/commonMain/kotlin/com/nuvio/app/controller/ControllerHintToolbar.kt
 +++ b/composeApp/src/commonMain/kotlin/com/nuvio/app/controller/ControllerHintToolbar.kt
-@@ -376,18 +376,83 @@ private fun XboxFaceButtonBadge(
+@@ -79,6 +79,10 @@ fun ControllerHintToolbar(
+     val hints = remember(screenContext, focusedSnapshot) {
+         buildContextHints(screenContext, focusedSnapshot)
+             .filter { it.glyph != XboxGlyph.A && it.glyph != XboxGlyph.DPad && it.glyph != XboxGlyph.LS }
++            // my-console: only what the controller patch does; Square and Triangle work in the player (no toolbar there),
++            // the bumpers switch tabs only on the main sections, Options opens a poster's menu
++            .filter { it.glyph != XboxGlyph.X && it.glyph != XboxGlyph.Y && (it.glyph != XboxGlyph.LB_RB || it.actionLabel == "Tabs") }
++            .map { if (it.glyph == XboxGlyph.Menu) it.copy(actionLabel = "Menu") else it }
+     }
+ 
+     AnimatedVisibility(
+@@ -376,18 +380,83 @@ private fun XboxFaceButtonBadge(
      accentColor: Color,
      modifier: Modifier = Modifier,
  ) {
@@ -91,7 +102,7 @@ index a005e51..0d81fc2 100644
          )
      }
  }
-@@ -407,7 +472,7 @@ private fun XboxBumperBadge(
+@@ -407,7 +476,7 @@ private fun XboxBumperBadge(
          contentAlignment = Alignment.Center,
      ) {
          CenteredBadgeText(
@@ -100,7 +111,7 @@ index a005e51..0d81fc2 100644
              color = GlyphWhite,
              fontSize = 10.sp,
              modifier = Modifier.fillMaxHeight(),
-@@ -430,7 +495,7 @@ private fun XboxTriggerBadge(
+@@ -430,7 +499,7 @@ private fun XboxTriggerBadge(
          contentAlignment = Alignment.Center,
      ) {
          CenteredBadgeText(
@@ -109,7 +120,7 @@ index a005e51..0d81fc2 100644
              color = GlyphWhite,
              fontSize = 10.sp,
              modifier = Modifier.fillMaxHeight(),
-@@ -451,7 +516,7 @@ private fun XboxStickBadge(
+@@ -451,7 +520,7 @@ private fun XboxStickBadge(
          contentAlignment = Alignment.Center,
      ) {
          CenteredBadgeText(
@@ -118,7 +129,7 @@ index a005e51..0d81fc2 100644
              color = GlyphWhite,
              fontSize = 9.5.sp,
              modifier = Modifier.fillMaxSize(),
-@@ -497,97 +562,13 @@ private fun XboxDPadBadge(
+@@ -497,97 +566,13 @@ private fun XboxDPadBadge(
  private fun XboxViewBadge(
      modifier: Modifier = Modifier,
  ) {

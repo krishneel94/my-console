@@ -14,12 +14,13 @@ X | Audio tracks (in the player)
 B | Back
 
 [NuvioCodeineXO] Nuvio
-A | Select
+A | Select (on a text box, the keyboard)
 B | Back
-L3 Start | Keyboard (for search)
-X | Play / pause (in the player)
-LB RB | Back / forward 10 s (in the player)
-Start | Menu
+X | Audio tracks (in the player)
+Y | Subtitles (in the player)
+Start | Play / pause (in the player), a poster's menu
+View | Sources (in the player)
+LB RB | Tabs (back / forward 10 s in the player)
 
 [mpv] Video
 A | Pause
