@@ -161,7 +161,7 @@ watched episodes keep doing so. Pixeldrain's free tier allows about 6 GB a day, 
   startup and every day (`C:\ProgramData\Drives\history.csv` keeps every reading). When a drive starts failing,
   wears out or fills up, a card says so the next time you're back in Playnite, once a day, never over a video.
 - **Console status**: a green, amber or red light for each part of the console that's installed: DS4Windows, the
-  pad and its mic, ConsolePad, Handy, JoyXoff, Playnite, the sound watcher and Equalizer APO, Sunshine, Tailscale, the
+  pad and its mic, ConsolePad and its voice listener, JoyXoff, Playnite, the sound watcher and Equalizer APO, Sunshine, Tailscale, the
   scheduled jobs and the drives. When something is off, the line under it says what and what to try.
 - **Task Manager** and **PowerShell**, a command prompt.
 - **NuvioDeck Patch**, **Update my-console** and **Welcome**.
@@ -182,8 +182,8 @@ It stays out of anything that already has its own surround mix. Some driver upda
 Windows re-create the TV's output, which comes back as stereo with no Atmos and no Equalizer APO. The sound watcher
 puts back its spatial sound, speaker layout, format, enhancements setting and default role, and setup, a startup task
 and the watcher attach Equalizer APO again (Equalizer APO attach). The Dolby encoder only starts once Atmos is picked
-in Settings > System > Sound > the TV > Spatial sound; to have the watcher make that pick itself (Settings shows for
-a few seconds), create an empty `C:\ProgramData\AudioLab\spatial-auto.txt`.
+in Settings > System > Sound > the TV > Spatial sound; with `"spatial_auto": true` the watcher makes that pick itself
+(Settings shows for a few seconds).
 
 Out of the box the sound favours dialogue. For neutral sound, pick Balanced and Flat in Audio Lab. To send films'
 own Dolby or DTS tracks to the soundbar untouched (Kodi and NuvioDeck), set `"passthrough": true`.
@@ -251,17 +251,19 @@ Buttons are named the PlayStation way. On an Xbox pad, ✕ is A, ○ is B, □ i
 | Kodi | ✕ selects, ○ goes back. During a video, □ opens the menu for audio and subtitles. |
 | Spotify | Left stick moves the pointer, ✕ clicks, □ plays or pauses, L1/R1 skip, L2/R2 change volume, △ searches. A card lists these; Options hides it. |
 | Power, Display, Bluetooth, Audio Lab | D-pad picks and changes, ✕ selects, ○ closes. Restart, shut down and BIOS ask for a second press. |
-| PlayStation pad | Mute closes the app in front. PS shows your open apps: pick one with Left/Right or the left stick, then press PS again or ✕ to switch (○ cancels). Pressing PS twice goes back to the previous app. You can also hold PS, pick, and let go. Swiping the touchpad changes volume. Its mic works over Bluetooth, as "Headset Microphone". The pad turns off after 15 minutes idle; PS wakes it. Its light flashes red at 20% battery. |
+| PlayStation pad | Mute closes the app in front. PS shows your open apps: pick one with Left/Right or the left stick, then press PS again or ✕ to switch (○ cancels). Pressing PS twice goes back to the previous app. You can also hold PS, pick, and let go. Swiping the touchpad changes volume. Its mic works over Bluetooth, as "Headset Microphone", with DS4Windows' noise suppression off so it hears you from the couch. The pad turns off after 15 minutes idle; PS wakes it. Its light flashes red at 20% battery. |
 
 When a pad connects, drops or runs low on battery, a small card says so at the top right, without Windows' chime.
 
-Forgot what a button does? Turn on voice commands (asked in setup's extras, or `"voice_commands": true`), then say **"hey console, show me the controls"** (or "what do
-the buttons do", "how do I use this") and a card lists the buttons for the app in front; any button or "hey console,
-hide the controls" closes it. **"Hey console, open YouTube"** starts a tile by its name. **"Hey console, close this"** closes the app in front, like the close button. It listens on the pad's mic
-for the word "console" with [Vosk](https://alphacephei.com/vosk/) (small and cheap enough to run all the time, about
-120 MB), then Parakeet, the same model as voice typing, writes down the phrase. It acts only when the phrase starts
-with "hey console"; everything runs on this PC and nothing is saved or sent anywhere. The pad's mic stays on while it listens, so the battery runs down a
-little faster; it's off unless you turn it on. The card's text is in [controls.txt](files/apps/controls.txt).
+Forgot what a button does? Turn on voice commands (asked in setup's extras, or `"voice_commands": true`), then say
+**"hey console, show me the controls"** (or "what do the buttons do", "how do I use this") and a card lists the
+buttons for the app in front; any button or "hey console, hide the controls" closes it. **"Hey console, open
+YouTube"** starts a tile by its name. **"Hey console, close this"** closes the app in front, like the close button. It
+listens on the pad's mic for the word "console" with [Vosk](https://alphacephei.com/vosk/) (small and cheap enough to
+run all the time, about 120 MB), then Parakeet, the same model as voice typing, writes down the phrase. It acts only
+when the phrase starts with "hey console"; everything runs on this PC and nothing is saved or sent anywhere. The pad's
+mic stays on while it listens, so the battery runs down a little faster; it's off unless you turn it on. The card's
+text is in [controls.txt](files/apps/controls.txt).
 
 With an Xbox pad (`"controller": "xbox"`), setup skips DS4Windows and HidHide. Everything else works through XInput,
 except the PlayStation row above and the battery badge.
