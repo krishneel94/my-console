@@ -453,7 +453,7 @@ static class Listener
     }
 
     // The recorded sound for the recognizer, which reads it as an endless stream
-    class Pipe : Stream
+    internal class Pipe : Stream
     {
         readonly Queue<byte[]> q = new Queue<byte[]>(); byte[] cur; int at;
         public override void Write(byte[] b, int o, int n)
@@ -461,10 +461,14 @@ static class Listener
             var c = new byte[n]; Buffer.BlockCopy(b, o, c, 0, n);
             lock (q) { q.Enqueue(c); if (q.Count > 100) q.Dequeue(); Monitor.Pulse(q); }   // keeps the last 10 s if it falls behind
         }
-        public override int Read(byte[] b, int o, int n)
+        public override int Read(byte[] b, int o, int n)   // fills the whole request: the recognizer takes a short read as the end
         {
-            if (cur == null || at >= cur.Length) { lock (q) { while (q.Count == 0) Monitor.Wait(q); cur = q.Dequeue(); } at = 0; }
-            int k = Math.Min(n, cur.Length - at); Buffer.BlockCopy(cur, at, b, o, k); at += k; return k;
+            for (int done = 0; done < n; )
+            {
+                if (cur == null || at >= cur.Length) { lock (q) { while (q.Count == 0) Monitor.Wait(q); cur = q.Dequeue(); } at = 0; }
+                int k = Math.Min(n - done, cur.Length - at); Buffer.BlockCopy(cur, at, b, o + done, k); at += k; done += k;
+            }
+            return n;
         }
         public override bool CanRead { get { return true; } }
         public override bool CanSeek { get { return false; } }
