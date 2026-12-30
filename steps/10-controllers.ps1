@@ -110,6 +110,18 @@ Step 'DS4Windows patch (finds a controller sooner)' {
     Changed
 }
 
+Step 'DS4Windows recovers after sleep' {
+    if ($xinput -or -not (Test-Path $ds4Exe)) { Skip 'not needed'; return }
+    $d = 'C:\ProgramData\DS4Heal'
+    Protect-Dir $d
+    Copy-Changed "$Root\files\apps\ds4-heal.ps1" "$d\ds4-heal.ps1"
+    $resume = New-CimInstance -CimClass (Get-CimClass -Namespace Root/Microsoft/Windows/TaskScheduler -ClassName MSFT_TaskEventTrigger) -ClientOnly
+    $resume.Enabled = $true
+    $resume.Subscription = '<QueryList><Query Id="0" Path="System"><Select Path="System">*[System[Provider[@Name=''Microsoft-Windows-Power-Troubleshooter''] and EventID=1]]</Select></Query></QueryList>'
+    $every = New-ScheduledTaskTrigger -Once -At '2000-01-01' -RepetitionInterval (New-TimeSpan -Minutes 2)
+    Set-SystemTask 'DS4Windows heal' "$d\ds4-heal.ps1" @($resume, $every) 2
+}
+
 Step 'HidHide: allow DS4Windows, hide the controllers' {
     if ($xinput) { Skip 'Xbox controller: not needed'; return }
     if (-not (Test-Path $hidhideCli)) { Skip 'HidHide needs a restart first'; return }
