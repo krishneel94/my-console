@@ -112,7 +112,11 @@ Step 'On-screen keyboard (L3+Start) and Spotify button card' {
     Set-LogonTask 'Console Pad' 'C:\ProgramData\ConsolePad\ConsolePad.exe' ($flags -join ' ') 10
     # a copy left running is now ConsolePad.exe.old, which JoyXoff's keyboard profile doesn't match: restart it
     if ((Get-Content $stamp) -ne $was -and (Get-Process ConsolePad -ErrorAction SilentlyContinue)) {
-        Stop-Process -Name ConsolePad -Force; Start-ScheduledTask 'Console Pad'
+        # the task still counts its old copy as running for a moment and ignores a start, so stop it first and check it came back
+        Stop-ScheduledTask 'Console Pad' -ErrorAction SilentlyContinue; Stop-Process -Name ConsolePad -Force -ErrorAction SilentlyContinue
+        for ($i = 0; $i -lt 20 -and ((Get-Process ConsolePad -ErrorAction SilentlyContinue) -or (Get-ScheduledTask 'Console Pad').State -eq 'Running'); $i++) { Start-Sleep -Milliseconds 250 }
+        for ($i = 0; $i -lt 3 -and -not (Get-Process ConsolePad -ErrorAction SilentlyContinue); $i++) { Start-ScheduledTask 'Console Pad'; Start-Sleep 2 }
+        if (-not (Get-Process ConsolePad -ErrorAction SilentlyContinue)) { Note 'ConsolePad did not restart; it starts at the next sign-in' }
     }
     # Windows' touch keyboard pops up over text boxes when no keyboard is plugged in; this one replaces it
     Use-UserHive { param($U) foreach ($n in 'TouchKeyboardTapInvoke', 'EnableDesktopModeAutoInvoke') { Set-Reg "$U\Software\Microsoft\TabletTip\1.7" $n 0 } }
