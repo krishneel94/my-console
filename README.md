@@ -215,6 +215,10 @@ Each of these is asked during setup or set in `settings.json`:
 
 - A boot intro and your own boot logo (`intro`, `boot_logo`).
 - A screensaver that streams a shared Google Photos album (`album_link`). L1+R1 hides a photo for good.
+- A slideshow of any shared Google Photos album as a Media tile, to leave on with music: it keeps the screen on, ← →
+  change photo, □ plays or pauses whatever is playing (Spotify, say), L1/R1 skip tracks and ○ closes it. Add it to
+  `media.json`: `{"name": "Slideshow", "path": "C:\\ProgramData\\AlbumScreensaver\\Slideshow.exe", "args": "/show \"<album link>\"", "pad": true}`
+  (an optional number after the link sets the seconds per photo).
 - Windows Update off (`block_windows_updates`).
 - No "Windows protected your PC" screen before unsigned downloads run (`"smartscreen": false`). Defender still scans them.
 - RustDesk for remote access, or SSH for a separate key-only admin account (`rustdesk`, `ssh_key`).
