@@ -69,6 +69,14 @@ static class AudioLabTests
                     Check(lines.Any(l => l.StartsWith("Include:")) == File.Exists(custom), what + ": custom.txt include");
                 }
         Directory.Delete(Setup.Dir, true);
+        // the TV output's sound card: where it is, and what its Device Manager state means
+        Check(Setup.CardId(@"{2}.\\?\hdaudio#func_01&ven_1002&dev_aa01&subsys_00aa0100&rev_1008#7&1bac925c&0&0001#{6994ad04-93ef-11d0-a3cc-00a0c9223196}\elpcmhdmi") == @"HDAUDIO\FUNC_01&VEN_1002&DEV_AA01&SUBSYS_00AA0100&REV_1008\7&1BAC925C&0&0001", "sound card id from the endpoint's filter path");
+        Check(Setup.CardId("") == null && Setup.CardId(null) == null, "no sound card id from nothing");
+        Check(Setup.Describe(new uint[] { 0x0180200A, 0 }) == "", "a started card is fine");
+        Check(Setup.Describe(new uint[] { 0x0180210A, 0 }).StartsWith("restart:"), "DN_NEED_RESTART asks for a restart");
+        Check(Setup.Describe(new uint[] { 0x01802400, 14 }).StartsWith("restart:"), "problem 14 asks for a restart");
+        Check(Setup.Describe(new uint[] { 0x01802400, 10 }).StartsWith("failed:"), "other problems are failures");
+        Check(Setup.Describe(null) == "", "no card: nothing to say");
         Console.WriteLine(passed + " passed, " + failed + " failed");
         return failed == 0 ? 0 : 1;
     }

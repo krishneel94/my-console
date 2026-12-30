@@ -1153,7 +1153,7 @@ public static class ConsolePad
         IntPtr target = IntPtr.Zero; var pending = new List<KeyValuePair<Action, bool>>(); ushort last = 0, held = 0; DateTime repeat = DateTime.MaxValue, nextPoke = DateTime.MinValue; int frame = 0;
         DateTime listenUntil = DateTime.MinValue;   // Handy listening (it doesn't stop by itself)
         bool typing = false;   // the app in front says one of its text boxes takes typing
-        var toast = new Toast(); toast.CreateControl(); int pads = -1, toastSlot = -1; DateTime toastUntil = DateTime.MinValue, nextDriveSay = DateTime.MinValue; var lowSaid = new HashSet<int>();
+        var toast = new Toast(); toast.CreateControl(); int pads = -1, toastSlot = -1; DateTime toastUntil = DateTime.MinValue, nextDriveSay = DateTime.MinValue, nextSoundAsk = DateTime.MinValue; var lowSaid = new HashSet<int>();
         Action<string, int> say = (text, slot) => { toast.Say(text, null); toastSlot = slot; toastUntil = DateTime.Now.AddSeconds(4); };
         var controls = new Controls(); controls.CreateControl(); DateTime controlsUntil = DateTime.MinValue;
         int mi = Array.IndexOf(args, "--mic"); string mic = mi >= 0 && mi + 1 < args.Length ? args[mi + 1] : "DualSens";   // waveIn cuts names at 31 letters
@@ -1195,6 +1195,18 @@ public static class ConsolePad
                 {
                     string alert = ""; try { alert = System.IO.File.ReadAllText(@"C:\ProgramData\Drives\alert.txt").Trim(); } catch { }
                     if (alert.Length > 0) { toast.Say("A drive needs attention", "Utilities > Drives", "\uEDA2"); toastSlot = -1; toastUntil = DateTime.Now.AddSeconds(12); nextDriveSay = DateTime.Now.AddHours(24); }
+                }
+                // the TV's sound card stuck until Windows restarts (Audio Lab checks it): ask in Playnite, never over a video,
+                // at most hourly; Cross restarts, any other button is "later"
+                if (playnite && !kb.Visible && waiting == null && DateTime.Now >= nextSoundAsk)
+                {
+                    string snd = ""; try { snd = System.IO.File.ReadAllText(@"C:\ProgramData\AudioLab\tv-sound.txt").Trim(); } catch { }
+                    if (snd.StartsWith("restart:"))
+                    {
+                        waiting = new Command { Verb = "restart", Shown = "restart", Heard = "TV sound" }; waitUntil = DateTime.Now.AddSeconds(30); nextSoundAsk = DateTime.Now.AddHours(1);
+                        Listener.Confirming = true; Listener.PromptAt = DateTime.Now; Listener.FollowUntil = waitUntil;
+                        toast.Say("TV sound is stuck: restart to fix it", Pad.Label("A") + " restart     any other button: later", "\uE7F5"); toastSlot = -1; toastUntil = waitUntil;
+                    }
                 }
             }
             // A window over Playnite stops Windows from showing it at full speed, so the badge only flashes up for a few seconds

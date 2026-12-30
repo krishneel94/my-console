@@ -331,6 +331,43 @@ static class Setup
     // ---- stereo upmix (Equalizer APO)
     public static bool EapoInstalled() { return File.Exists(EapoConfig); }
     public static bool EapoAttached() { return EapoOnTv() != 0; }
+    // ---- the TV output's sound card (the HDMI audio function, as Device Manager sees it)
+    // "" when it's fine; "restart: ..." when only a restart of Windows clears it (a driver left half-reset plays into
+    // nothing: the TV stays silent though Windows shows sound going out); "failed: ..." for other problems.
+    // A device restart (pnputil) is what leaves it that way, so nothing here restarts the device itself.
+    [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)] static extern int CM_Locate_DevNodeW(out uint dn, string id, int flags);
+    [DllImport("cfgmgr32.dll")] static extern int CM_Get_DevNode_Status(out uint status, out uint problem, uint dn, int flags);
+    public static Func<string, uint[]> Probe = id => { uint dn, st, pr; return CM_Locate_DevNodeW(out dn, id, 0) == 0 && CM_Get_DevNode_Status(out st, out pr, dn, 0) == 0 ? new[] { st, pr } : null; };
+    // "{2}.\\?\hdaudio#func_01&ven_1002&...#7&1bac925c&0&0001#{6994ad04-...}\..." -> HDAUDIO\FUNC_01&VEN_1002&...\7&1BAC925C&0&0001
+    public static string CardId(string path)
+    {
+        int at = path == null ? -1 : path.IndexOf(@"\\?\"); if (at < 0) return null;
+        string rest = path.Substring(at + 4); int end = rest.IndexOf("#{"); if (end < 0) return null;
+        return rest.Substring(0, end).Replace('#', '\\').ToUpperInvariant();
+    }
+    public static string Describe(uint[] s)
+    {
+        if (s == null) return "";
+        if ((s[0] & 0x100) != 0 || s[1] == 14) return "restart: the TV's sound card needs Windows to restart before it plays again";   // DN_NEED_RESTART, CM_PROB_NEED_RESTART
+        if ((s[0] & 0x400) != 0) return "failed: the TV's sound card has a problem (Device Manager code " + s[1] + ")";   // DN_HAS_PROBLEM
+        return "";
+    }
+    public static string TvSound()
+    {
+        try { return File.ReadAllText(Path.Combine(Dir, "tv-sound-test.txt")).Trim(); } catch { }   // tests: pretend a state
+        string match; try { match = File.ReadAllText(Path.Combine(Dir, "output.txt")).Trim(); } catch { return ""; }
+        using (var r = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Render"))
+            foreach (var id in r.GetSubKeyNames())
+                using (var k = r.OpenSubKey(id))
+                using (var p = k.OpenSubKey("Properties"))
+                {
+                    var name = p == null ? null : p.GetValue("{a45c254e-df1c-4efd-8020-67d146a850e0},2") as string;
+                    if (!(k.GetValue("DeviceState") is int) || (int)k.GetValue("DeviceState") != 1 || name == null || match == "" || name.IndexOf(match, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                    var card = CardId(p.GetValue("{233164c8-1b2c-4c7d-bc68-b671687a2567},1") as string);
+                    if (card != null) return Describe(Probe(card));
+                }
+        return "";
+    }
     // 1: Equalizer APO is on the TV output, 0: the output is there without it (Windows re-created it), -1: no TV output
     public static int EapoOnTv()
     {
@@ -910,7 +947,7 @@ class Lab : Form
     // scene doesn't flip it), and puts the right config back if Audio Lab rewrote it meanwhile.
     static void Watch()
     {
-        var cfg = new FileInfo(@"C:\Program Files\EqualizerAPO\config\config.txt"); DateTime lastSurround = DateTime.MinValue, written = DateTime.MinValue, checkedEapo = DateTime.MinValue, attached = DateTime.MinValue;
+        var cfg = new FileInfo(@"C:\Program Files\EqualizerAPO\config\config.txt"); DateTime lastSurround = DateTime.MinValue, written = DateTime.MinValue, checkedEapo = DateTime.MinValue, attached = DateTime.MinValue; string tvSound = null;
         while (true)
         {
             try   // the TV's HDMI output comes and goes (TV off at boot, sleep): keep watching through it
@@ -921,6 +958,7 @@ class Lab : Form
                 {
                     checkedEapo = DateTime.Now;
                     try { if (Setup.KeepTv()) written = DateTime.MinValue; } catch { }   // rewrite the config so Equalizer APO loads it for the new layout
+                    try { string snd = Setup.TvSound(); if (snd != tvSound) { File.WriteAllText(Path.Combine(Setup.Dir, "tv-sound.txt"), snd); tvSound = snd; } } catch { }   // ConsolePad asks to restart; Status shows it
                     if (File.Exists(@"C:\Program Files\EqualizerAPO\EqualizerAPO.dll"))
                     if (Setup.EapoOnTv() == 0 && (DateTime.Now - attached).TotalMinutes > 10)
                     {
