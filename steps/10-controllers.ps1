@@ -71,6 +71,17 @@ Step 'DS4Windows' {
         if ($running) { Start-ScheduledTask 'DS4Windows' -ErrorAction SilentlyContinue }
         Changed
     }
+    # VIIPER's USB/IP server listens on 127.0.0.1 but attaches each virtual pad through "localhost", which Windows tries as
+    # ::1 first and gives up on after 2 s, twice per reconnect (pad, then its audio). Listening on ::1 saves those 4 s.
+    $vc = "$Roaming\VIIPER\server.json"
+    if ((Test-Path "$ds4Dir\VIIPER\viiper.exe") -and -not (Test-Path $vc)) {
+        $running = Get-Process DS4Windows -ErrorAction SilentlyContinue
+        New-Item -ItemType Directory (Split-Path $vc) -Force | Out-Null
+        [IO.File]::WriteAllText($vc, '{"usb":{"addr":"[::1]:3241"}}')
+        & icacls (Split-Path $vc) /setowner $User.Account /T /C /Q | Out-Null
+        if ($running) { Stop-App DS4Windows, viiper; Start-ScheduledTask 'DS4Windows' -ErrorAction SilentlyContinue }
+        Changed
+    }
 }
 
 Step 'HidHide: allow DS4Windows, hide the controllers' {
