@@ -188,6 +188,11 @@ and the watcher attach Equalizer APO again (Equalizer APO attach). The Dolby enc
 in Settings > System > Sound > the TV > Spatial sound; with `"spatial_auto": true` the watcher makes that pick itself
 (Settings shows for a few seconds).
 
+Every minute the sound watcher also checks the TV's sound card the way Device Manager sees it. If its driver is stuck
+until Windows restarts (the TV goes silent though Windows shows sound going out), a card asks in Playnite, never over
+a video: ✕ restarts the PC, any other button asks again in an hour. The Console status tile shows it too. Nothing
+restarts the sound card itself: that's what leaves it stuck.
+
 Out of the box the sound favours dialogue. For neutral sound, pick Balanced and Flat in Audio Lab. To send films'
 own Dolby or DTS tracks to the soundbar untouched (Kodi and NuvioDeck), set `"passthrough": true`.
 

@@ -153,6 +153,10 @@ class Status : Form
                 : R("Sound watcher", 2, "Stopped", "Audio Lab's watcher isn't running, so the upmix won't follow what's playing. Its sign-in task is \"Sound Output\"."));
         }
         if (File.Exists(Path.Combine(pf, @"EqualizerAPO\EqualizerAPO.dll"))) rows.Add(Eapo(Read(@"C:\ProgramData\AudioLab\output.txt")));
+        string snd = Read(@"C:\ProgramData\AudioLab\tv-sound.txt");   // Audio Lab's check of the TV's sound card
+        if (File.Exists(@"C:\ProgramData\AudioLab\output.txt"))
+            rows.Add(snd.Length == 0 ? R("TV sound", 0, "OK", "The TV's sound card is working.")
+                : R("TV sound", 2, snd.StartsWith("restart:") ? "Needs a restart" : "Problem", snd.Substring(snd.IndexOf(':') + 1).Trim() + (snd.StartsWith("restart:") ? ". Restart the PC (Utilities > Power)." : ".")));
         // remote play
         Action<string, string, string> service = (name, svc, what) =>
         {

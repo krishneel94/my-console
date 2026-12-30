@@ -4,7 +4,7 @@ $wpf = @('PresentationFramework', 'PresentationCore', 'WindowsBase' | ForEach-Ob
 
 Step 'Helpers (pointer auto-hide, Audio Lab, Bluetooth, Power, Add game, Display, screensaver)' {
     Protect-Dir 'C:\ProgramData\NuvioCursorHide'
-    Protect-Dir 'C:\ProgramData\AudioLab' 'upmix.ini', 'selftest.txt'
+    Protect-Dir 'C:\ProgramData\AudioLab' 'upmix.ini', 'selftest.txt', 'tv-sound.txt'
     Protect-Dir 'C:\ProgramData\AlbumScreensaver' 'hidden.txt', 'last.log'
     Build-CSharp "$Root\files\apps\NuvioCursorHide.cs" 'C:\ProgramData\NuvioCursorHide\NuvioCursorHide.exe'
     Build-CSharp "$Root\files\apps\AudioLab.cs" 'C:\ProgramData\AudioLab\AudioLab.exe' $forms
