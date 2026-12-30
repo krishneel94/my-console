@@ -117,6 +117,7 @@ public class SaverForm : Form
     readonly List<Photo> photos = new List<Photo>();
     readonly HashSet<string> hidden = new HashSet<string>();
     readonly HashSet<string> seen = new HashSet<string>();
+    readonly Queue<Photo> fresh = new Queue<Photo>();   // added to the album since the slideshow started
     readonly Queue<KeyValuePair<Photo, Bitmap>> ready = new Queue<KeyValuePair<Photo, Bitmap>>();
     Bitmap cur, next; Photo curPhoto; float fade = 1f;
     DateTime shownAt = DateTime.MinValue, toastUntil = DateTime.MinValue, exitAt = DateTime.MaxValue;
@@ -175,12 +176,31 @@ public class SaverForm : Form
             Album.Load(cfg["album"], pg => { lock (gate) photos.AddRange(pg.Where(p => !skip.Contains(p.Sig))); });
         }
         catch (Exception ex) { Log("load error: " + ex.Message); lock (gate) if (photos.Count == 0) failed = true; }
+        // slideshow: photos added to the album while it runs show up within 10 minutes, and go to the front of the queue
+        while (show && !closing)
+        {
+            Thread.Sleep(TimeSpan.FromMinutes(10));
+            try
+            {
+                var found = new List<Photo>();
+                Album.Load(cfg["album"], pg => found.AddRange(pg));
+                lock (gate)
+                {
+                    var known = new HashSet<string>(photos.Select(x => x.Sig));
+                    var added = found.Where(x => !known.Contains(x.Sig)).ToList();
+                    photos.AddRange(added); foreach (var x in added) fresh.Enqueue(x);
+                    if (added.Count > 0) Log("album: " + added.Count + " new");
+                }
+            }
+            catch (Exception ex) { Log("refresh error: " + ex.Message); }
+        }
     }
 
     Photo PickNext()
     {
         lock (gate)
         {
+            while (fresh.Count > 0) { var f = fresh.Dequeue(); if (!hidden.Contains(f.Sig)) { seen.Add(f.Sig); return f; } }   // new in the album: next
             var pool = photos.Where(p => !hidden.Contains(p.Sig) && !seen.Contains(p.Sig)).ToList();
             if (pool.Count == 0) { seen.Clear(); pool = photos.Where(p => !hidden.Contains(p.Sig)).ToList(); }
             if (pool.Count == 0) return null;
