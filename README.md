@@ -157,9 +157,10 @@ watched episodes keep doing so. Pixeldrain's free tier allows about 6 GB a day, 
   seconds unless you keep it.
 - **Bluetooth**: pair, connect and forget headphones, speakers and pads.
 - **Power**: sleep, restart, shut down, turn the pads off, restart into the BIOS, and the sleep timer.
-- **Add game**: lists games in a Games folder on any drive, in Downloads and on the Desktop that Playnite doesn't
-  have yet, and adds the one you pick to Games, with art from Steam when the name matches. It shows when you close
-  the list.
+- **Add game**: lists games that Playnite doesn't have yet: in game folders on any drive (Games, SteamLibrary, XboxGames,
+  Epic Games, GOG Games), in Program Files (folders that look like a game: Unity, Unreal or Steam's API), and in Downloads
+  and on the Desktop. **Browse…** at the top walks the drives and folders to pick any program yourself. It adds the one you
+  pick to Games, with art from Steam when the name matches. It shows when you close the list.
 - **Drives**: each drive's health, life left, temperature, bad sectors and free space, from a check that runs at
   startup and every day (`C:\ProgramData\Drives\history.csv` keeps every reading). When a drive starts failing,
   wears out or fills up, a card says so the next time you're back in Playnite, once a day, never over a video.
