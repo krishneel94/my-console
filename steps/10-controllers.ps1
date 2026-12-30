@@ -84,6 +84,32 @@ Step 'DS4Windows' {
     }
 }
 
+# Our DS4Windows build (files\ds4windows\quick-detect.patch) looks for a pad 150 ms after Windows reports it, not 2 s.
+# quick-detect.sha256 lists each file as: pinned release's sha256, our build's sha256, name. Swapped in only over that
+# exact release; the release's own files are kept in $Data\ds4windows-backup, and undo puts them back.
+Step 'DS4Windows patch (finds a controller sooner)' {
+    if ($xinput -or ($M -and $M.ds4)) { Skip 'not needed'; return }
+    if (-not $Cfg.ds4windows_patch) { Skip 'off'; return }
+    $src = "$Root\files\ds4windows\quick-detect"; $backup = "$Data\ds4windows-backup"
+    $files = @(Get-Content "$src.sha256" | ForEach-Object { $stock, $ours, $name = -split $_; [pscustomobject]@{ Stock = $stock; Ours = $ours; Name = $name } })
+    foreach ($f in $files) { if ((Get-Sha256 "$src\$($f.Name)") -ne $f.Ours) { throw "files\ds4windows\quick-detect\$($f.Name) doesn't match quick-detect.sha256" } }
+    $todo = @($files | Where-Object { (Get-Sha256 "$ds4Dir\$($_.Name)") -ne $_.Ours })
+    if (-not $todo) { return }
+    if ($todo | Where-Object { (Get-Sha256 "$ds4Dir\$($_.Name)") -ne $_.Stock }) { Skip 'DS4Windows is not the release the patch was built for'; return }
+    $running = Get-Process DS4Windows -ErrorAction SilentlyContinue
+    Stop-App DS4Windows, viiper
+    try {
+        foreach ($f in $todo) {
+            $dest = "$ds4Dir\$($f.Name)"
+            New-Item -ItemType Directory $backup -Force | Out-Null
+            Copy-Item $dest "$backup\$($f.Name)" -Force; Add-Undo @{ file = $dest; backup = "$backup\$($f.Name)" }
+            Copy-Item "$src\$($f.Name)" $dest -Force
+            if ((Get-Sha256 $dest) -ne $f.Ours) { Copy-Item "$backup\$($f.Name)" $dest -Force; throw "$($f.Name) didn't copy cleanly; put the release's back" }
+        }
+    } finally { if ($running) { Start-ScheduledTask 'DS4Windows' -ErrorAction SilentlyContinue } }
+    Changed
+}
+
 Step 'HidHide: allow DS4Windows, hide the controllers' {
     if ($xinput) { Skip 'Xbox controller: not needed'; return }
     if (-not (Test-Path $hidhideCli)) { Skip 'HidHide needs a restart first'; return }
