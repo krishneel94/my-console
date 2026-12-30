@@ -86,7 +86,8 @@ under `pinned` and `playnite_addons` in [defaults.psd1](defaults.psd1)):
 - Playnite with the Selene theme (with soft menu sounds), and Extra Metadata Loader
 - DS4Windows 5 (with its VIIPER virtual-controller driver) and HidHide, for PlayStation pads. Setup swaps in our build
   of its DS4Windows.dll ([files/ds4windows/quick-detect.patch](files/ds4windows/quick-detect.patch)), which finds a pad as
-  soon as it connects instead of 2 s later (`ds4windows_patch`)
+  soon as it connects instead of 2 s later (`ds4windows_patch`). After the PC sleeps, DS4Windows can lose its link to VIIPER
+  (the pad connects but games see nothing), so a task restarts DS4Windows on wake and whenever its log shows that failure
 - JoyXoff, which turns the pad into a mouse and keyboard in apps
 - NuvioDeck (films and shows), VacuumTube (YouTube's TV interface) and Spotify
 - Equalizer APO and Dolby Access, for the sound
