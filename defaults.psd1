@@ -21,6 +21,7 @@
     nuviodeck       = $true
     nuviodeck_patch = $true       # PlayStation glyphs + player controller fixes, re-applied after NuvioDeck updates
     codeine_patch   = $true       # NuvioCodeineXO, if you install it: Square/Triangle open audio/subtitles in the player, PS glyphs
+    ds4windows_patch = $true      # DS4Windows looks for a newly connected PlayStation pad after 0.15 s, not 2 s (files\ds4windows\quick-detect.patch)
     spotify         = $true
     voice_typing    = $true       # Parakeet: offline speech to text for the on-screen keyboard's voice key (R3)
     youtube         = $true       # YouTube's TV interface (VacuumTube), with its own controller support

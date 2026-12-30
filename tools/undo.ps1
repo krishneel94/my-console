@@ -10,6 +10,10 @@ foreach ($e in $entries) {
     if ($e.task) { Stop-ScheduledTask $e.task -ErrorAction SilentlyContinue; Unregister-ScheduledTask $e.task -Confirm:$false -ErrorAction SilentlyContinue; continue }
     if ($e.fw) { Remove-NetFirewallRule -Name $e.fw -ErrorAction SilentlyContinue; continue }
     if ($e.dir) { $dirs += $e.dir; continue }
+    if ($e.file) {
+        if (Test-Path $e.backup) { Get-Process | Where-Object { $_.Path -like "$(Split-Path $e.file)\*" } | Stop-Process -Force; Start-Sleep 1; Copy-Item $e.backup $e.file -Force }
+        continue
+    }
     if ($e.reg -match '^Registry::HKEY_USERS\\(S-[\d-]+)' -and -not (Test-Path "Registry::HKEY_USERS\$($Matches[1])")) {
         $sid = $Matches[1]; $prof = (Get-CimInstance Win32_UserProfile -Filter "SID='$sid'").LocalPath
         & reg.exe load "HKU\$sid" "$prof\NTUSER.DAT" | Out-Null; $hives += $sid
