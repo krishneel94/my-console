@@ -102,6 +102,13 @@ public class SaverForm : Form
     const ushort LB = 0x0100, RB = 0x0200, LEFT = 0x0004, RIGHT = 0x0008, B = 0x2000, X = 0x4000;
     [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, IntPtr extra);
     [DllImport("kernel32.dll")] static extern uint SetThreadExecutionState(uint flags);
+    // A power request shows in powercfg /requests, which my-console's Idle Sleep checks before sleeping
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct REASON { public uint Version, Flags; public string Text; }
+    [DllImport("kernel32.dll")] static extern IntPtr PowerCreateRequest(ref REASON r);
+    [DllImport("kernel32.dll")] static extern bool PowerSetRequest(IntPtr h, int type);
+    [DllImport("kernel32.dll")] static extern bool PowerClearRequest(IntPtr h, int type);
+    [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+    IntPtr awake = IntPtr.Zero;
 
     static readonly string Dir = @"C:\ProgramData\AlbumScreensaver";
     readonly Dictionary<string, string> cfg;
@@ -131,7 +138,13 @@ public class SaverForm : Form
         FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.Manual;
         Bounds = Screen.PrimaryScreen.Bounds; screen = Bounds.Size;
         BackColor = Color.Black; TopMost = !show; ShowInTaskbar = show; KeyPreview = true;
-        if (show) { Text = "Slideshow"; SetThreadExecutionState(0x80000003); Shown += (o, e) => Activate(); }   // a normal window the app switcher lists; screen stays on
+        if (show)
+        {
+            Text = "Slideshow"; Shown += (o, e) => Activate();
+            SetThreadExecutionState(0x80000003);   // screen and PC stay on: no screensaver, no sleep
+            var r = new REASON { Version = 0, Flags = 1, Text = "Slideshow" }; awake = PowerCreateRequest(ref r);
+            if (awake != IntPtr.Zero && awake != new IntPtr(-1)) { PowerSetRequest(awake, 0); PowerSetRequest(awake, 1); }   // display + system
+        }   // a normal window the app switcher lists; screen stays on
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
         Cursor.Hide();
         try { foreach (var l in File.ReadAllLines(Path.Combine(Dir, "hidden.txt"))) if (l.Trim().Length > 0) hidden.Add(l.Trim()); } catch { }
@@ -330,7 +343,7 @@ public class SaverForm : Form
         }
     }
 
-    protected override void OnFormClosed(FormClosedEventArgs e) { closing = true; Cursor.Show(); if (show) SetThreadExecutionState(0x80000000); base.OnFormClosed(e); }
+    protected override void OnFormClosed(FormClosedEventArgs e) { closing = true; Cursor.Show(); if (show) { SetThreadExecutionState(0x80000000); if (awake != IntPtr.Zero && awake != new IntPtr(-1)) { PowerClearRequest(awake, 0); PowerClearRequest(awake, 1); CloseHandle(awake); } } base.OnFormClosed(e); }
 }
 
 public static class Program
