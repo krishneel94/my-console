@@ -25,6 +25,8 @@ Step 'Helpers (pointer auto-hide, Audio Lab, Bluetooth, Power, Add game, Display
     Protect-Dir 'C:\ProgramData\Front'   # starts Task Manager and PowerShell for their tiles, in front
     Build-CSharp "$Root\files\apps\Front.cs" 'C:\ProgramData\Front\Front.exe'
     Build-CSharp "$Root\files\apps\AlbumScreensaver.cs" 'C:\ProgramData\AlbumScreensaver\AlbumScreensaver.scr' ($forms + 'System.Web.Extensions.dll')
+    # the same program as Slideshow.exe for slideshow tiles: Windows runs a .scr as a screensaver, dropping a tile's arguments
+    Copy-Changed 'C:\ProgramData\AlbumScreensaver\AlbumScreensaver.scr' 'C:\ProgramData\AlbumScreensaver\Slideshow.exe'
     Set-LogonTask 'Nuvio Cursor Hide' 'C:\ProgramData\NuvioCursorHide\NuvioCursorHide.exe' '3000'
 }
 

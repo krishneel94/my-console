@@ -22,6 +22,13 @@ Start | Play / pause (in the player), a poster's menu
 View | Sources (in the player)
 LB RB | Tabs (back / forward 10 s in the player)
 
+[Slideshow] Slideshow
+D-pad | Previous / next photo
+X | Play / pause the music
+LB RB | Previous / next track
+LB RB | Both together: hide this photo
+B | Close
+
 [mpv] Video
 A | Pause
 D-pad | Seek (left/right 10 s, up/down 1 min)

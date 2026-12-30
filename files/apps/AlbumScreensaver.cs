@@ -4,6 +4,8 @@
 //   hidealbum=<share link>      optional: photos also in this album are skipped
 //   seconds=10                  time per photo
 // Hide list: hidden.txt (one "timestamp:width:height" per line). Controller LB+RB while a photo shows adds it.
+// Slideshow:  Slideshow.exe (a copy of this .scr) /show "<share link>" [seconds]  an album as an app, not a screensaver, with music
+// playing elsewhere: it keeps the screen on, ○/Esc/Alt+F4 close it, ← → change photo, □ play/pause, L1/R1 skip track.
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -97,7 +99,16 @@ public class SaverForm : Form
     [StructLayout(LayoutKind.Sequential)] struct XGAMEPAD { public ushort Buttons; public byte LT, RT; public short LX, LY, RX, RY; }
     [StructLayout(LayoutKind.Sequential)] struct XSTATE { public uint Packet; public XGAMEPAD Pad; }
     [DllImport("xinput1_4.dll", EntryPoint = "XInputGetState")] static extern int XInputGetState(int i, out XSTATE s);
-    const ushort LB = 0x0100, RB = 0x0200;
+    const ushort LB = 0x0100, RB = 0x0200, LEFT = 0x0004, RIGHT = 0x0008, B = 0x2000, X = 0x4000;
+    [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, IntPtr extra);
+    [DllImport("kernel32.dll")] static extern uint SetThreadExecutionState(uint flags);
+    // A power request shows in powercfg /requests, which my-console's Idle Sleep checks before sleeping
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct REASON { public uint Version, Flags; public string Text; }
+    [DllImport("kernel32.dll")] static extern IntPtr PowerCreateRequest(ref REASON r);
+    [DllImport("kernel32.dll")] static extern bool PowerSetRequest(IntPtr h, int type);
+    [DllImport("kernel32.dll")] static extern bool PowerClearRequest(IntPtr h, int type);
+    [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+    IntPtr awake = IntPtr.Zero;
 
     static readonly string Dir = @"C:\ProgramData\AlbumScreensaver";
     readonly Dictionary<string, string> cfg;
@@ -112,25 +123,36 @@ public class SaverForm : Form
     string toast = "";
     Point? mouseStart;
     bool[] padSeen = new bool[4]; XGAMEPAD[] padBase = new XGAMEPAD[4];
+    readonly bool show;                               // slideshow: an app, not a screensaver
+    readonly List<Photo> history = new List<Photo>(); volatile Photo back; Bitmap backFrame;
+    ushort showLast; DateTime bumperAt = DateTime.MaxValue; ushort bumper; DateTime stepAt = DateTime.MinValue;
     DateTime comboWindowUntil = DateTime.MinValue; bool comboFired;
     volatile bool closing, failed;
     int seconds = 10;
     Size screen;
 
-    public SaverForm(Dictionary<string, string> cfg)
+    public SaverForm(Dictionary<string, string> cfg, bool show = false)
     {
-        this.cfg = cfg;
+        this.cfg = cfg; this.show = show;
         int s; if (cfg.ContainsKey("seconds") && int.TryParse(cfg["seconds"], out s) && s >= 3) seconds = s;
         FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.Manual;
         Bounds = Screen.PrimaryScreen.Bounds; screen = Bounds.Size;
-        BackColor = Color.Black; TopMost = true; ShowInTaskbar = false; KeyPreview = true;
+        BackColor = Color.Black; TopMost = !show; ShowInTaskbar = show; KeyPreview = true;
+        if (show)
+        {
+            Text = "Slideshow"; Shown += (o, e) => Activate();
+            SetThreadExecutionState(0x80000003);   // screen and PC stay on: no screensaver, no sleep
+            var r = new REASON { Version = 0, Flags = 1, Text = "Slideshow" }; awake = PowerCreateRequest(ref r);
+            if (awake != IntPtr.Zero && awake != new IntPtr(-1)) { PowerSetRequest(awake, 0); PowerSetRequest(awake, 1); }   // display + system
+        }   // a normal window the app switcher lists; screen stays on
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
         Cursor.Hide();
         try { foreach (var l in File.ReadAllLines(Path.Combine(Dir, "hidden.txt"))) if (l.Trim().Length > 0) hidden.Add(l.Trim()); } catch { }
 
-        KeyDown += (o, e) => { Log("key " + e.KeyCode); RequestExit(); };
-        MouseDown += (o, e) => { Log("mouse click"); RequestExit(); };
-        MouseMove += (o, e) => { if (mouseStart == null) mouseStart = e.Location; else if (Math.Abs(e.X - mouseStart.Value.X) + Math.Abs(e.Y - mouseStart.Value.Y) > 20) { Log("mouse move"); RequestExit(); } };
+        if (show) KeyDown += (o, e) => { if (e.KeyCode == Keys.Escape) Quit("esc"); else if (e.KeyCode == Keys.Right) Step(1); else if (e.KeyCode == Keys.Left) Step(-1); };   // Alt+F4 closes it as any window
+        else KeyDown += (o, e) => { Log("key " + e.KeyCode); RequestExit(); };
+        if (!show) MouseDown += (o, e) => { Log("mouse click"); RequestExit(); };
+        if (!show) MouseMove += (o, e) => { if (mouseStart == null) mouseStart = e.Location; else if (Math.Abs(e.X - mouseStart.Value.X) + Math.Abs(e.Y - mouseStart.Value.Y) > 20) { Log("mouse move"); RequestExit(); } };
 
         var t = new System.Windows.Forms.Timer { Interval = 33 }; t.Tick += Tick; t.Start();
         Log("start, screen " + screen.Width + "x" + screen.Height);
@@ -170,6 +192,13 @@ public class SaverForm : Form
     {
         while (!closing)
         {
+            var want = back;
+            if (want != null)
+            {
+                back = null;
+                try { var bytes = Album.Download(want.Url + "=w" + screen.Width + "-h" + screen.Height); using (var ms = new MemoryStream(bytes)) using (var img = Image.FromStream(ms)) { var f = Compose(img); lock (gate) { if (backFrame != null) backFrame.Dispose(); backFrame = f; } } } catch { }
+                continue;
+            }
             int n; lock (gate) n = ready.Count;
             Photo p = n < 2 ? PickNext() : null;
             if (p == null) { Thread.Sleep(200); continue; }
@@ -210,8 +239,32 @@ public class SaverForm : Form
         return bmp;
     }
 
+    // Slideshow buttons: nothing closes it but ○ (and Esc/Alt+F4); music keys go to whatever plays (Spotify)
+    void PollShow()
+    {
+        ushort b = 0; short lx = 0;
+        for (int i = 0; i < 4; i++) { XSTATE s; if (XInputGetState(i, out s) == 0) { b |= s.Pad.Buttons; if (Math.Abs((int)s.Pad.LX) > Math.Abs((int)lx)) lx = s.Pad.LX; } }
+        if (lx < -20000) b |= LEFT; if (lx > 20000) b |= RIGHT;
+        ushort down = (ushort)(b & ~showLast); showLast = b;
+        if ((down & B) != 0) { Quit("circle"); return; }
+        if ((down & X) != 0) Media(0xB3, "Play / pause");
+        if ((down & RIGHT) != 0) Step(1); if ((down & LEFT) != 0) Step(-1);
+        if ((b & LB) != 0 && (b & RB) != 0) { if (bumper != 0) { bumper = 0; HideCurrent(); } bumperAt = DateTime.MaxValue; return; }   // both: hide this photo
+        if ((down & (LB | RB)) != 0) { bumper = (ushort)(down & (LB | RB)); bumperAt = DateTime.Now.AddMilliseconds(250); }   // one: wait a moment for the other
+        if (bumper != 0 && DateTime.Now >= bumperAt) { Media(bumper == LB ? (byte)0xB1 : (byte)0xB0, bumper == LB ? "Previous track" : "Next track"); bumper = 0; bumperAt = DateTime.MaxValue; }
+    }
+    void Media(byte vk, string what) { keybd_event(vk, 0, 1, IntPtr.Zero); keybd_event(vk, 0, 3, IntPtr.Zero); toast = what; toastUntil = DateTime.Now.AddSeconds(1.5); }
+    // ← back to the photo before, → on to the next one
+    void Step(int dir)
+    {
+        if ((DateTime.Now - stepAt).TotalMilliseconds < 300) return; stepAt = DateTime.Now;
+        if (dir > 0) { shownAt = DateTime.MinValue; return; }
+        lock (gate) if (history.Count >= 2) { history.RemoveAt(history.Count - 1); back = history[history.Count - 1]; }
+    }
+
     void PollPads()
     {
+        if (show) { PollShow(); return; }
         for (int i = 0; i < 4; i++)
         {
             XSTATE s; if (XInputGetState(i, out s) != 0) { padSeen[i] = false; continue; }
@@ -246,8 +299,11 @@ public class SaverForm : Form
     {
         if (closing) return;
         PollPads(); if (closing) return;
-        if (DateTime.Now >= exitAt && DateTime.Now >= comboWindowUntil) { Quit("keyboard/mouse"); return; }
+        if (DateTime.Now >= exitAt && DateTime.Now >= comboWindowUntil) { Quit(show ? "could not load" : "keyboard/mouse"); return; }
+        if (failed && show) { if (toast != "Couldn't load the album") { toast = "Couldn't load the album"; toastUntil = DateTime.Now.AddSeconds(5); exitAt = toastUntil; Invalidate(); } return; }
         if (failed) { Log("album load failed, falling back"); Fallback(); Quit("fallback"); return; }
+        Bitmap bf = null; lock (gate) if (backFrame != null && next == null) { bf = backFrame; backFrame = null; }
+        if (bf != null) { next = bf; lock (gate) curPhoto = history[history.Count - 1]; fade = 0f; shownAt = DateTime.Now; }
         if (next != null)
         {
             fade = Math.Min(1f, fade + 0.04f);
@@ -258,7 +314,7 @@ public class SaverForm : Form
         {
             KeyValuePair<Photo, Bitmap> kv = default(KeyValuePair<Photo, Bitmap>); bool got = false;
             lock (gate) if (ready.Count > 0) { kv = ready.Dequeue(); got = true; }
-            if (got) { next = kv.Value; curPhoto = kv.Key; fade = 0f; shownAt = DateTime.Now; }
+            if (got) { next = kv.Value; curPhoto = kv.Key; fade = 0f; shownAt = DateTime.Now; lock (gate) { history.Add(kv.Key); if (history.Count > 200) history.RemoveAt(0); } }
         }
         if (DateTime.Now < toastUntil.AddMilliseconds(100)) Invalidate();
     }
@@ -287,7 +343,7 @@ public class SaverForm : Form
         }
     }
 
-    protected override void OnFormClosed(FormClosedEventArgs e) { closing = true; Cursor.Show(); base.OnFormClosed(e); }
+    protected override void OnFormClosed(FormClosedEventArgs e) { closing = true; Cursor.Show(); if (show) { SetThreadExecutionState(0x80000000); if (awake != IntPtr.Zero && awake != new IntPtr(-1)) { PowerClearRequest(awake, 0); PowerClearRequest(awake, 1); CloseHandle(awake); } } base.OnFormClosed(e); }
 }
 
 public static class Program
@@ -299,6 +355,19 @@ public static class Program
     {
         string a = args.Length > 0 ? args[0].ToLowerInvariant().Trim() : "/c";
         if (a.StartsWith("/p")) return;                                   // no mini preview
+        if ((a == "/show" || a == "--show") && args.Length > 1 && args[1].StartsWith("http"))
+        {
+            bool one;
+            using (new Mutex(true, "Local\\AlbumSlideshow", out one))
+            {
+                if (!one) return;
+                SetProcessDPIAware(); ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
+                var sc = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { { "album", args[1] } };
+                int secs; if (args.Length > 2 && int.TryParse(args[2], out secs)) sc["seconds"] = secs.ToString();
+                Application.EnableVisualStyles(); Application.Run(new SaverForm(sc, true));
+            }
+            return;
+        }
         string dir = @"C:\ProgramData\AlbumScreensaver";
         if (a.StartsWith("/c"))
         {
