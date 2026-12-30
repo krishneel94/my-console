@@ -624,16 +624,16 @@ static class Listener
                 bool next = !woke && talk && DateTime.Now < FollowUntil;   // just after a command: talking starts the next one
                 if (!woke && !next) continue;
                 said = new MemoryStream(); foreach (var c in next ? recent.Skip(recent.Count - 3) : recent) said.Write(c, 0, c.Length);
-                recent.Clear(); from = DateTime.Now; again = false; woken = woke; Woken = woke; quiet = loud = 0;
+                recent.Clear(); from = DateTime.Now; again = false; woken = woke; quiet = loud = 0;   // no card yet: the wake listener also hears "console" in TV talk
                 continue;
             }
             said.Write(buf, 0, buf.Length);
             if (talk) { loud++; quiet = 0; } else quiet++;
-            if (woke && !woken) { woken = Woken = true; }
+            if (woke && !woken) woken = true;
             bool end = quiet >= 7 && loud > 0 || said.Length > 8 * 32000;   // 0.7 s of quiet after some talk, or 8 s
             if (!end) continue;
             var heard = Intent.Parse(Parakeet.Text(said.ToArray()), ConsolePad.FrontApp(), false, !woken, Confirming && from > PromptAt);
-            if ((heard == null || heard.Miss) && woken && !again && said.Length < 6 * 32000) { again = true; quiet = loud = 0; continue; }   // "hey console", a pause, then the rest
+            if ((heard == null || heard.Miss) && woken && !again && said.Length < 6 * 32000) { again = true; quiet = loud = 0; Woken = heard != null && heard.Loud; continue; }   // "hey console", a pause, then the rest: the card shows once Parakeet heard it said to the console
             if (heard != null && (!heard.Miss || heard.Loud)) Heard = heard;
             said = null; Woken = false; vosk_recognizer_reset(wake);   // or its "console" from this phrase starts the next
         }
