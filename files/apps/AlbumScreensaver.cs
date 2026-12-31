@@ -21,7 +21,7 @@ using System.Threading;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
-public class Photo { public string Url; public string Sig; }
+public class Photo { public string Url; public string Sig; public bool Video; }   // Video: Url + "=m37" (1080p) or "=m22" (720p) streams it
 
 public static class Album
 {
@@ -48,21 +48,22 @@ public static class Album
         using (var s = new StreamReader(r.GetResponseStream(), Encoding.UTF8)) return s.ReadToEnd();
     }
 
-    static void AddItems(List<Photo> list, object[] items)
+    static void AddItems(List<Photo> list, object[] items, bool videos)
     {
         if (items == null) return;
         foreach (object o in items)
         {
             var it = o as object[]; if (it == null || it.Length < 3) continue;
             var meta = it[it.Length - 1] as IDictionary<string, object>;
-            if (meta != null && meta.ContainsKey("76647426")) continue;          // video
+            bool video = meta != null && meta.ContainsKey("76647426");
+            if (video && !videos) continue;                                      // the screensaver shows photos only
             var img = it[1] as object[]; if (img == null) continue;
-            list.Add(new Photo { Url = (string)img[0], Sig = Convert.ToString(it[2]) + ":" + Convert.ToString(img[1]) + ":" + Convert.ToString(img[2]) });
+            list.Add(new Photo { Url = (string)img[0], Video = video, Sig = Convert.ToString(it[2]) + ":" + Convert.ToString(img[1]) + ":" + Convert.ToString(img[2]) });
         }
     }
 
     // Calls onPage after each page so the slideshow can start before the whole album is listed.
-    public static void Load(string link, Action<List<Photo>> onPage)
+    public static void Load(string link, Action<List<Photo>> onPage, bool videos = false)
     {
         var js = Js(); string final;
         string html = Get(link, out final);
@@ -71,7 +72,7 @@ public static class Album
         if (!m.Success || !km.Success) throw new Exception("album data not found");
         var d = (object[])js.DeserializeObject(m.Groups[1].Value);
         string albumId = (string)((object[])d[3])[0];
-        var page = new List<Photo>(); AddItems(page, d[1] as object[]); onPage(page);
+        var page = new List<Photo>(); AddItems(page, d[1] as object[], videos); onPage(page);
         string tok = d[2] as string;
         while (!string.IsNullOrEmpty(tok))
         {
@@ -83,7 +84,7 @@ public static class Album
             object[] p = null;
             foreach (object x in outer) { var a = x as object[]; if (a != null && a.Length > 2 && "wrb.fr".Equals(a[0])) { p = (object[])js.DeserializeObject((string)a[2]); break; } }
             if (p == null) break;
-            page = new List<Photo>(); AddItems(page, p[1] as object[]); onPage(page);
+            page = new List<Photo>(); AddItems(page, p[1] as object[], videos); onPage(page);
             tok = p[2] as string;
         }
     }
@@ -129,6 +130,9 @@ public class SaverForm : Form
     ushort showLast; DateTime bumperAt = DateTime.MaxValue; ushort bumper; DateTime stepAt = DateTime.MinValue;
     DateTime comboWindowUntil = DateTime.MinValue; bool comboFired;
     volatile bool closing, failed;
+    // Videos (slideshow only) play muted in this window through the console's mpv, then the slideshow carries on
+    static readonly string Mpv = File.Exists(@"C:\ProgramData\mpv\mpv.exe") ? @"C:\ProgramData\mpv\mpv.exe" : null;
+    System.Diagnostics.Process player; DateTime playStarted; bool videoTried;
     int seconds = 10;
     Size screen;
 
@@ -173,7 +177,8 @@ public class SaverForm : Form
             var skip = new HashSet<string>();
             string ha; if (cfg.TryGetValue("hidealbum", out ha) && ha.StartsWith("http"))
                 try { Album.Load(ha, pg => { foreach (var p in pg) skip.Add(p.Sig); }); } catch { }
-            Album.Load(cfg["album"], pg => { lock (gate) photos.AddRange(pg.Where(p => !skip.Contains(p.Sig))); });
+            Album.Load(cfg["album"], pg => { lock (gate) photos.AddRange(pg.Where(p => !skip.Contains(p.Sig))); }, show && Mpv != null);
+            lock (gate) Log("album: " + photos.Count + " items, " + photos.Count(x => x.Video) + " videos");
         }
         catch (Exception ex) { Log("load error: " + ex.Message); lock (gate) if (photos.Count == 0) failed = true; }
         // slideshow: photos added to the album while it runs show up within 10 minutes, and go to the front of the queue
@@ -183,7 +188,7 @@ public class SaverForm : Form
             try
             {
                 var found = new List<Photo>();
-                Album.Load(cfg["album"], pg => found.AddRange(pg));
+                Album.Load(cfg["album"], pg => found.AddRange(pg), Mpv != null);
                 lock (gate)
                 {
                     var known = new HashSet<string>(photos.Select(x => x.Sig));
@@ -278,6 +283,7 @@ public class SaverForm : Form
     void Step(int dir)
     {
         if ((DateTime.Now - stepAt).TotalMilliseconds < 300) return; stepAt = DateTime.Now;
+        StopVideo();
         if (dir > 0) { shownAt = DateTime.MinValue; return; }
         lock (gate) if (history.Count >= 2) { history.RemoveAt(history.Count - 1); back = history[history.Count - 1]; }
     }
@@ -309,7 +315,7 @@ public class SaverForm : Form
     void HideCurrent()
     {
         if (curPhoto == null) return;
-        hidden.Add(curPhoto.Sig);
+        StopVideo(); hidden.Add(curPhoto.Sig);
         try { File.AppendAllText(Path.Combine(Dir, "hidden.txt"), curPhoto.Sig + Environment.NewLine); } catch { }
         toast = "Hidden - won't show again"; toastUntil = DateTime.Now.AddSeconds(2);
         shownAt = DateTime.MinValue;    // move on right away
@@ -323,21 +329,41 @@ public class SaverForm : Form
         if (failed && show) { if (toast != "Couldn't load the album") { toast = "Couldn't load the album"; toastUntil = DateTime.Now.AddSeconds(5); exitAt = toastUntil; Invalidate(); } return; }
         if (failed) { Log("album load failed, falling back"); Fallback(); Quit("fallback"); return; }
         Bitmap bf = null; lock (gate) if (backFrame != null && next == null) { bf = backFrame; backFrame = null; }
-        if (bf != null) { next = bf; lock (gate) curPhoto = history[history.Count - 1]; fade = 0f; shownAt = DateTime.Now; }
+        if (bf != null) { next = bf; lock (gate) curPhoto = history[history.Count - 1]; videoTried = false; fade = 0f; shownAt = DateTime.Now; }
         if (next != null)
         {
             fade = Math.Min(1f, fade + 0.04f);
             if (fade >= 1f) { if (cur != null) cur.Dispose(); cur = next; next = null; }
             Invalidate();
         }
+        else if (player != null)   // a video plays: the slideshow waits for it (3 min at most)
+        {
+            bool done; int code = 0; try { done = player.HasExited; if (done) code = player.ExitCode; } catch { done = true; }
+            if (done && code != 0 && (DateTime.Now - playStarted).TotalSeconds < 10 && videoTry + 1 < VideoUrls.Length) { StopVideo(); videoTry++; PlayVideo(curPhoto); }   // 720p if 1080p isn't there
+            else if (done || (DateTime.Now - playStarted).TotalMinutes >= 3) { StopVideo(); shownAt = DateTime.MinValue; }
+        }
+        else if (curPhoto != null && curPhoto.Video && Mpv != null && shownAt > DateTime.MinValue && !videoTried) { videoTried = true; videoTry = 0; PlayVideo(curPhoto); }
         else if ((DateTime.Now - shownAt).TotalSeconds >= seconds || cur == null)
         {
             KeyValuePair<Photo, Bitmap> kv = default(KeyValuePair<Photo, Bitmap>); bool got = false;
             lock (gate) if (ready.Count > 0) { kv = ready.Dequeue(); got = true; }
-            if (got) { next = kv.Value; curPhoto = kv.Key; fade = 0f; shownAt = DateTime.Now; lock (gate) { history.Add(kv.Key); if (history.Count > 200) history.RemoveAt(0); } }
+            if (got) { next = kv.Value; curPhoto = kv.Key; videoTried = false; fade = 0f; shownAt = DateTime.Now; lock (gate) { history.Add(kv.Key); if (history.Count > 200) history.RemoveAt(0); } }
         }
         if (DateTime.Now < toastUntil.AddMilliseconds(100)) Invalidate();
     }
+
+    // "=m37"/"=m22" stream from Google's video servers, which allow seeking; "=dv" (the original file) doesn't, and mpv can't read it
+    static readonly string[] VideoUrls = { "=m37", "=m22" };
+    int videoTry;
+    void PlayVideo(Photo p)
+    {
+        // muted (no audio stream at all, so the music and the sound setup are untouched), mpv's own config, keys and pad off
+        string a = "--no-config --no-audio --no-osc --no-input-default-bindings --input-vo-keyboard=no --no-input-gamepad --really-quiet" +
+                   " --keep-open=no --hwdec=auto --length=180 --wid=" + Handle.ToInt64() + " \"" + p.Url + VideoUrls[videoTry] + "\"";
+        try { player = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Mpv, a) { UseShellExecute = false, CreateNoWindow = true }); playStarted = DateTime.Now; Log("video"); }
+        catch (Exception ex) { Log("video failed: " + ex.Message); player = null; shownAt = DateTime.MinValue; }
+    }
+    void StopVideo() { var pl = player; player = null; if (pl == null) return; try { if (!pl.HasExited) pl.Kill(); } catch { } pl.Dispose(); Invalidate(); }
 
     static void Fallback()
     {
@@ -363,7 +389,7 @@ public class SaverForm : Form
         }
     }
 
-    protected override void OnFormClosed(FormClosedEventArgs e) { closing = true; Cursor.Show(); if (show) { SetThreadExecutionState(0x80000000); if (awake != IntPtr.Zero && awake != new IntPtr(-1)) { PowerClearRequest(awake, 0); PowerClearRequest(awake, 1); CloseHandle(awake); } } base.OnFormClosed(e); }
+    protected override void OnFormClosed(FormClosedEventArgs e) { closing = true; StopVideo(); Cursor.Show(); if (show) { SetThreadExecutionState(0x80000000); if (awake != IntPtr.Zero && awake != new IntPtr(-1)) { PowerClearRequest(awake, 0); PowerClearRequest(awake, 1); CloseHandle(awake); } } base.OnFormClosed(e); }
 }
 
 public static class Program
