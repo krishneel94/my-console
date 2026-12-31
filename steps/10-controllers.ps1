@@ -190,9 +190,12 @@ Step 'Logon tasks from the snapshot' {
 
 # The official GameCube controller adapter (USB 057E:0337) needs Windows' WinUSB driver instead of the HID one, which
 # fails to start it. Games and emulators that support the adapter directly (Dolphin, SDL-based games) then see its four
-# ports. The script does nothing until the adapter is plugged in; the task re-checks when Windows adds a device.
+# ports. Only once an adapter has been plugged in; from then on a task re-checks when Windows adds a device.
 Step 'GameCube controller adapter (WinUSB)' {
     if (-not $Cfg.gamecube_adapter) { Skip 'off'; return }
+    if (-not (Get-PnpDevice -PresentOnly -ErrorAction SilentlyContinue | Where-Object InstanceId -like 'USB\VID_057E&PID_0337\*') -and -not (Get-ScheduledTask 'GameCube Adapter Driver' -ErrorAction SilentlyContinue)) {
+        Skip 'no adapter plugged in'; return   # nothing is set up on PCs without one
+    }
     $d = 'C:\ProgramData\GCAdapterDriver'
     Protect-Dir $d
     Copy-Changed "$Root\files\apps\gcadapter-driver.ps1" "$d\gcadapter-driver.ps1"
