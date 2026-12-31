@@ -187,3 +187,23 @@ Step 'Logon tasks from the snapshot' {
         $t.name
     }
 }
+
+# The official GameCube controller adapter (USB 057E:0337) needs Windows' WinUSB driver instead of the HID one, which
+# fails to start it. Games and emulators that support the adapter directly (Dolphin, SDL-based games) then see its four
+# ports. Only once an adapter has been plugged in; from then on a task re-checks when Windows adds a device.
+Step 'GameCube controller adapter (WinUSB)' {
+    if (-not $Cfg.gamecube_adapter) { Skip 'off'; return }
+    if (-not (Get-PnpDevice -PresentOnly -ErrorAction SilentlyContinue | Where-Object InstanceId -like 'USB\VID_057E&PID_0337\*') -and -not (Get-ScheduledTask 'GameCube Adapter Driver' -ErrorAction SilentlyContinue)) {
+        Skip 'no adapter plugged in'; return   # nothing is set up on PCs without one
+    }
+    $d = 'C:\ProgramData\GCAdapterDriver'
+    Protect-Dir $d
+    Copy-Changed "$Root\files\apps\gcadapter-driver.ps1" "$d\gcadapter-driver.ps1"
+    $added = New-CimInstance -CimClass (Get-CimClass -Namespace Root/Microsoft/Windows/TaskScheduler -ClassName MSFT_TaskEventTrigger) -ClientOnly
+    $added.Enabled = $true
+    $added.Subscription = '<QueryList><Query Id="0" Path="Microsoft-Windows-Kernel-PnP/Configuration"><Select Path="Microsoft-Windows-Kernel-PnP/Configuration">*[System[EventID=400]]</Select></Query></QueryList>'
+    Set-SystemTask 'GameCube Adapter Driver' "$d\gcadapter-driver.ps1" @((New-ScheduledTaskTrigger -AtStartup), $added) 2
+    $r = & powershell -NoProfile -ExecutionPolicy Bypass -File "$d\gcadapter-driver.ps1"
+    if ($r -match '^installed') { Changed }
+    $r
+}

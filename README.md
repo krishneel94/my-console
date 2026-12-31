@@ -297,6 +297,11 @@ media keys, volume, opening a tile, and so on). The format is explained at the t
 lines in the same format in `C:\ProgramData\my-console\commands.txt`; they win over the shipped ones and count right
 away. The controls card's text is in [controls.txt](files/apps/controls.txt).
 
+With Nintendo's official GameCube controller adapter plugged in, setup gives it Windows' WinUSB driver (as Zadig does), so
+Dolphin and games that support the adapter directly see its four ports. Plug it in before running setup, or run setup
+again after. It still won't show in Windows' game controller list; that's how this adapter works. `"gamecube_adapter":
+false` leaves it alone.
+
 With an Xbox pad (`"controller": "xbox"`), setup skips DS4Windows and HidHide. Everything else works through XInput,
 except the PlayStation row above and the battery badge.
 
