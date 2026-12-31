@@ -133,9 +133,12 @@ public class SaverForm : Form
     // Videos (slideshow only) play muted in this window through the console's mpv, then the slideshow carries on
     static readonly string Mpv = File.Exists(@"C:\ProgramData\mpv\mpv.exe") ? @"C:\ProgramData\mpv\mpv.exe" : null;
     System.Diagnostics.Process player; DateTime playStarted; bool videoTried;
+    readonly Panel host = new Panel { Dock = DockStyle.Fill, BackColor = Color.Black, Visible = false };   // mpv draws here, not over the form's own painting
+    volatile bool playing; volatile string videoUrl; volatile bool probing; Photo probed;
     int seconds = 10;
     Size screen;
 
+    protected override CreateParams CreateParams { get { var p = base.CreateParams; p.Style |= 0x02000000; return p; } }   // WS_CLIPCHILDREN: painting leaves mpv's window alone
     public SaverForm(Dictionary<string, string> cfg, bool show = false)
     {
         this.cfg = cfg; this.show = show;
@@ -151,6 +154,7 @@ public class SaverForm : Form
             if (awake != IntPtr.Zero && awake != new IntPtr(-1)) { PowerSetRequest(awake, 0); PowerSetRequest(awake, 1); }   // display + system
         }   // a normal window the app switcher lists; screen stays on
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
+        if (show) Controls.Add(host);
         Cursor.Hide();
         try { foreach (var l in File.ReadAllLines(Path.Combine(Dir, "hidden.txt"))) if (l.Trim().Length > 0) hidden.Add(l.Trim()); } catch { }
 
@@ -338,11 +342,14 @@ public class SaverForm : Form
         }
         else if (player != null)   // a video plays: the slideshow waits for it (3 min at most)
         {
-            bool done; int code = 0; try { done = player.HasExited; if (done) code = player.ExitCode; } catch { done = true; }
-            if (done && code != 0 && (DateTime.Now - playStarted).TotalSeconds < 10 && videoTry + 1 < VideoUrls.Length) { StopVideo(); videoTry++; PlayVideo(curPhoto); }   // 720p if 1080p isn't there
-            else if (done || (DateTime.Now - playStarted).TotalMinutes >= 3) { StopVideo(); shownAt = DateTime.MinValue; }
+            bool done; try { done = player.HasExited; } catch { done = true; }
+            if (done || (DateTime.Now - playStarted).TotalMinutes >= 3) { StopVideo(); shownAt = DateTime.MinValue; }
+            else if (!playing && (DateTime.Now - playStarted).TotalSeconds >= 10) { Log("video never started"); StopVideo(); shownAt = DateTime.MinValue; }   // stuck: never a black screen
+            else if (playing && !host.Visible) host.Visible = true;
         }
-        else if (curPhoto != null && curPhoto.Video && Mpv != null && shownAt > DateTime.MinValue && !videoTried) { videoTried = true; videoTry = 0; PlayVideo(curPhoto); }
+        else if (probing) { }   // finding a stream that answers
+        else if (videoUrl != null) { var u = videoUrl; videoUrl = null; if (probed == curPhoto) PlayVideo(u); }   // not if ← → moved on meanwhile
+        else if (curPhoto != null && curPhoto.Video && Mpv != null && shownAt > DateTime.MinValue && !videoTried) { videoTried = true; FindStream(curPhoto); }
         else if ((DateTime.Now - shownAt).TotalSeconds >= seconds || cur == null)
         {
             KeyValuePair<Photo, Bitmap> kv = default(KeyValuePair<Photo, Bitmap>); bool got = false;
@@ -352,18 +359,46 @@ public class SaverForm : Form
         if (DateTime.Now < toastUntil.AddMilliseconds(100)) Invalidate();
     }
 
-    // "=m37"/"=m22" stream from Google's video servers, which allow seeking; "=dv" (the original file) doesn't, and mpv can't read it
-    static readonly string[] VideoUrls = { "=m37", "=m22" };
-    int videoTry;
-    void PlayVideo(Photo p)
+    // Google's video servers allow seeking for "=m37" (1080p), "=m22" (720p) and "=m18" (360p); not every video has all of them,
+    // and "=dv" (the original file) can't be seeked, so mpv can't read it. The first that answers a range request is used.
+    static readonly string[] VideoUrls = { "=m37", "=m22", "=m18" };
+    void FindStream(Photo p)
     {
-        // muted (no audio stream at all, so the music and the sound setup are untouched), mpv's own config, keys and pad off
-        string a = "--no-config --no-audio --no-osc --no-input-default-bindings --input-vo-keyboard=no --no-input-gamepad --really-quiet" +
-                   " --keep-open=no --hwdec=auto --length=180 --wid=" + Handle.ToInt64() + " \"" + p.Url + VideoUrls[videoTry] + "\"";
-        try { player = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Mpv, a) { UseShellExecute = false, CreateNoWindow = true }); playStarted = DateTime.Now; Log("video"); }
+        probing = true; probed = p;
+        new Thread(() =>
+        {
+            string found = null;
+            foreach (var suf in VideoUrls)
+            {
+                try
+                {
+                    var r = (HttpWebRequest)WebRequest.Create(p.Url + suf); r.AddRange(0, 1023); r.UserAgent = "Mozilla/5.0"; r.Timeout = 10000;
+                    using (var resp = (HttpWebResponse)r.GetResponse()) if ((int)resp.StatusCode == 206) { found = p.Url + suf; break; }
+                }
+                catch { }
+            }
+            if (found == null) { Log("video: no stream"); shownAt = DateTime.MinValue; }
+            videoUrl = found; probing = false;
+        }) { IsBackground = true }.Start();
+    }
+    void PlayVideo(string url)
+    {
+        // muted (no audio stream at all, so the music and the sound setup are untouched), mpv's own config, keys and pad off;
+        // --idle=no and --force-window=no make a stream that fails end mpv instead of leaving an empty black window;
+        // the status line is off but messages stay on: --term-playing-msg is how the slideshow knows the video started
+        string a = "--no-config --no-audio --no-osc --no-input-default-bindings --input-vo-keyboard=no --no-input-gamepad --term-status-msg=" +
+                   " --idle=no --force-window=no --keep-open=no --hwdec=auto --length=180 --term-playing-msg=PLAYING --wid=" + host.Handle.ToInt64() + " \"" + url + "\"";
+        try
+        {
+            playing = false;
+            var psi = new System.Diagnostics.ProcessStartInfo(Mpv, a) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true };
+            player = System.Diagnostics.Process.Start(psi); playStarted = DateTime.Now; Log("video");
+            player.OutputDataReceived += (o, e) => { if (e.Data != null && e.Data.Contains("PLAYING")) playing = true; };
+            player.BeginOutputReadLine();
+        }
         catch (Exception ex) { Log("video failed: " + ex.Message); player = null; shownAt = DateTime.MinValue; }
     }
-    void StopVideo() { var pl = player; player = null; if (pl == null) return; try { if (!pl.HasExited) pl.Kill(); } catch { } pl.Dispose(); Invalidate(); }
+    void StopVideo() { var pl = player; player = null; playing = false; host.Visible = false; if (pl == null) return; try { if (!pl.HasExited) pl.Kill(); } catch { } pl.Dispose(); Invalidate(); }
 
     static void Fallback()
     {
