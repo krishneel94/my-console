@@ -14,6 +14,8 @@ Step 'Helpers (pointer auto-hide, Audio Lab, Bluetooth, Power, Add game, Display
     Build-CSharp "$Root\files\apps\Power.cs" 'C:\ProgramData\Power\Power.exe' $forms
     Protect-Dir 'C:\ProgramData\AddGame'
     Build-CSharp "$Root\files\apps\AddGame.cs" 'C:\ProgramData\AddGame\AddGame.exe' ($forms + 'System.Web.Extensions.dll')
+    Protect-Dir 'C:\ProgramData\Files'
+    Build-CSharp "$Root\files\apps\Files.cs" 'C:\ProgramData\Files\Files.exe' $forms
     $added = 'C:\ProgramData\my-console\added'   # the games the Add game tile finds, written from Playnite as the console account
     if (-not (Test-Path $added)) { New-Item -ItemType Directory $added | Out-Null; & icacls $added /grant '*S-1-5-32-545:(OI)(CI)M' /C /Q | Out-Null; Changed }
     Copy-Changed "$Root\files\apps\restart-to-bios.ps1" 'C:\ProgramData\Power\restart-to-bios.ps1'
