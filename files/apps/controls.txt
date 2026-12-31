@@ -64,6 +64,14 @@ X | Right-click
 RS | Scroll
 B | Back
 
+[Files] Files
+D-pad | Pick
+A | Open (videos play in mpv)
+B | Back a folder (closes at the drives)
+LB RB | Page
+Y | Show in Explorer, open with mpv
+Start | Back to the drives
+
 [Power, Display, Bluetooth, AudioLab, Drives, AddGame] Settings
 D-pad | Pick and change
 A | Select

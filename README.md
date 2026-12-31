@@ -167,6 +167,8 @@ watched episodes keep doing so. Pixeldrain's free tier allows about 6 GB a day, 
 - **Console status**: a green, amber or red light for each part of the console that's installed: DS4Windows, the
   pad and its mic, ConsolePad and its voice listener, JoyXoff, Playnite, the sound watcher and Equalizer APO, Sunshine, Tailscale, the
   scheduled jobs and the drives. When something is off, the line under it says what and what to try.
+- **Files**: browse every drive with the controller and open what you find; videos play in mpv, △ shows a file in
+  Explorer. It only reads: nothing is deleted, renamed or moved.
 - **Task Manager** and **PowerShell**, a command prompt.
 - **NuvioDeck Patch**, **Update my-console** and **Welcome**.
 
