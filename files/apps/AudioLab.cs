@@ -328,6 +328,24 @@ static class Setup
         if (at >= 0 && File.Exists(Path.Combine(Dir, "spatial-auto.txt"))) Process.Start(new ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File \"" + Path.Combine(Dir, "spatial-sound.ps1") + "\" \"" + o.Substring(at + 9).Trim() + "\"") { UseShellExecute = false, CreateNoWindow = true }).WaitForExit(60000);
         return true;
     }
+    // A controller's or a virtual device's speaker taking over as the default (DS4Windows/VIIPER create a new DualSense
+    // speaker when they restart, and Windows may make it the default): the TV goes back. A headset or speaker someone
+    // picked (Bluetooth, USB) is left alone.
+    public static bool NotAnOutput(string name)
+    {
+        return System.Text.RegularExpressions.Regex.IsMatch(name ?? "", @"DualSense|Wireless Controller|VIIPER|DS4|Xbox|Steam Streaming|CABLE|Virtual", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+    }
+    static readonly List<DateTime> backs = new List<DateTime>();
+    public static void TvBackAsDefault()
+    {
+        string now = Audio.DefaultName();
+        if (!NotAnOutput(now) || now.IndexOf(TvMatch(), StringComparison.OrdinalIgnoreCase) >= 0) return;
+        backs.RemoveAll(t => (DateTime.Now - t).TotalMinutes > 30);
+        if (backs.Count >= 5) return;   // something keeps taking it back: stop fighting for a while
+        backs.Add(DateTime.Now);
+        string o = Apply();
+        try { var log = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "my-console", "default-output.log"); Directory.CreateDirectory(Path.GetDirectoryName(log)); File.AppendAllText(log, DateTime.Now.ToString("s") + " default was \"" + now + "\": " + o + Environment.NewLine); } catch { }
+    }
     // ---- stereo upmix (Equalizer APO)
     public static bool EapoInstalled() { return File.Exists(EapoConfig); }
     public static bool EapoAttached() { return EapoOnTv() != 0; }
@@ -958,6 +976,7 @@ class Lab : Form
                 {
                     checkedEapo = DateTime.Now;
                     try { if (Setup.KeepTv()) written = DateTime.MinValue; } catch { }   // rewrite the config so Equalizer APO loads it for the new layout
+                    try { Setup.TvBackAsDefault(); } catch { }
                     try { string snd = Setup.TvSound(); if (snd != tvSound) { File.WriteAllText(Path.Combine(Setup.Dir, "tv-sound.txt"), snd); tvSound = snd; } } catch { }   // ConsolePad asks to restart; Status shows it
                     if (File.Exists(@"C:\Program Files\EqualizerAPO\EqualizerAPO.dll"))
                     if (Setup.EapoOnTv() == 0 && (DateTime.Now - attached).TotalMinutes > 10)
