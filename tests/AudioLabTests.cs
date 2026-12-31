@@ -77,6 +77,10 @@ static class AudioLabTests
         Check(Setup.Describe(new uint[] { 0x01802400, 14 }).StartsWith("restart:"), "problem 14 asks for a restart");
         Check(Setup.Describe(new uint[] { 0x01802400, 10 }).StartsWith("failed:"), "other problems are failures");
         Check(Setup.Describe(null) == "", "no card: nothing to say");
+        foreach (var n in new[] { "Speakers (2- DualSense Wireless Controller)", "Headset Earphone (Xbox Wireless Headset)", "Speakers (Steam Streaming Speakers)", "CABLE Input (VB-Audio Virtual Cable)" })
+            Check(Setup.NotAnOutput(n), "\"" + n + "\" gives the TV back");
+        foreach (var n in new[] { "1 - SAMSUNG (AMD High Definition Audio Device)", "Headphones (WH-1000XM4)", "Speakers (USB Audio Device)", "Headset (JBL Tune 760NC)" })
+            Check(!Setup.NotAnOutput(n), "\"" + n + "\" is left alone");
         Console.WriteLine(passed + " passed, " + failed + " failed");
         return failed == 0 ? 0 : 1;
     }
