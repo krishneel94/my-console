@@ -47,6 +47,12 @@ class GuardTests(unittest.TestCase):
         t = redact('{"sleep": 30, "album_link": "https://x", "sunshine_password": "p", "nested": {"api_token": "t"}}', 'settings.json')
         self.assertNotIn('https://x', t); self.assertNotIn('"p"', t); self.assertIn('30', t); self.assertNotIn('"t"', t)
         self.assertEqual(redact('password=1', 'notes.txt'), 'password=1')
+        self.assertNotIn('"p"', redact('{"sunshine_password": "p", oops', 'broken.json'))   # not valid JSON: still hidden
+
+    def test_bom_json(self):
+        from files_mcp import read_text
+        f = self.root / 'settings.json'; f.write_bytes('\ufeff{"api_token": "t", "sleep": 30}'.encode('utf-8'))
+        t = read_text(f); self.assertNotIn('"t"', t); self.assertIn('30', t)
 
 
 if __name__ == '__main__':
