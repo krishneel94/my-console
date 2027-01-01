@@ -30,7 +30,6 @@
     voice_commands  = $false      # "hey console, pause" / "open <tile>" / "what can I say" (files\apps\commands.txt) on the pad's mic (always listening, offline with Vosk, nothing is saved or sent)
     live_sports     = $false      # live sports in Nuvio: hosts the Nuvio Live Sports addon on this PC (see README)
     local_llm       = $false      # a private AI chat page on this PC's graphics card, for your laptop and phone (see README; the model is uncensored)
-    local_llm_webui = $false      # with local_llm: Open WebUI on port 3000, with file tools the AI can use (see README)
     firefox         = $true       # Firefox ESR is the Browser tile (open source; Edge stays for tiles that ask for it)
     ublock          = $true       # uBlock Origin in Firefox, uBlock Origin Lite in Edge
     video_links     = $true       # video file links in the Browser (.mkv/.mp4, Pixeldrain) play full screen in mpv (needs firefox)
@@ -138,10 +137,6 @@
     local_llm_model_url    = 'https://huggingface.co/mradermacher/Huihui-Qwopus3.5-9B-v3-abliterated-i1-GGUF/resolve/main/Huihui-Qwopus3.5-9B-v3-abliterated.i1-Q4_K_M.gguf'
     local_llm_model_sha256 = 'c5ff2fb6fef01ed7d9d7b9cc1ac31ab81bfbafa6aedda496873bdaee5186ddb4'
     local_llm_yield_to     = @('mpv', 'NuvioDeck', 'NuvioCodeineXO', 'VacuumTube', 'kodi')   # the AI stops while these run (games from Playnite too)
-    local_llm_fs_roots     = @('C:\ProgramData\my-console')   # folders the web page's file tools may use; %USERPROFILE%\Downloads and *:\Games (every drive) work too
-    local_llm_python       = '3.11.18'
-    uv_url              = 'https://github.com/astral-sh/uv/releases/download/0.14.0/uv-x86_64-pc-windows-msvc.zip'
-    uv_sha256           = '4599e5fcab7f4eb1c1524c2ead0a95f825971b5d32015cdc22477193b4b7e27f'
     node_url            = 'https://nodejs.org/dist/v26.15.1/node-v26.15.1-win-x64.zip'
     node_sha256         = 'd2547f11d5f9b9d227c73ae32ce7c47ea9acfdf1fe77421268909c5e0c37de1e'
     hackbgrt_sha256     = '6204911d777ac03e514b90126568ef6faa1d477779b31c536b142dba92f4a2c0'
