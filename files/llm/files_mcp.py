@@ -49,13 +49,14 @@ class Guard:
                 raise PermissionError(f'{raw} is private')
             if parts and any(fnmatch.fnmatch(parts[-1], n) for n in DENY_NAMES):
                 raise PermissionError(f'{raw} may hold a secret, so it is off limits')
-        return Path(real)
+        return Path(os.path.realpath(os.path.expandvars(raw)))   # as written, for messages
 
 
 def redact(text, name):
     if not name.lower().endswith('.json'): return text
     try: data = json.loads(text)
-    except ValueError: return text
+    except ValueError:   # not valid JSON: still hide "key": "value" pairs that look private
+        return re.sub(r'("[^"]*(?:' + HIDE_KEYS.pattern + r')[^"]*"\s*:\s*)"(?:[^"\\]|\\.)+"', r'\1"[hidden]"', text, flags=re.I)
     def walk(o):
         if isinstance(o, dict): return {k: '[hidden]' if HIDE_KEYS.search(k) and isinstance(v, str) and v else walk(v) for k, v in o.items()}
         if isinstance(o, list): return [walk(v) for v in o]
@@ -66,7 +67,7 @@ def redact(text, name):
 def read_text(p):
     with open(p, 'rb') as f: head = f.read(4096)
     if b'\0' in head: raise ValueError(f'{p} is a binary file ({p.stat().st_size} bytes)')
-    return redact(p.read_text('utf-8', errors='replace'), p.name)
+    return redact(p.read_text('utf-8-sig', errors='replace'), p.name)
 
 
 def build(guard, write):
@@ -124,7 +125,7 @@ def build(guard, write):
 
         def writable(path):
             p = guard.check(path)
-            if p.is_file() and read_text(p) != p.read_text('utf-8', errors='replace'):
+            if p.is_file() and read_text(p) != p.read_text('utf-8-sig', errors='replace'):
                 raise PermissionError(f'{path} holds hidden values, so I can only read it')
             return p
 
@@ -161,7 +162,7 @@ def _ok(guard, p):
 def main():
     import asyncio, uvicorn
     here = Path(__file__).resolve().parent
-    guard = Guard(load_roots((here / 'fs-roots.txt').read_text('utf-8').splitlines()))
+    guard = Guard(load_roots((here / 'fs-roots.txt').read_text('utf-8-sig').splitlines()))
     servers = [uvicorn.Server(uvicorn.Config(build(guard, w).streamable_http_app(host='127.0.0.1'), host='127.0.0.1',
                                              port=port, log_level='warning')) for w, port in ((False, 3001), (True, 3002))]
     async def serve(): await asyncio.gather(*(s.serve() for s in servers))

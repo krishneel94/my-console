@@ -4,7 +4,7 @@ import os, sys
 from pathlib import Path
 
 here = Path(__file__).resolve().parent
-for line in (here / 'webui.env').read_text('utf-8').splitlines():
+for line in (here / 'webui.env').read_text('utf-8-sig').splitlines():
     if '=' in line and not line.lstrip().startswith('#'):
         k, v = line.split('=', 1); os.environ[k.strip()] = v.strip()
 data = Path(os.environ['DATA_DIR']); data.mkdir(parents=True, exist_ok=True)
