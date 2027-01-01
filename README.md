@@ -234,7 +234,9 @@ Each of these is asked during setup or set in `settings.json`:
   [Huihui-Qwopus3.5-9B-v3-abliterated](https://huggingface.co/mradermacher/Huihui-Qwopus3.5-9B-v3-abliterated-i1-GGUF)
   (about 6 GB, needs a card with 8 GB). Open `http://<PC's address>:8080/upstream/local/` on a laptop or phone on
   your network, or the PC's Tailscale address from anywhere in your tailnet. Nothing leaves the PC. The model loads on
-  the first message (about 20 s) and unloads after 10 idle minutes, so games get the memory back. It's an
+  the first message (about 20 s) and unloads after 10 idle minutes. It also stops while a video or a game from Playnite
+  runs, so they always get the graphics card, and comes back when they close (the programs it makes way for are
+  `local_llm_yield_to`). It's an
   *abliterated* model: its refusals were removed, so it answers things other assistants won't. Apps that speak the
   OpenAI API can use `http://<PC's address>:8080/v1`. To use another model, set `local_llm_model_url` and
   `local_llm_model_sha256`. To turn it off, set `local_llm` to `false` and stop the "Local AI" task, or run

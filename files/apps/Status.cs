@@ -166,7 +166,8 @@ class Status : Form
         service("Sunshine", "SunshineService", "Game streaming to Moonlight.");
         service("Tailscale", "Tailscale", "Reaches this PC from anywhere, for Moonlight and SSH.");
         if (File.Exists(@"C:\ProgramData\LocalLLM\swap\llama-swap.exe"))
-            rows.Add(!up("llama-swap") ? R("Local AI", 2, "Stopped", "The chat page on port 8080 isn't running. Its sign-in task is \"Local AI\".")
+            rows.Add(!up("llama-swap") && up("LocalAI") ? R("Local AI", 0, "Paused", "Off the graphics card while a video or game runs; back when it closes.")
+                : !up("llama-swap") ? R("Local AI", 2, "Stopped", "The chat page on port 8080 isn't running. Its sign-in task is \"Local AI\".")
                 : R("Local AI", 0, up("llama-server") ? "Loaded" : "Ready", "Chat page on port 8080" + (up("llama-server") ? ", model in the graphics card's memory." : "; the model loads on the first message.")));
         // scheduled jobs
         foreach (var t in new[] { new[] { "TV Wake", "Turns the TV on when the PC starts or wakes." }, new[] { "Drive Health", "Checks the drives daily." },
