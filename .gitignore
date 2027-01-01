@@ -9,3 +9,4 @@ files/captured.tgz
 .venv/
 files/build/
 dist/
+__pycache__/

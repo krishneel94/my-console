@@ -1,6 +1,8 @@
 // Runs llama-swap hidden and gives the graphics card to videos and games: while a program listed in yield.txt runs, or
 // a game started from Playnite (%LOCALAPPDATA%\my-console\playing.txt, the game's folders), it unloads the model and
-// stops llama-swap, so nothing can load it; llama-swap comes back when they close. Logs to local-ai.log next to it.
+// stops llama-swap, so nothing can load it; llama-swap comes back when they close. It also keeps the programs in
+// services.txt running (exe|arguments per line: the chat page and its file tools, which don't use the graphics card).
+// Logs to local-ai.log in %LOCALAPPDATA%\my-console.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -47,6 +49,29 @@ static class LocalAI
 
     static void Kill(string name) { foreach (var p in Process.GetProcessesByName(name)) try { p.Kill(); p.WaitForExit(5000); } catch { } }
 
+    static readonly Dictionary<string, Process> Services = new Dictionary<string, Process>();
+    static readonly Dictionary<string, DateTime> Started = new Dictionary<string, DateTime>();
+
+    static void KeepServices()
+    {
+        string[] lines = { };
+        try { lines = File.ReadAllLines(Path.Combine(Dir, "services.txt")); } catch { }
+        foreach (var line in lines.Select(l => l.Trim()).Where(l => l.Length > 0 && !l.StartsWith("#")))
+        {
+            Process p; DateTime t;
+            if (Services.TryGetValue(line, out p) && !p.HasExited) continue;
+            if (Started.TryGetValue(line, out t) && (DateTime.Now - t).TotalSeconds < 60) continue;   // crashing: retry each minute
+            Started[line] = DateTime.Now;
+            var parts = line.Split(new[] { '|' }, 2);
+            try
+            {
+                Services[line] = Process.Start(new ProcessStartInfo(parts[0], parts.Length > 1 ? parts[1] : "") { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Dir });
+                Log("started " + line);
+            }
+            catch (Exception e) { Log("can't start " + parts[0] + ": " + e.Message); }
+        }
+    }
+
     static int Main()
     {
         bool made;
@@ -88,6 +113,7 @@ static class LocalAI
                         catch (Exception e) { Log("can't start llama-swap: " + e.Message); Thread.Sleep(60000); }
                     }
                 }
+                KeepServices();
                 Thread.Sleep(3000);
             }
         }

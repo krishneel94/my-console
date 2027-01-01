@@ -241,6 +241,26 @@ Each of these is asked during setup or set in `settings.json`:
   OpenAI API can use `http://<PC's address>:8080/v1`. To use another model, set `local_llm_model_url` and
   `local_llm_model_sha256`. To turn it off, set `local_llm` to `false` and stop the "Local AI" task, or run
   `tools\undo.ps1`.
+- A fuller chat page with file access (`local_llm_webui`, with `local_llm` on): [Open WebUI](https://github.com/open-webui/open-webui)
+  on port 3000, for the same model, with its chat history, memory and a Knowledge library. Open `http://<PC's address>:3000`;
+  **the first person to open it creates the admin account**, so do that straight after setup. Later sign-ups wait for the
+  admin to approve them (or turn sign-ups off in Admin Panel > Settings). It runs on the processor in its own Python
+  (set up with [uv](https://github.com/astral-sh/uv), every package pinned by hash), never the graphics card.
+
+  It gives the model two tools, in the chat's tools menu (the + by the message box):
+  - **Files** (on by default): list folders, read text files (6,000 characters at a time, or the end of a log) and
+    search by name.
+  - **Files (write)** (off until you turn it on in that chat): create, replace and append to text files, make folders,
+    move and rename. It never deletes, and it won't overwrite a file unless you agree.
+
+  Both only work inside the folders in `local_llm_fs_roots` (by default `C:\ProgramData\my-console`; entries can use
+  `%USERPROFILE%`, and `*:\Games` means that folder on every drive). Whatever the list says, they refuse `AppData`
+  (browser and app sign-ins), `.ssh`, `.git`, setup's private folders and any file whose name looks like a secret
+  (`*token*`, `*password*`, `*.key`, `media.json` and the like), and hide sign-in values in `.json` files, which they
+  then won't rewrite. The tools run as the console user without admin rights, so setup's own folders are read-only to
+  them. `C:\ProgramData\LocalLLM\primer.md` (or `assets\llm\primer.md` in your private folder) becomes every chat's
+  starting instructions on the first start; change it later in Admin Panel > Settings > Models. To turn the page off,
+  set `local_llm_webui` to `false` and run setup.
 
 ### Playing away from the TV
 
@@ -401,6 +421,8 @@ my-console installs and builds on these projects:
 - [Sunshine](https://github.com/LizardByte/Sunshine) and [Moonlight](https://moonlight-stream.org) by LizardByte and the Moonlight team, with
   [ViGEmBus](https://github.com/nefarius/ViGEmBus) by Nefarius, and [Tailscale](https://tailscale.com)
 - [Nuvio Live Sports](https://github.com/rajhodedara/live-sport-plugin) by rajhodedara, on [Node.js](https://nodejs.org)
+- [llama.cpp](https://github.com/ggml-org/llama.cpp), [llama-swap](https://github.com/mostlygeek/llama-swap), [Open WebUI](https://github.com/open-webui/open-webui)
+  and [uv](https://github.com/astral-sh/uv), for the local AI
 - [RustDesk](https://github.com/rustdesk/rustdesk), [Kodi](https://kodi.tv) and Spotify
 
 Building and releasing are covered in [CONTRIBUTING.md](CONTRIBUTING.md).
