@@ -29,6 +29,7 @@
     spotify_card    = $true       # Spotify: card listing the buttons, and Y / View open the keyboard in its search box
     voice_commands  = $false      # "hey console, pause" / "open <tile>" / "what can I say" (files\apps\commands.txt) on the pad's mic (always listening, offline with Vosk, nothing is saved or sent)
     live_sports     = $false      # live sports in Nuvio: hosts the Nuvio Live Sports addon on this PC (see README)
+    local_llm       = $false      # a private AI chat page on this PC's graphics card, for your laptop and phone (see README; the model is uncensored)
     firefox         = $true       # Firefox ESR is the Browser tile (open source; Edge stays for tiles that ask for it)
     ublock          = $true       # uBlock Origin in Firefox, uBlock Origin Lite in Edge
     video_links     = $true       # video file links in the Browser (.mkv/.mp4, Pixeldrain) play full screen in mpv (needs firefox)
@@ -129,6 +130,12 @@
     tailscale_sha256    = '9b7bef47bc3b6eb717118fc591413321eb0737c59b801c5347ec71dd25cab38b'
     live_sports_url     = 'https://codeload.github.com/rajhodedara/live-sport-plugin/tar.gz/61d8207352a9ac1335e8f468c5760c198c766ac8'
     live_sports_sha256  = '34b049015959e4e72202a66febfc4478c5e21544d832dc819bd25e1919c0defa'
+    llamacpp_url        = 'https://github.com/ggml-org/llama.cpp/releases/download/b13876/llama-b13876-bin-win-vulkan-x64.zip'
+    llamacpp_sha256     = '227f3851200b9dd7a9e9e1be385020ffbcb04a3307a6787c0f1ff24924fa4a86'
+    llama_swap_url      = 'https://github.com/mostlygeek/llama-swap/releases/download/v287/llama-swap_287_windows_amd64.zip'
+    llama_swap_sha256   = 'f1ce350c8848e7d88c9437b1e6c5fda0d9d0d71e989ed36254a4b99058ba14b5'
+    local_llm_model_url    = 'https://huggingface.co/mradermacher/Huihui-Qwopus3.5-9B-v3-abliterated-i1-GGUF/resolve/main/Huihui-Qwopus3.5-9B-v3-abliterated.i1-Q4_K_M.gguf'
+    local_llm_model_sha256 = 'c5ff2fb6fef01ed7d9d7b9cc1ac31ab81bfbafa6aedda496873bdaee5186ddb4'
     node_url            = 'https://nodejs.org/dist/v26.15.1/node-v26.15.1-win-x64.zip'
     node_sha256         = 'd2547f11d5f9b9d227c73ae32ce7c47ea9acfdf1fe77421268909c5e0c37de1e'
     hackbgrt_sha256     = '6204911d777ac03e514b90126568ef6faa1d477779b31c536b142dba92f4a2c0'

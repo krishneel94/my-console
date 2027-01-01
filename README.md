@@ -230,6 +230,15 @@ Each of these is asked during setup or set in `settings.json`:
   addon on the PC. Setup prints its address; add it in Nuvio under Settings > Addons. With Tailscale it also works on
   your phone or another TV in your tailnet, while the PC is awake. It's a scraper of third-party streaming sites, so
   what plays and how well changes day to day.
+- A private AI chat (`local_llm`): runs [llama.cpp](https://github.com/ggml-org/llama.cpp) on the graphics card with
+  [Huihui-Qwopus3.5-9B-v3-abliterated](https://huggingface.co/mradermacher/Huihui-Qwopus3.5-9B-v3-abliterated-i1-GGUF)
+  (about 6 GB, needs a card with 8 GB). Open `http://<PC's address>:8080/upstream/local/` on a laptop or phone on
+  your network, or the PC's Tailscale address from anywhere in your tailnet. Nothing leaves the PC. The model loads on
+  the first message (about 20 s) and unloads after 10 idle minutes, so games get the memory back. It's an
+  *abliterated* model: its refusals were removed, so it answers things other assistants won't. Apps that speak the
+  OpenAI API can use `http://<PC's address>:8080/v1`. To use another model, set `local_llm_model_url` and
+  `local_llm_model_sha256`. To turn it off, set `local_llm` to `false` and stop the "Local AI" task, or run
+  `tools\undo.ps1`.
 
 ### Playing away from the TV
 
