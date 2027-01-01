@@ -73,8 +73,6 @@ jobs:
           & "$fw\csc.exe" /nologo /main:LocalAITests /out:aitests.exe files\apps\LocalAI.cs tests\LocalAITests.cs
           if ($LASTEXITCODE) { exit 1 }
           .\aitests.exe
-      - name: Local AI file tools tests
-        run: python tests\files_mcp_test.py
 
   nuviodeck:
     runs-on: windows-latest

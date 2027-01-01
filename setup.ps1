@@ -31,6 +31,7 @@ if (Test-Path $Private) {
     if (Test-Path "$Private\assets") { & robocopy "$Private\assets" "$Data\assets" /E /R:1 /W:1 /NP /NJH /NJS /NFL /NDL | Out-Null }
     if (Test-Path "$Private\media.json") { Copy-Item "$Private\media.json" "$Data\media.json" -Force }
     if (Test-Path "$Private\joyxoff") { & robocopy "$Private\joyxoff" "$Data\joyxoff" /MIR /R:1 /W:1 /NP /NJH /NJS /NFL /NDL | Out-Null }
+    if (Test-Path "$Private\steps") { & robocopy "$Private\steps" "$Data\steps" /MIR /R:1 /W:1 /NP /NJH /NJS /NFL /NDL | Out-Null }
 }
 $Cfg = Import-PowerShellDataFile "$Root\defaults.psd1"
 # private\settings.json is the source when there is one (-Configure saves there); the copy in $Data is for updates
@@ -113,7 +114,7 @@ $Restore = $M -and ($ForceSettings -or -not ((Test-Path $restoredMarker) -or (Te
 function From-Snapshot([string]$Path) { $Path.Replace($M.profileDir, $User.Profile) }
 
 Say "my-console $Version for $($User.Account)$(if ($M) { " (snapshot from $($M.computer), $($M.capturedAt)$(if ($Restore) { ', restoring' }))" })" Cyan
-foreach ($f in Get-ChildItem "$Root\steps\*.ps1" | Sort-Object Name) {
+foreach ($f in @(Get-ChildItem "$Root\steps\*.ps1" | Sort-Object Name) + @(Get-ChildItem "$Data\steps\*.ps1" -ErrorAction SilentlyContinue | Sort-Object Name)) {   # then your private ones
     if ($Only -and -not ($Only | Where-Object { $f.BaseName -like "*$_*" })) { continue }
     . $f.FullName
 }

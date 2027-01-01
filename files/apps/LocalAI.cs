@@ -1,7 +1,7 @@
 // Runs llama-swap hidden and gives the graphics card to videos and games: while a program listed in yield.txt runs, or
 // a game started from Playnite (%LOCALAPPDATA%\my-console\playing.txt, the game's folders), it unloads the model and
 // stops llama-swap, so nothing can load it; llama-swap comes back when they close. It also keeps the programs in
-// services.txt running (exe|arguments per line: the chat page and its file tools, which don't use the graphics card).
+// services.txt running (exe|arguments per line, for helpers that don't use the graphics card, e.g. from a private step).
 // Logs to local-ai.log in %LOCALAPPDATA%\my-console.
 using System;
 using System.Collections.Generic;
