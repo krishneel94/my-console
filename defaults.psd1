@@ -136,6 +136,7 @@
     llama_swap_sha256   = 'f1ce350c8848e7d88c9437b1e6c5fda0d9d0d71e989ed36254a4b99058ba14b5'
     local_llm_model_url    = 'https://huggingface.co/mradermacher/Huihui-Qwopus3.5-9B-v3-abliterated-i1-GGUF/resolve/main/Huihui-Qwopus3.5-9B-v3-abliterated.i1-Q4_K_M.gguf'
     local_llm_model_sha256 = 'c5ff2fb6fef01ed7d9d7b9cc1ac31ab81bfbafa6aedda496873bdaee5186ddb4'
+    local_llm_yield_to     = @('mpv', 'NuvioDeck', 'NuvioCodeineXO', 'VacuumTube', 'kodi')   # the AI stops while these run (games from Playnite too)
     node_url            = 'https://nodejs.org/dist/v26.15.1/node-v26.15.1-win-x64.zip'
     node_sha256         = 'd2547f11d5f9b9d227c73ae32ce7c47ea9acfdf1fe77421268909c5e0c37de1e'
     hackbgrt_sha256     = '6204911d777ac03e514b90126568ef6faa1d477779b31c536b142dba92f4a2c0'
